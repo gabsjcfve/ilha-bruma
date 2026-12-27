@@ -2,11 +2,18 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose} from './pose.js';
+import {SPECIES_STYLE} from './palette.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
 export const modelProblems=()=>[...problems.values()].join('\n');
 // o FBXLoader converte sRGB→linear cores que o Blender já exportou em linear: desfaz uma vez
 function fixColors(f){const done=new Set();f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);m.color.convertLinearToSRGB()}});return f}
-const load=k=>cache[k]??=loader.loadAsync(`models/${SPECIES[k]}.fbx`).then(fixColors).catch(e=>{delete cache[k];throw e});
+const load=k=>cache[k]??=loader.loadAsync(`models/${SPECIES[k]}.fbx`).then(f=>{fixColors(f);
+// cor e marca por espécie: tint vivo + brilho próprio + facetas, destaca do chão (sem trocar o modelo CC0)
+const st=SPECIES_STYLE[k],done=new Set();
+f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);
+if(m.color)m.color.setRGB(m.color.r*st.tint[0],m.color.g*st.tint[1],m.color.b*st.tint[2]);
+if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});return f})
+.catch(e=>{delete cache[k];throw e});
 // limites reais da geometria já deformada pelos ossos (precise=true)
 export function measure(f){f.updateMatrixWorld(true);f.traverse(o=>o.isSkinnedMesh&&o.skeleton.update());return new T.Box3().setFromObject(f,true)}
 // quanto cada clipe afunda no chão, em 13 instantes
@@ -42,6 +49,8 @@ return up*d.scale}};return c}
 export function makeDino(scene,k,len){const o=new T.Group(),u=o.userData={t:0,v:0,bow:0,lie:0,sh:0,len,first:true};scene.add(o);
 // marcador visível enquanto o modelo não carrega
 const mark=new T.Mesh(new T.BoxGeometry(len*.2,len*.3,len*.8).translate(0,len*.15,0),new T.MeshBasicMaterial({color:0xff40c0,wireframe:true}));o.add(mark);
+const blob=new T.Mesh(new T.CircleGeometry(len*.34,20).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x0a1a0c,transparent:true,opacity:.2,depthWrite:false}));
+blob.position.y=.05;blob.scale.set(.75,1,1.25);blob.renderOrder=1;o.add(blob);
 const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh)m.castShadow=true});u.d=d;u.c=controller(d);
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});

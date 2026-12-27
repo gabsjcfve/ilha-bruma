@@ -94,3 +94,12 @@ colisão com terreno/troncos/pedras (encolhe rápido, volta devagar), distância
 por espécie e crescimento, ombro lateral + mira à frente, antecipação do
 movimento, FOV abre correndo, zoom por pinça/roda persistido, joystick
 suavizado. Teste: node testes/test-camera.mjs.
+
+## Melhorias Fase 2 — visual (branch melhorias)
+Paleta viva centralizada em js/palette.js (terreno por bioma, folhagem, céu por
+horário, cor por espécie). Céu com amanhecer rosado, meio-dia azul, pôr do sol
+laranja/roxo e noite legível; água turquesa com espuma e brilho; grama em
+tufos, flores, arbustos com flores, copa com topo claro; arco de pedra,
+cristais e círculo de pedras procedurais; dinossauros com tint/brilho próprios
+e sombra de contato. Sem modelo/textura externa nova. Teste:
+node testes/test-visual.mjs.
