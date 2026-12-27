@@ -135,3 +135,30 @@ comer (mastigar/rasgar) e beber (gole) distintos. Música procedural suave
 (pentatônica + colchão de acordes, volume próprio "Música" nos Ajustes) que
 tensiona com pulso grave e corda tensa quando um predador caça/ataca perto e
 relaxa ao sair do perigo. Teste: node testes/test-audio.mjs.
+
+## Melhorias Fase 6 — diversão (branch melhorias)
+Objetivos curtos, um de cada vez (js/quests.js, só no anfitrião): explorar
+lugares nomeados (marcos, Arco de Pedra, Cristais do Lago), beber, comer ou
+caçar conforme a dieta, crescer, encontrar o companheiro e sobreviver à
+noite — gerados pela necessidade/estágio, com direção e distância no HUD.
+Cumprir recompensa com crescimento, vida e fôlego, celebração com partículas
+douradas e fanfarra, e conquistas registradas (preservadas ao renascer).
+Eventos periódicos da ilha no estado oficial (iguais nos dois aparelhos):
+migração da manada, chuva de frutas (arbustos regeneram rápido), predador
+alfa (maior, mais forte e caçador), lua cheia (animais enxergam mais à
+noite) e lago generoso (herbívoros rumam ao Lago Espelho e beber lá
+revigora), anunciados com banner e linha no HUD com direção/distância/tempo.
+Evolução nomeada Filhote → Jovem → Adulto → Ancião, com marco celebrado,
+barra de progresso do estágio e "faltam X" no HUD; tamanho, velocidade e
+força já crescem com o crescimento. Save antigo sem os campos novos continua
+válido; o bot não recebe objetivos. Teste: node testes/test-fun.mjs.
+
+## 1.3.0 — Melhorias (branch melhorias, aguardando merge)
+Seis fases sobre a 1.2: (1) câmera com inércia, colisão e zoom por pinça;
+(2) visual vivo low-poly, céu por horário, água, flores e marcos;
+(3) animações suaves, passo sem deslizar, inclinação, partículas e pulo;
+(4) interface com ícones próprios, HUD menor e menu com dinossauro 3D;
+(5) som sintetizado melhor e música que tensiona no perigo;
+(6) objetivos, recompensas, eventos da ilha e evolução nomeada.
+Cache do PWA: bruma-1.3.0. Publicar = merge da branch melhorias na main
+(GitHub Pages), com autorização do Gabriel. Ver FINAL_TEST_REPORT.md.

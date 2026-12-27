@@ -27,7 +27,9 @@ col[i3]=r;col[i3+1]=g;col[i3+2]=b;size[i]=sz;grow[i]=gr;life[i]=span[i]=ttl;alph
 function burst(x,y,z,type,scale=1,count=8){
 const n=Math.max(1,Math.round(count*rate));
 for(let k=0;k<n;k++){const a=rnd()*6.28,sp=(.4+rnd()*.9)*scale;
-if(type=='splash')spawn(x+Math.cos(a)*.3*scale,y+.08,z+Math.sin(a)*.3*scale,
+if(type=='spark')spawn(x+(rnd()-.5)*scale,y+rnd()*scale*.5,z+(rnd()-.5)*scale,
+ (rnd()-.5)*1.2,2.2+rnd()*2.4*scale,(rnd()-.5)*1.2,.8+rnd()*.7,.5+rnd()*.6,1,.82,.3,.6);
+else if(type=='splash')spawn(x+Math.cos(a)*.3*scale,y+.08,z+Math.sin(a)*.3*scale,
  Math.cos(a)*sp,1.6+rnd()*2.2*scale,Math.sin(a)*sp,.45+rnd()*.35,.55+rnd()*.7,.75,.92,.95,1.4);
 else spawn(x+Math.cos(a)*.35*scale,y+.12,z+Math.sin(a)*.35*scale,
  Math.cos(a)*sp*.7,.5+rnd()*1.1*scale,Math.sin(a)*sp*.7,.7+rnd()*.7,1.1+rnd()*1.6,.72,.64,.5,2.6)}}

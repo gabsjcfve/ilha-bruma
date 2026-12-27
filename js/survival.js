@@ -1,5 +1,6 @@
 // Sobrevivência (Etapa D), sem DOM. Só o anfitrião altera estes valores.
-export const STAGES=['Filhote','Juvenil','Subadulto','Adulto'];
+export const STAGES=['Filhote','Jovem','Adulto','Ancião'];
+export const stageProgress=g=>{const st=stage(g);return st>=3?1:Math.min(1,Math.max(0,(g-st*25)/25))};
 export const stage=g=>Math.min(3,g/25|0);
 const cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 // completa partidas salvas na V4

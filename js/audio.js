@@ -158,6 +158,7 @@ export function voice(k,kind,pos=null,me=null,peak=.5){
   noiseHit({f:420,type:'bandpass',q:.5,dur:dur*.8,peak:peak*.5,busName:'dino',pos,me,delay:dur*.15})}
 export const call=(k,pos,me)=>voice(k,'chamada',pos,me,.55);
 export function uiSound(kind='click'){if(!au)return;
+if(kind=='win'){[587.33,739.99,880,1174.66].forEach((f,i)=>tone({f0:f,f1:f,dur:.34,peak:.14,type:'triangle',busName:'ui',delay:i*.11}));return}
  tone({f0:kind=='ok'?880:620,f1:kind=='ok'?1170:520,dur:.09,peak:.12,type:'triangle',busName:'ui'})}
 function thunder(near=1){if(!au)return;const t=au.currentTime+.35+rnd(1.1);
  noiseHit({f:520,type:'lowpass',dur:3.4,peak:.75*near,busName:'amb',delay:t-au.currentTime});

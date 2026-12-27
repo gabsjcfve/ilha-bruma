@@ -7,18 +7,18 @@ const T=(o)=>({sight:32,hear:45,smell:40,power:10,walk:2,run:6,eat:3,give:10,...
 // pack: caça em grupo; herd: manada; terr: raio defendido; eat: ritmo de pasto
 export const TRAITS=[T({meat:1,pred:1,herd:1,pack:1,sight:40,smell:90,power:11,walk:3,run:10,give:12}),T({herd:1,alarm:1,sight:38,hear:70,power:6,walk:2.5,run:8}),
 T({terr:18,charge:1.3,power:22,run:7}),T({meat:1,pred:1,terr:30,patrol:90,sight:55,smell:140,power:34,walk:2.5,run:9.5,give:10}),T({terr:12,sight:28,power:18,walk:1.8,run:5.5}),T({herd:1,sight:40,power:24,walk:1.5,run:4,eat:2})];
-export const size=e=>SP[e.k].len*(e.g===undefined?1:.45+e.g*.0055);
+export const size=e=>SP[e.k].len*(e.g===undefined?1:.42+e.g*.0062);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 // linha livre: troncos, rochas e morros bloqueiam
 export function line(world,a,b){const d=dist(a,b),h0=world.H?.(a.x,a.z)??0,h1=world.H?.(b.x,b.z)??0;
 for(let t=1;t<d-1;t++){const f=t/d,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;
 if((world.H?.(x,z)??0)>h0+(h1-h0)*f+2.5||world.nearby?.(x,z,3).some(o=>o.r>.4&&Math.hypot(o.x-x,o.z-z)<o.r))return false}return true}
 export function sees(world,W,a,t){const d=dist(a,t),night=W.time<.23||W.time>.77;
-const range=TRAITS[a.k].sight*(night?.55:1)*(1-.5*(W.fog||0))*(world.biome?.(t.x,t.z)=='jungle'?.6:1)*(t.rest?.6:1);
+const range=TRAITS[a.k].sight*(night?(W.ev?.k=='luacheia'?.8:.55):1)*(1-.5*(W.fog||0))*(world.biome?.(t.x,t.z)=='jungle'?.6:1)*(t.rest?.6:1);
 return d<range&&(d<6||Math.cos(angle(a,t)-a.r)>-.2)&&line(world,a,t)}
 export const hears=(a,t)=>dist(a,t)<TRAITS[a.k].hear*(t.loud>0?1.6:t.run?.7:t.moving?.25:t.act>0&&t.kind=='atk'?.8:.1);
 export const viable=(a,t,pack=0)=>t.k!==a.k&&size(t)<=size(a)*(pack?1.7:1.2);
-export function hit(a,t,rnd){const dmg=TRAITS[a.k].power*Math.max(.2,Math.min(1.3,size(a)/size(t)));
+export function hit(a,t,rnd){const dmg=TRAITS[a.k].power*(a.alfa?1.5:1)*Math.max(.2,Math.min(1.3,size(a)/size(t)));
 a.act=1.2;a.kind='atk';a.ac++;t.h=Math.max(0,t.h-dmg);t.hurt=.4;
 if(t.g===undefined){t.bl=Math.min(60,(t.bl||0)+dmg*.4);if(!t.h)t.age=0}else wound(t,dmg,rnd)}
 // pontos de água doce do mundo, calculados uma vez
@@ -47,7 +47,7 @@ if(body){const rival=noticed.find(t=>TRAITS[t.k].meat&&t.k!==a.k&&size(t)<size(a
 if(rival&&dist(a,rival)<reach(a)+6)return set('Attacking',rival);
 if(a.hu>30)return set(dist(a,body)<reach(a)+SP[body.k].len*.15?'Feeding':'Investigating',body)}
 const old=near.find(t=>t.id===a.tg&&viable(a,t,pack));
-if((a.hu>50||old&&a.hunt)&&!(a.cool>0)){
+if((a.hu>(a.alfa?15:50)||old&&a.hunt)&&!(a.cool>0)){
 if(a.st<25||a.chase>c.give){a.cool=20;a.chase=a.hunt=0;return set('Recovering')}
 const prey=old&&noticed.includes(old)?old:noticed.find(t=>viable(a,t,pack));
 if(prey){const d=dist(a,prey);a.hunt=1;a.last={x:prey.x,z:prey.z};a.mem=8;return set(d<reach(a)+size(prey)*.2?'Attacking':d>20&&sees(world,W,a,prey)?'Stalking':'Chasing',prey)}
@@ -58,6 +58,8 @@ if(a.st<25||a.s=='Recovering'&&a.st<60)return set('Recovering');
 if(a.th>60||a.s=='Drinking'&&a.th>10){if(fresh(world,a.x,a.z,reach(a)))return set('Drinking');const w=water(a,world);if(w)return set('Wander',w)}
 if(!c.meat&&(a.hu>40||a.s=='Grazing'&&a.hu>10)){const i=nearestBush(W,world,a);
 if(i<0)return set('Wander');const[x,z]=world.bushes[i];a.bush=i;return set(Math.hypot(x-a.x,z-a.z)<reach(a)?'Grazing':'Wander',{x,z})}
+if((W.ev?.k=='migracao'||W.ev?.k=='lago')&&!c.meat){const i=parseInt((a.id||'a0').slice(1))||0,
+t={x:W.ev.x+((i*37)%70-35),z:W.ev.z+((i*53)%70-35)};if(dist(a,t)>10)return set('Wander',t)}
 const lead=mates[0];if(c.herd&&lead&&dist(a,lead)>16)return set('Wander',lead);
 if(a.s=='Resting'&&rnd()<.95||rnd()<(W.time<.23||W.time>.77?.04:.01))return set('Resting');
 if(c.patrol){a.home??={x:a.x,z:a.z};if(!a.route||dist(a,a.route)<8||rnd()<.01)a.route={x:a.home.x+(rnd()-.5)*c.patrol*2,z:a.home.z+(rnd()-.5)*c.patrol*2};return set('Wander',a.route)}

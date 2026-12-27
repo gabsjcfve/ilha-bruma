@@ -2,7 +2,8 @@ import * as T from 'three';
 import {makeDino,animate,modelProblems} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
-import {stage,STAGES,legs,canRun,alerts,meatOf} from './survival.js';
+import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
+import {eventInfo} from './quests.js';
 import {newW,sim,env,maxSpeed,LIMIT,VERSION} from './sim.js';
 import {createScenery,QUALITY} from './scenery.js';
 import {createAtmosphere} from './atmosphere.js';
@@ -35,7 +36,7 @@ function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Mat
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
-const scale=p=>(.45+p.g*.0055);
+const scale=p=>(.42+p.g*.0062);
 const action=(p,a)=>act_(W,p,a,env_);
 // rede
 let net,retry,closed=false,paused=false,guestTp=-1;
@@ -121,7 +122,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -155,20 +156,30 @@ if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 function hud(q,o){const n=v=>Math.round(v),age=STAGES[stage(q.g)],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
-$('st').textContent=`${SP[q.k].n} · ${age} ${n(q.g)}%\n`+(o?`${names[1-me]}: ${n(Math.hypot(o.x-p.x,o.z-p.z))} m · vida ${n(o.h)}`:'Aguardando jogador…')+
+$('st').textContent=`${SP[q.k].n} · ${age} ${n(q.g)}%${stage(q.g)<3?' · faltam '+Math.ceil((stage(q.g)+1)*25-q.g)+' p/ '+STAGES[stage(q.g)+1]:' · estágio máximo'}\n`+(o?`${names[1-me]}: ${n(Math.hypot(o.x-p.x,o.z-p.z))} m · vida ${n(o.h)}`:'Aguardando jogador…')+
 `\n${map.name(biome)} · X ${n(p.x)} Z ${n(p.z)}\n${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${WEATHER[W.wx].n}`+
 `\n`+(solo?'':`Sala ${code} · `)+(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':solo?'Modo solo':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Aberta'):Date.now()-got>3000?'Reconectando…':'Conectado')+(modelProblems()?'\n'+modelProblems():'')+(!host&&net.q.length>=MAXQ?'\nFila de ações cheia: aguarde a conexão.':'')+(water?'\nÁgua ao alcance: toque em Comer/Beber.':'')+(q.h<=0?'\nVocê morreu. Toque em Comer/Beber para renascer.':'');
-$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a'],['folego','Fôlego',q.e,'#a5d66d'],['cresc','Crescimento',q.g,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(([ic,l,v,c])=>`<div title="${l} ${n(v)}%">${icon(ic)}<i><b style="width:${n(Math.max(0,Math.min(100,v)))}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
-$('found').textContent=foundT>0?found:''}
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a'],['folego','Fôlego',q.e,'#a5d66d'],['cresc','Crescimento p/ '+STAGES[Math.min(3,stage(q.g)+1)],stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(([ic,l,v,c])=>`<div title="${l} ${n(v)}%">${icon(ic)}<i><b style="width:${n(Math.max(0,Math.min(100,v)))}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
+$('found').textContent=foundT>0?found:'';
+const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
+const ev=eventInfo(W),qq=q.q;
+$('quest').innerHTML=(qq?'Objetivo: '+(qq.kind=='explore'?'Explore: ':'')+qq.text+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'')+
+(ev?`<small>Evento: ${ev.n} — ${ev.txt} · ${wayTo(ev)} · ${Math.ceil(ev.t/60)} min</small>`:'')}
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
 const p=host?W.p[0]:mine,view=QUALITY[quality].view;
 W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
 // só carrega, anima e desenha os animais por perto
 const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
-W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
+W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
-life(dt,p,W.time);particles.update(dt);if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
+life(dt,p,W.time);particles.update(dt);
+{const qq=W.p[me],ev=eventInfo(W);
+if(qq){if(lastQc===null)lastQc=qq.qc||0;else if((qq.qc||0)>lastQc){lastQc=qq.qc;
+found=qq.qmsg||'Objetivo cumprido!';foundT=5;uiSound('win');navigator.vibrate?.([40,60,40]);
+particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',Math.max(1,SP[qq.k].len*.22),42)}}
+if(lastEv===null)lastEv=W.ev?.id||0;else if(ev&&ev.id>lastEv){lastEv=ev.id;
+found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
