@@ -87,3 +87,78 @@ impacto, queda, morte), áudio posicional HRTF com oclusão simplificada e volum
 independentes (geral/ambiente/dinossauros/efeitos/interface) nos Ajustes.
 Anéis de chuva na água. Teste novo: node testes/test-audio.mjs.
 Ver FINAL_AUDIT.md, FINAL_TEST_REPORT.md e ASSET_LICENSES.md.
+
+## Melhorias Fase 1 — câmera e controles (branch melhorias)
+Câmera refeita em js/camera.js (lógica pura testável): giro/zoom com inércia,
+colisão com terreno/troncos/pedras (encolhe rápido, volta devagar), distância
+por espécie e crescimento, ombro lateral + mira à frente, antecipação do
+movimento, FOV abre correndo, zoom por pinça/roda persistido, joystick
+suavizado. Teste: node testes/test-camera.mjs.
+
+## Melhorias Fase 2 — visual (branch melhorias)
+Paleta viva centralizada em js/palette.js (terreno por bioma, folhagem, céu por
+horário, cor por espécie). Céu com amanhecer rosado, meio-dia azul, pôr do sol
+laranja/roxo e noite legível; água turquesa com espuma e brilho; grama em
+tufos, flores, arbustos com flores, copa com topo claro; arco de pedra,
+cristais e círculo de pedras procedurais; dinossauros com tint/brilho próprios
+e sombra de contato. Sem modelo/textura externa nova. Teste:
+node testes/test-visual.mjs.
+
+## Melhorias Fase 3 — animações (branch melhorias)
+Crossfade por par de estados, passo casado com a velocidade real e o tamanho
+(timeScale pela duração do clipe), inclinação do corpo nas curvas e no declive,
+poeira ao correr/pousar e respingo na água rasa (pool em js/particles.js,
+escalado por qualidade), reações de dano (recuo + flash), comer, beber e
+descansar com ritmos próprios. Clipe Jump aproveitado: botão Pular ou Espaço
+(custa fôlego), arco visual sincronizado pelo estado no multiplayer; animais
+pulam de susto ao entrar em fuga. Teste: node testes/test-anim.mjs.
+
+## Melhorias Fase 4 — interface (branch melhorias)
+Ícones próprios em SVG inline (js/icons.js) no lugar dos emojis, em HUD, menu
+e ajustes. HUD menor e organizado: barras com ícone e cor por atributo,
+bússola arredondada, botões de polegar com rótulo, áreas seguras (notch),
+retrato e paisagem. Menu inicial novo com a identidade da paleta da Fase 2 e
+escolha de dinossauro em 3D: preview girando do modelo real da espécie
+(js/preview.js, um modelo por vez, para e libera ao jogar; fallback se o
+modelo falhar), nome, dieta, descrição e atributos. Ajustes e mapa com a
+mesma identidade; volumes, gráficos, código de sala e saves preservados.
+Teste: node testes/test-ui.mjs.
+
+## Melhorias Fase 5 — som (branch melhorias)
+Áudio continua 100% sintetizado, sem arquivos. Vozes por espécie com vibrato,
+formantes móveis, variação a cada chamada e teto de brilho (sem estridência);
+abafamento por distância além da oclusão. Passos em camadas por superfície
+(terra/areia/lama/pedra/vegetação/água/caverna) com peso por tamanho.
+Ambiente mais rico: três cantos de pássaro, coruja à noite, rajadas nas copas.
+Impactos com peso: mordida em três camadas, pouso do pulo, dano recebido,
+comer (mastigar/rasgar) e beber (gole) distintos. Música procedural suave
+(pentatônica + colchão de acordes, volume próprio "Música" nos Ajustes) que
+tensiona com pulso grave e corda tensa quando um predador caça/ataca perto e
+relaxa ao sair do perigo. Teste: node testes/test-audio.mjs.
+
+## Melhorias Fase 6 — diversão (branch melhorias)
+Objetivos curtos, um de cada vez (js/quests.js, só no anfitrião): explorar
+lugares nomeados (marcos, Arco de Pedra, Cristais do Lago), beber, comer ou
+caçar conforme a dieta, crescer, encontrar o companheiro e sobreviver à
+noite — gerados pela necessidade/estágio, com direção e distância no HUD.
+Cumprir recompensa com crescimento, vida e fôlego, celebração com partículas
+douradas e fanfarra, e conquistas registradas (preservadas ao renascer).
+Eventos periódicos da ilha no estado oficial (iguais nos dois aparelhos):
+migração da manada, chuva de frutas (arbustos regeneram rápido), predador
+alfa (maior, mais forte e caçador), lua cheia (animais enxergam mais à
+noite) e lago generoso (herbívoros rumam ao Lago Espelho e beber lá
+revigora), anunciados com banner e linha no HUD com direção/distância/tempo.
+Evolução nomeada Filhote → Jovem → Adulto → Ancião, com marco celebrado,
+barra de progresso do estágio e "faltam X" no HUD; tamanho, velocidade e
+força já crescem com o crescimento. Save antigo sem os campos novos continua
+válido; o bot não recebe objetivos. Teste: node testes/test-fun.mjs.
+
+## 1.3.0 — Melhorias (branch melhorias, aguardando merge)
+Seis fases sobre a 1.2: (1) câmera com inércia, colisão e zoom por pinça;
+(2) visual vivo low-poly, céu por horário, água, flores e marcos;
+(3) animações suaves, passo sem deslizar, inclinação, partículas e pulo;
+(4) interface com ícones próprios, HUD menor e menu com dinossauro 3D;
+(5) som sintetizado melhor e música que tensiona no perigo;
+(6) objetivos, recompensas, eventos da ilha e evolução nomeada.
+Cache do PWA: bruma-1.3.0. Publicar = merge da branch melhorias na main
+(GitHub Pages), com autorização do Gabriel. Ver FINAL_TEST_REPORT.md.

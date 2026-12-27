@@ -1,44 +1,49 @@
-# Relatório de testes — Ilha Bruma 1.2 (final-release)
+# Relatório de testes — Ilha Bruma 1.3.0 (branch melhorias)
 
 Data: 27/12/2026. Ambiente: Node v24.22.1; Chromium headless (SwiftShader, sem GPU).
+Branch `melhorias` = 1.2.0 (main) + Fases 1–6. Sem merge: aguardando Gabriel.
 
-## Automatizados — todos passando
-| Suíte | Comando (da raiz) | Resultado |
+## Automatizados — todos passando (da raiz)
+| Suíte | Comando | Resultado |
 |---|---|---|
 | Regras/protocolo/modelos | `node testes/test.mjs` | 16/16 ✅ |
-| Mundo/seed/biomas/água/clima/sync | `node testes/test-world.mjs` | 21/21 ✅ |
+| Mundo/seed/biomas/água/clima/sync | `node testes/test-world.mjs` | 21/21 ✅ (snapshot < 9.000 bytes) |
 | Sobrevivência | `node testes/test-survival.mjs` | ✅ |
 | Ecossistema/IA | `node testes/test-ai.mjs` | ✅ |
-| Áudio (novo) | `node testes/test-audio.mjs` | 23 verificações ✅ |
+| Áudio | `node testes/test-audio.mjs` | 40 verificações ✅ |
+| Câmera (Fase 1) | `node testes/test-camera.mjs` | 19 verificações ✅ |
+| Visual (Fase 2) | `node testes/test-visual.mjs` | 8 verificações ✅ |
+| Animações (Fase 3) | `node testes/test-anim.mjs` | 8 verificações ✅ |
+| Interface (Fase 4) | `node testes/test-ui.mjs` | 8 verificações ✅ |
+| Diversão (Fase 6) | `node testes/test-fun.mjs` | 8 verificações ✅ |
 
-O teste de áudio cobre: 6 perfis vocais distintos, superfícies de passo,
-mistura ambiente por bioma/horário/clima/caverna, e o grafo WebAudio com
-contexto falso (buses, compressor, convolver de caverna, PannerNode posicional,
-eventos de passo/mordida/chamada/morte/trovão gerando nós sem erro).
+A Fase 6 cobre: geração de objetivo por sede/fome/dieta, exploração distante,
+recompensa + conquista + encadeamento, beber/crescer/companheiro/noite,
+evolução Filhote→Jovem→Adulto→Ancião celebrada, evento que começa/age/termina
+limpo (migração move herbívoro, frutas regeneram arbusto, lago revigora),
+save antigo sem campos novos, bot sem objetivo e renascer preservando conquistas.
 
-## Visual headless
-Servidor local + Chromium headless (SwiftShader), modo solo iniciado por clique:
-- Desktop 960×540 e mobile 390×844: mundo, raptor filhote, HUD, joystick e
-  botões renderizam; "Descoberto: Clareira do Ninho"; companheiro bot presente.
-- Console: nenhum erro de JavaScript do jogo (só avisos do FBXLoader sobre
-  pesos de skinning > 4, já conhecidos, e erros de dbus do ambiente headless).
-- Ressalva: o QA local usou Three.js 0.187 vendorizado porque o CDN jsDelivr
-  respondeu 403 neste ambiente; o jogo publicado continua em 0.160 via CDN.
-  O código alterado não usa API nova do Three.
+## Visual headless (todas as fases)
+Servidor local + Chromium headless, modo solo; capturas antes/depois por fase em
+`~/workspace/ilha-bruma-qa/fase1..fase6/`. Fase 6: objetivo e evento no HUD,
+banner de evento, celebração com partículas douradas, conquista registrada —
+mobile 390×700 e desktop 960×540, **zero erros de console**.
+Ressalva: QA local usa Three.js vendorizado (CDN jsDelivr responde 403 neste
+ambiente); o jogo publicado continua em 0.160 via CDN, sem API nova do Three.
 
 ## O que NÃO foi testado (honesto)
-- **Som ouvido de verdade:** não. A síntese foi verificada por grafo/teste e
-  lógica; timbre, volume e equilíbrio só dá para julgar ouvindo no celular.
-- **Multiplayer em 2 celulares reais:** não. Protocolo coberto por testes
-  (Host/Guest, fila com ack, anti-teletransporte); PeerJS real depende de rede.
-- **FPS em celular intermediário:** não medido (sem GPU aqui). Mitigações já
-  existentes: qualidade Baixo/Médio/Alto, resolução adaptativa, instancing,
-  animais só perto, IA simplificada longe, teto de 8 vozes simultâneas.
-- **iPhone/Android reais, PWA instalada, service worker em aparelho:** não.
-  SW atualizado para `bruma-1.2.0` incluindo `js/audio.js` no núcleo offline.
+- **Aparelho real:** toque (pinça/joystick/botões), FPS em celular intermediário,
+  cor da tela, iPhone/Android reais, PWA instalada e service worker em aparelho.
+- **Som ouvido:** síntese verificada por grafo/lógica; timbre, música, fanfarra
+  e volumes só ouvindo no celular, de preferência de fone.
+- **Multiplayer em 2 celulares reais:** protocolo coberto por testes (objetivos e
+  eventos viajam no estado oficial do anfitrião); PeerJS real depende de rede.
+- **Diversão/ritmo:** objetivos a cada poucos minutos e eventos a cada ~4–7 min
+  são calibragem inicial; sensação só jogando.
 
 ## Publicação
-- Branch `final-release` com o código 1.2; `main` (Pages ao vivo) intacta.
-- Merge para a main = deploy: **aguardando autorização do Gabriel**.
+- Branch `melhorias` pronta; `main` (Pages ao vivo, 1.2.0) intacta.
+- Merge para a main = deploy da 1.3.0: **aguardando autorização do Gabriel**.
+- Cache do PWA `bruma-1.3.0` incluindo `js/quests.js` no núcleo offline.
 - Netlify (opcional): arrastar a pasta em app.netlify.com/drop; atualizar os
   dois aparelhos para a mesma versão.

@@ -1,20 +1,40 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ilha Bruma</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b1a">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}body{margin:0;overflow:hidden;position:fixed;inset:0;background:#0d1b1a;color:#e8e2cf;font:15px Georgia,serif}canvas{display:block}
-#menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:max(16px,env(safe-area-inset-top)) 24px;background:linear-gradient(#0d1b1a,#1d3a33)}h1{font-size:40px;margin:8px 0}
-button,input,select{font:inherit;padding:10px 14px;margin:4px 2px;border:1px solid #8a9a7b;border-radius:4px;background:#17302b;color:inherit}input{user-select:text;-webkit-user-select:text;touch-action:auto;text-transform:uppercase}
-#hud{display:none}#st{position:fixed;left:max(10px,env(safe-area-inset-left));top:8px;text-shadow:0 1px 3px #000;white-space:pre;font-size:13px;pointer-events:none}
-#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:24px;width:120px;height:120px;border:2px solid #fff5;border-radius:50%}
-#bt{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:12px;width:250px;text-align:right}#bt button{background:#0008;min-width:76px}
-#compass{position:fixed;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));width:260px;height:30px;pointer-events:none}
-#found{position:fixed;left:0;right:0;top:56px;text-align:center;font-size:18px;text-shadow:0 1px 4px #000;pointer-events:none}
-#map{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #8a9a7b;border-radius:6px;z-index:3}
-#bars{position:fixed;left:max(10px,env(safe-area-inset-left));top:96px;width:130px;font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none}#bars div{display:flex;justify-content:space-between;align-items:center}#bars i{width:76px;height:5px;background:#0009}#bars b{display:block;height:100%}#bars em{display:block;color:#ffc2a8}
-#qb{font-size:12px!important}
-@media(orientation:portrait){#st{top:44px!important}#bars{top:140px}#found{top:200px}#joy{bottom:56px!important;width:104px!important;height:104px!important}#bt{width:220px!important}}</style><link rel="stylesheet" href="css/ui.css">
-<div id="menu"><h1>Ilha Bruma</h1><p>Sobrevivam juntos.</p><input id="nome" placeholder="Seu nome" maxlength="12"> <select id="sp"><option value="0">Raptor (carnívoro)</option><option value="1">Parassauro (herbívoro)</option><option value="2">Tricerátopo (herbívoro)</option><option value="3">T-Rex (carnívoro)</option><option value="4">Estegossauro (herbívoro)</option><option value="5">Apatossauro (herbívoro)</option></select><br>
-<label>Gráficos <select id="q"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label><br>
-<label>Bichos no modo solo <select id="fauna"><option value="0">Normal</option><option value="1">Muitos</option></select></label><br><button id="solo">Jogar sozinho (com bots)</button><br><button id="tela">⛶ Tela cheia</button><br><button id="criar">Criar sala</button><br><input id="cod" placeholder="Código" maxlength="6"><button id="entrar">Entrar na sala</button><br><button id="retomar" hidden>Retomar minha sala (salva neste aparelho, 6 h)</button><button id="inst" hidden>Instalar app</button><p id="msg"></p><p>iPhone: Compartilhar → Adicionar à Tela de Início.</p></div>
-<div id="hud"><div id="st"></div><div id="bars"></div><canvas id="compass"></canvas><div id="found"></div><canvas id="map"></canvas><div id="fx"></div><div id="cfg"></div><div id="joy"><div id="knob"></div></div><div id="bt"><button data-a="sair">Sair</button><button data-a="share">Convidar</button><button data-a="call">Chamar</button><button data-a="map">Mapa</button><button data-a="cfg">Ajustes</button><button data-a="faro">Faro</button><button data-a="rest">Descansar</button><button data-a="use">Comer/Beber</button><button data-a="run">Correr</button><button data-a="atk">Atacar</button></div></div>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}body{margin:0;overflow:hidden;position:fixed;inset:0;background:#0d1b1a;color:#eef3df;font:15px system-ui,-apple-system,Roboto,sans-serif}canvas{display:block}
+#menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;z-index:6}
+button,input,select{font:inherit}
+#hud{display:none}
+</style><link rel="stylesheet" href="css/ui.css">
+<div id="menu">
+ <div class="menu-inner">
+  <header class="brand"><h1>Ilha <span>Bruma</span></h1><p>Sobrevivam juntos na ilha dos dinossauros.</p></header>
+  <section class="card species" aria-label="Escolha seu dinossauro">
+   <div class="preview-wrap"><canvas id="preview" aria-label="Prévia 3D do dinossauro escolhido"></canvas>
+    <div id="preview-msg">Carregando dinossauro…</div>
+    <button id="sp-prev" class="sp-nav" aria-label="Espécie anterior">‹</button>
+    <button id="sp-next" class="sp-nav" aria-label="Próxima espécie">›</button></div>
+   <div class="sp-head"><h2 id="sp-name">Velociraptor</h2><span id="sp-dieta" class="chip">Carnívoro</span></div>
+   <p id="sp-tag" class="sp-tag"></p><p id="sp-desc" class="sp-desc"></p>
+   <div id="sp-stats" class="sp-stats"></div>
+   <div id="sp-cards" class="sp-cards" role="listbox" aria-label="Espécies"></div>
+   <select id="sp" hidden aria-hidden="true"><option value="0">Raptor (carnívoro)</option><option value="1">Parassauro (herbívoro)</option><option value="2">Tricerátopo (herbívoro)</option><option value="3">T-Rex (carnívoro)</option><option value="4">Estegossauro (herbívoro)</option><option value="5">Apatossauro (herbívoro)</option></select>
+  </section>
+  <section class="card play" aria-label="Jogar">
+   <label class="field">Seu nome<input id="nome" placeholder="Seu nome" maxlength="12" autocomplete="nickname"></label>
+   <button id="solo" class="big primary"></button>
+   <div class="row"><button id="criar" class="grow"></button><button id="tela" class="icon-btn" aria-label="Tela cheia" title="Tela cheia"></button></div>
+   <div class="row"><input id="cod" placeholder="Código da sala" maxlength="6" aria-label="Código da sala"><button id="entrar" class="grow"></button></div>
+   <button id="retomar" hidden></button>
+   <button id="inst" hidden></button>
+   <div class="row opts">
+    <label>Gráficos <select id="q"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label>
+    <label>Bichos no solo <select id="fauna"><option value="0">Normal</option><option value="1">Muitos</option></select></label>
+   </div>
+   <p id="msg" role="status"></p>
+   <p class="hint">iPhone: Compartilhar → Adicionar à Tela de Início.</p>
+  </section>
+ </div>
+</div>
+<div id="hud"><div id="st"></div><div id="bars"></div><canvas id="compass"></canvas><div id="found"></div><div id="quest"></div><canvas id="map"></canvas><div id="fx"></div><div id="cfg"></div><div id="joy"><div id="knob"></div></div><div id="bt"><button data-a="sair" aria-label="Sair" title="Sair">Sair</button><button data-a="share" aria-label="Convidar" title="Convidar">Convidar</button><button data-a="call" aria-label="Chamar" title="Chamar">Chamar</button><button data-a="map" aria-label="Mapa" title="Mapa">Mapa</button><button data-a="cfg" aria-label="Ajustes" title="Ajustes">Ajustes</button><button data-a="faro" aria-label="Faro" title="Faro">Faro</button><button data-a="rest" aria-label="Descansar" title="Descansar">Descansar</button><button data-a="use" aria-label="Comer ou beber" title="Comer/Beber">Comer/Beber</button><button data-a="run" aria-label="Correr" title="Correr">Correr</button><button data-a="jump" aria-label="Pular" title="Pular">Pular</button><button data-a="atk" aria-label="Atacar" title="Atacar">Atacar</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script><script type="module" src="js/game.js"></script></html>

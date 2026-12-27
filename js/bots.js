@@ -1,6 +1,6 @@
 // companheiro bot do modo solo: segue você e defende
 import {SP,P,reach,action} from './rules.js';
-export function bot(W,world,dt,env){const me=W.p[0];let b=W.p[1]??=Object.assign(P(me.k),{x:me.x+6,z:me.z});
+export function bot(W,world,dt,env){const me=W.p[0];let b=W.p[1]??=Object.assign(P(me.k),{x:me.x+6,z:me.z});b.bot=1;
 if(b.h<=0){if((b.down=(b.down||0)+dt)>15)Object.assign(b,P(me.k),{x:me.x+6,z:me.z,down:0});return}
 b.f=b.w=b.en=100;b.g=me.g;
 const foe=W.a.find(a=>a.h>0&&a.tg==='p0'&&/Chasing|Attacking|Stalking/.test(a.s)&&Math.hypot(a.x-b.x,a.z-b.z)<25);

@@ -1,5 +1,5 @@
 // Protocolo anfitrião/convidado, sem DOM nem PeerJS (testável no Node)
-export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,ACTIONS=['atk','use','rest','call'];
+export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,ACTIONS=['atk','use','rest','call','jump'];
 export const fresh=(v,now=Date.now())=>!!v&&Number.isFinite(v.at)&&now-v.at>=0&&now-v.at<SAVE_TTL;
 export function Host({getW,join,action,maxSpeed,valid=()=>true,limit=300,paused=()=>false,token=null,done=0,now=Date.now}){
 let lastI=0,last=now(),credit=0;const full=p=>maxSpeed(p)*.6+2;

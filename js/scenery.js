@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,solidGeometry,plantGeometry} from './flora.js';
+import {TERRAIN} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -31,28 +32,28 @@ const vegMat=wind(new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest
 const depthMat=wind(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.45,side:T.DoubleSide}));
 
 // ---------- terreno ----------
-const detail=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#d6d6d6';g.fillRect(0,0,256,256);
-for(let i=0;i<5200;i++){const v=150+hash(i,1,9)*105|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.ellipse(hash(i,2,9)*256,hash(i,3,9)*256,1+hash(i,4,9)*3.5,1+hash(i,5,9)*2,hash(i,6,9)*3,0,7);g.fill()}
+const detail=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#ececec';g.fillRect(0,0,256,256);
+for(let i=0;i<5200;i++){const v=195+hash(i,1,9)*60|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.ellipse(hash(i,2,9)*256,hash(i,3,9)*256,1+hash(i,4,9)*3.5,1+hash(i,5,9)*2,hash(i,6,9)*3,0,7);g.fill()}
 const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t})();
 const ground=new T.MeshLambertMaterial({map:detail,vertexColors:true});
 ground.onBeforeCompile=s=>{s.uniforms.uWet=uni.wet;s.uniforms.uSky=uni.sky;s.uniforms.uTime=uni.time;
 s.vertexShader='varying vec3 vW;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vUp=normal.y;');
 s.fragmentShader='uniform float uWet,uTime;uniform vec3 uSky;varying vec3 vW;varying float vUp;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-diffuseColor.rgb*=texture2D(map,vW.xz*.19).rgb*texture2D(map,vW.xz*.023).rgb*1.35;
+diffuseColor.rgb*=texture2D(map,vW.xz*.19).rgb*texture2D(map,vW.xz*.023).rgb*1.38;
 float pud=sin(vW.x*.41+sin(vW.z*.23)*2.)*sin(vW.z*.37+sin(vW.x*.19)*2.);
 pud=smoothstep(.55,.8,pud)*smoothstep(.975,.995,vUp)*uWet;
 diffuseColor.rgb*=1.-uWet*.28;
 diffuseColor.rgb=mix(diffuseColor.rgb,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);`)};
-const PAL={sea:0x8f8462,beach:0xd2bd8a,swamp:0x494a2e,river:0x56602f,mountain:0x77746a,rocky:0x8d7c62,plain:0x8c944a,jungle:0x3b4a24,forest:0x55682e,clearing:0x72883a,cave:0x4a443c};
+const PAL=TERRAIN;
 const colorAt=(()=>{const c=new T.Color(),d=new T.Color();return(i,j,x,z,h,ny)=>{const k=j*N+i,b=world.biome(x,z);c.set(PAL[b]);
 const n=hash(i>>3,j>>3,4),n2=hash(i,j,5);
-if(b=='jungle'||b=='forest')c.lerp(d.set(0x5a4a2c),n*.45);if(b=='plain'||b=='clearing')c.lerp(d.set(0xa8964e),n*.4);
-if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xa89370:0x716a5e),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
+if(b=='jungle'||b=='forest')c.lerp(d.set(0x6a5636),n*.28);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
+if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
 // musgo e vegetação rala nas encostas da serra
-if(b=='mountain'&&ny>.55&&hash(i>>2,j>>2,11)>.55)c.lerp(d.set(0x55623a),.5);
-if(h>78)c.lerp(d.set(0x9d9c94),smooth((h-78)/30));
-const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x2f3320:0x4e5238),clamp((wl-h)/1.2));else if(wl>-50&&h<wl+.7)c.multiplyScalar(.72);
-if(TRAIL[k])c.set(0x8a6f48);
+if(b=='mountain'&&ny>.55&&hash(i>>2,j>>2,11)>.55)c.lerp(d.set(0x5da244),.55);
+if(h>78)c.lerp(d.set(0xc9ccd6),smooth((h-78)/30));
+const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl-h)/1.2));else if(wl>-50&&h<wl+.7)c.multiplyScalar(.72);
+if(TRAIL[k])c.set(PAL.trail);
 return c.offsetHSL(0,0,(n2-.5)*.035)}})();
 function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],I=[];
 const h=(i,j)=>H0[clamp(j,0,N-1)*N+clamp(i,0,N-1)];
@@ -77,14 +78,16 @@ vec2 g=wave(vW.xz,uTime)*.055*(1.+uRain);g+=wave(vW.xz*3.7,uTime*(1.6+uRain*2.))
 vec3 n=normalize(vec3(-g.x,1.,-g.y)),v=normalize(cameraPosition-vW);
 float fres=.04+.96*pow(1.-max(dot(n,v),0.),4.);
 float d=clamp(vD/4.5,0.,1.);
-vec3 body=mix(vec3(.16,.42,.36),vec3(.015,.09,.14),d);body=mix(body,vec3(.13,.13,.05),vT);body*=.12+uLight;
+vec3 body=mix(vec3(.08,.60,.58),vec3(.02,.30,.48),d);body=mix(body,vec3(.22,.30,.12),vT);body*=.12+uLight;
 vec3 col=mix(body,uSky,clamp(fres*(1.-vT*.6),0.,.85));
 col+=uSunCol*pow(max(dot(reflect(-v,n),uSun),0.),90.)*(1.-vT*.7);
+float glint=pow(.5+.5*sin(vW.x*7.3+uTime*3.1)*sin(vW.z*6.1-uTime*2.6),24.);
+col+=uSunCol*glint*.35*(1.-vT)*uLight;
 float ring=uRain*smoothstep(.92,1.,sin(length(fract(vW.xz*.55)-.5)*22.-uTime*7.))*.35;
-float foam=smoothstep(.45,0.,vD)*(.5+.5*sin(vW.x*2.+vW.z*1.7+uTime*2.))*(1.-vT);
+float foam=smoothstep(.55,0.,vD)*(.55+.45*sin(vW.x*2.4+vW.z*2.+uTime*2.4))*(1.-vT);
 float fall=smoothstep(.12,.55,vF)*(.55+.45*sin(vW.x*1.9+vW.z*2.3+vW.y*3.+uTime*11.));
-col=mix(col,vec3(.85,.9,.9)*(.15+uLight),clamp(foam*.5+fall+ring,0.,.92));
-float a=clamp(mix(.38,.93,d)+vT*.35+fres*.3+fall,0.,.96);a*=smoothstep(0.,.18,vD);
+col=mix(col,vec3(.95,1.,1.)*(.2+uLight),clamp(foam*.65+fall+ring,0.,.94));
+float a=clamp(mix(.42,.94,d)+vT*.35+fres*.3+fall,0.,.96);a*=smoothstep(0.,.18,vD);
 float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
 gl_FragColor=vec4(mix(col,uFog,f),mix(a,1.,f*.6));
 #include <tonemapping_fragment>
@@ -119,8 +122,24 @@ for(const k of SOLID_KINDS){near[k]=pool(solidGeometry(k,false),k=='tall'||k=='t
 for(const k of PLANT_KINDS)plantM[k]=pool(plantGeometry(k),k=='fern'||k=='grass'?2200:1100,false);
 const food=pool(plantGeometry('food'),world.bushes.length,true);
 const put=(m,x,y,z,rot,sx,sy,tint)=>{const i=m.count;if(i>=m.instanceMatrix.count)return;D.position.set(x,y,z);D.rotation.set(0,rot,0);D.scale.set(sx,sy,sx);D.updateMatrix();m.setMatrixAt(i,D.matrix);
-col.setRGB(.82+tint*.3,.86+((tint*7)%1)*.26,.8+((tint*13)%1)*.24);m.setColorAt(i,col);m.count=i+1};
+col.setRGB(.78+((tint*7)%1)*.42,.88+tint*.28,.72+((tint*13)%1)*.3);m.setColorAt(i,col);m.count=i+1};
 const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true};
+
+// pontos de referência procedurais (1 draw call): arco de pedra, cristais, pedras em círculo
+{const geo=solidGeometry('spire',false),lm=new T.InstancedMesh(geo,vegMat,40);
+lm.frustumCulled=false;lm.castShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(120).fill(1),3);
+let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=40)return;D.position.set(x,H(x,z)-.4,z);
+D.rotation.set(rx,rot,rz);D.scale.set(sx,sy,sx);D.updateMatrix();lm.setMatrixAt(li,D.matrix);lm.setColorAt(li,col.setRGB(tint[0],tint[1],tint[2]));li++};
+// arco de pedra sobre a trilha ao sul da Clareira do Ninho
+putL(7,-34,.4,0,.16,.7,.78,[1.7,1.5,1.25]);putL(14,-36,.9,0,-.16,.7,.78,[1.55,1.4,1.15]);
+putL(10.5,-35,.65,0,1.35,.6,.34,[1.8,1.6,1.3]);
+// cristais turquesa/violeta na Queda da Bruma e nas bocas das cavernas
+for(const[cx,cz]of[[-128,-112],[238,-140],[-138,-188],[66,42]])
+for(let i=0;i<5;i++){const a=i*2.4;putL(cx+Math.cos(a)*(2+i),cz+Math.sin(a)*(2+i),a,(i%3-1)*.22,(i%2? .3:-.3),
+.32+(i%3)*.14,.5+(i%3)*.3,i%2?[.6,2.2,2]:[1.6,1.2,2.4])}
+// círculo de pedras em pé junto à Árvore Anciã
+for(let i=0;i<8;i++){const a=i/8*6.283;putL(-200+Math.cos(a)*13,60+Math.sin(a)*13,a,0,(i%2?.07:-.07),.55,.95,[1.55,1.5,1.35])}
+lm.count=li;lm.instanceMatrix.needsUpdate=true;lm.instanceColor.needsUpdate=true;root.add(lm)}
 
 const patches=new Map();
 function patch(i,j,step){const k=i+','+j;let p=patches.get(k);if(!p||p.step!==step){p={step,list:world.plants(i,j,PATCH,step),x:(i+.5)*PATCH,z:(j+.5)*PATCH};patches.set(k,p)}return p}

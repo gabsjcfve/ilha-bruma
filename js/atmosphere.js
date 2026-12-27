@@ -1,12 +1,13 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
+import {skyAt} from './palette.js';
 
 const C=h=>new T.Color(h);
-const NIGHT=C(0x070d1a),DAY=C(0x6f9fc9),DUSK=C(0xe08048),HNIGHT=C(0x0e1620),HDAY=C(0xaebfb4),HDUSK=C(0xf0a060),GREY=C(0x76827f);
+const GREY=C(0x8a97a3);
 
 export function createAtmosphere(scene,camera,world,uni){
-const hemi=new T.HemisphereLight(0xcfe0ff,0x3a3a22,1),sun=new T.DirectionalLight(0xffe2b0,2),lamp=new T.PointLight(0xffc890,0,26,1.4);
+const hemi=new T.HemisphereLight(0xd8ecff,0x4a6a34,1),sun=new T.DirectionalLight(0xffe2b0,2),lamp=new T.PointLight(0xffc890,0,26,1.4);
 scene.add(hemi,sun,sun.target,lamp);scene.fog=new T.Fog(0x99aaa0,30,200);
 const zenith={value:C(0)},horizon={value:C(0)},cloud={value:0},sunv=uni.sunDir;
 const sky=new T.Mesh(new T.SphereGeometry(900,24,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{zen:zenith,hor:horizon,cloud,uTime:uni.time,uSun:sunv,uSunCol:uni.sunCol,flash:uni.flash,fogCol:uni.fogColor,haze:uni.haze},
@@ -15,7 +16,8 @@ fragmentShader:`uniform vec3 zen,hor,uSun,uSunCol,fogCol;uniform float cloud,uTi
 float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,zen,pow(y,.55));
-float s=max(dot(v,uSun),0.);c+=uSunCol*(pow(s,900.)*2.+pow(s,8.)*.22)*(1.-cloud*.85);
+float s=max(dot(v,uSun),0.);float low=clamp(1.-abs(uSun.y)*3.,0.,1.);
+c+=uSunCol*(pow(s,700.)*2.6+pow(s,24.)*.5+pow(s,3.)*.38*low)*(1.-cloud*.85);
 float night=clamp(-uSun.y*4.,0.,1.);vec3 m=-uSun;c+=vec3(.75,.8,.9)*smoothstep(.9993,.9996,dot(v,m))*night*(1.-cloud);
 vec2 sp=v.xz/(v.y+.35)*180.;c+=step(.996,h(floor(sp)))*night*(1.-cloud)*y*.8;
 vec2 p=v.xz/(v.y+.12)*1.6+uTime*.008;float k=n(p)*.55+n(p*2.3)*.28+n(p*5.1)*.17;
@@ -32,7 +34,7 @@ const points=(n,opts)=>{const g=new T.BufferGeometry().setAttribute('position',n
 const MAXD=1600,rg=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(MAXD*6),3));
 const rain=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xbcd0e0,transparent:true,opacity:.45,depthWrite:false}));rain.frustumCulled=false;scene.add(rain);
 // folhas caindo, vaga-lumes, bruma baixa e spray da cachoeira
-const leaves=points(160,{size:.28,color:0x9a9440,opacity:.9,alphaTest:.3}),flies=points(60,{size:.3,color:0xd8ff80,blending:T.AdditiveBlending});
+const leaves=points(160,{size:.28,color:0xc9b84a,opacity:.9,alphaTest:.3}),flies=points(60,{size:.3,color:0xd8ff80,blending:T.AdditiveBlending});
 const mist=points(70,{size:22,color:0xc4cfc6,opacity:.13}),spray=points(60,{size:3.2,color:0xffffff,opacity:.35});
 // feixes de luz atravessando a copa
 const rayMat=new T.MeshBasicMaterial({color:0xffe6a8,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,map:soft,fog:false});
@@ -53,26 +55,27 @@ if(lastBolt!==null&&bolt>lastBolt)uni.flash.value=.8;lastBolt=bolt;uni.flash.val
 const flash=uni.flash.value*(1-cave);
 uni.wind.value=wind;uni.wet.value=wet;uni.rain.value=rn;cloud.value=cl;
 const dir=uni.sunDir.value.set(Math.cos(ang),elev,.42).normalize();
-zenith.value.copy(NIGHT).lerp(DAY,day).lerp(C(0x4a4a78),dusk*.6).lerp(GREY,cl*.7*day);
-horizon.value.copy(HNIGHT).lerp(HDAY,day).lerp(HDUSK,dusk*.85).lerp(GREY,cl*.75*day);
+const skyC=skyAt(W.time);
+zenith.value.set(skyC.zen).lerp(GREY,cl*.65*day);
+horizon.value.set(skyC.hor).lerp(GREY,cl*.7*day);
 zenith.value.multiplyScalar(1-rn*.45);horizon.value.multiplyScalar(1-rn*.35);
 // névoa por região
 const local=biome=='swamp'?.6:biome=='jungle'?.22:biome=='river'?.25:biome=='mountain'?.18:0,dawn=clamp(1-Math.abs(W.time-.27)/.09)*.55;
 const thick=clamp(Math.max(fg,local,dawn));uni.haze.value=Math.max(fg,cl*.5,cave);
-const fog=scene.fog;fog.color.copy(horizon.value);if(biome=='swamp')fog.color.lerp(C(0x6f7a55),.35*day);if(biome=='jungle')fog.color.lerp(C(0x4d6a58),.3*day);
+const fog=scene.fog;fog.color.copy(horizon.value);if(biome=='swamp')fog.color.lerp(C(0x7d9a5e),.3*day);if(biome=='jungle')fog.color.lerp(C(0x5d8a68),.28*day);
 fog.color.lerp(C(0x020304),cave);
 fog.far=q.view*(1-thick*.68)*(1-rn*.3)*(.55+.45*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
 uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;uni.sky.value.copy(horizon.value).lerp(zenith.value,.45);
 const open=1-cave*.93,canopy=biome=='jungle'?.82:biome=='forest'?.92:1;
 const moon=elev<-.05;sun.color.set(moon?0x8fa8d8:0xfff0d0).lerp(C(0xff8a38),dusk*.8);
-sun.intensity=(moon?.28*smooth(-elev*3):2.5*day)*(1-cl*.7)*open*canopy;
-hemi.intensity=(.75+.7*day)*(1-rn*.3)*(1-cave*.82)+flash*4;hemi.color.set(0x5a6c9c).lerp(C(0xcfe0ff),day).lerp(C(0xffc9a0),dusk*.5);
+sun.intensity=(moon?.5*smooth(-elev*3):2.9*day)*(1-cl*.7)*open*canopy;
+hemi.intensity=(.85+.6*day)*(1-rn*.3)*(1-cave*.82)+flash*4;hemi.color.set(0x7a8fc4).lerp(C(0xcfe0ff),day).lerp(C(0xffc9a0),dusk*.5);
 uni.light.value=(.1+.8*day*(1-cl*.4))*open;uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:day*(1-cl*.8));
 const sdir=moon?dir.clone().negate():dir;sdir.y=Math.max(sdir.y,.22);
 // sombra acompanha o jogador, presa a uma grade para não tremer
 const sx=Math.round(p.x/2)*2,sz=Math.round(p.z/2)*2,y=world.H(p.x,p.z);
 sun.target.position.set(sx,y,sz);sun.position.set(sx,y,sz).addScaledVector(sdir,120);
-lamp.intensity=cave*14+(1-day)*(1-cave)*2;lamp.position.set(p.x,y+4,p.z);
+lamp.intensity=cave*14+(1-day)*(1-cave)*3;lamp.position.set(p.x,y+4,p.z);
 const cx=camera.position.x,cz=camera.position.z,cy=camera.position.y;
 // chuva
 const drops=Math.min(MAXD,Math.round(q.drops*rn))*(cave>.5?0:1),a=rg.attributes.position.array,lx=wind*2.4;rain.visible=drops>0;rg.setDrawRange(0,drops*2);

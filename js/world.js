@@ -32,7 +32,7 @@ export const LANDMARKS=[
 {n:'Gruta das Pedreiras',x:250,z:-148},{n:'Fenda da Serra',x:-150,z:-196},{n:'Árvore Anciã',x:-200,z:60},{n:'Coração do Pântano',x:232,z:232},
 {n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448}];
 export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
-export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore'];
+export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
 
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz));return[len(px-a[0]-vx*t,pz-a[1]-vz*t),t]}
 function lineDist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const d=segDist(x,z,line[i-1],line[i])[0];if(d<best)best=d}return best}
@@ -178,11 +178,11 @@ if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.4
 else if(wet>-.7&&wl>0)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
 else if(slope(x,z)>.85)kind=q<.1?'pebbles':null;
 else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.6?'grass':q<.68?'litter':q<.71?'roots':q<.74?'twigs':null;
-else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.52?'grass':q<.6?'litter':q<.63?'twigs':q<.65?'roots':null;
-else if(biom=='plain')kind=q<.75*p?'grass':q>.985?'bush':null;
-else if(biom=='clearing')kind=q<.55?'grass':q>.96?'fern':null;
+else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.34?'flower':q<.52?'grass':q<.6?'litter':q<.63?'twigs':q<.65?'roots':null;
+else if(biom=='plain')kind=q<.68*p?'grass':q<.68*p+.1?'flower':q>.985?'bush':null;
+else if(biom=='clearing')kind=q<.48?'grass':q<.6?'flower':q>.96?'fern':null;
 else if(biom=='swamp')kind=q<.3?'reeds':q<.45?'broad':q<.52?'roots':q<.6?'fern':null;
-else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.65?'grass':q<.7?'pebbles':null;
+else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.53?'flower':q<.68?'grass':q<.72?'pebbles':null;
 else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass':q>.98?'bush':null;
 else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
 if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
