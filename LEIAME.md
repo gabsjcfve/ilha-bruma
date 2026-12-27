@@ -123,3 +123,15 @@ escolha de dinossauro em 3D: preview girando do modelo real da espécie
 modelo falhar), nome, dieta, descrição e atributos. Ajustes e mapa com a
 mesma identidade; volumes, gráficos, código de sala e saves preservados.
 Teste: node testes/test-ui.mjs.
+
+## Melhorias Fase 5 — som (branch melhorias)
+Áudio continua 100% sintetizado, sem arquivos. Vozes por espécie com vibrato,
+formantes móveis, variação a cada chamada e teto de brilho (sem estridência);
+abafamento por distância além da oclusão. Passos em camadas por superfície
+(terra/areia/lama/pedra/vegetação/água/caverna) com peso por tamanho.
+Ambiente mais rico: três cantos de pássaro, coruja à noite, rajadas nas copas.
+Impactos com peso: mordida em três camadas, pouso do pulo, dano recebido,
+comer (mastigar/rasgar) e beber (gole) distintos. Música procedural suave
+(pentatônica + colchão de acordes, volume próprio "Música" nos Ajustes) que
+tensiona com pulso grave e corda tensa quando um predador caça/ataca perto e
+relaxa ao sair do perigo. Teste: node testes/test-audio.mjs.
