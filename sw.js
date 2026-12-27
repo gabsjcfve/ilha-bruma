@@ -1,4 +1,4 @@
-const V='bruma-1.2.0',CORE=['./','index.html','css/ui.css','manifest.webmanifest','icons/icon-192.png',...'game ui audio models world scenery flora atmosphere weather survival ai rules net sim map pose bots life'.split(' ').map(n=>'js/'+n+'.js')];
+const V='bruma-1.3.0-fase1',CORE=['./','index.html','css/ui.css','manifest.webmanifest','icons/icon-192.png',...'game camera ui audio models world scenery flora atmosphere weather survival ai rules net sim map pose bots life'.split(' ').map(n=>'js/'+n+'.js')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||(u.origin!==location.origin&&u.host!=='cdn.jsdelivr.net'))return;

@@ -13,6 +13,7 @@ import {cfg,initUI,toggleCfg} from './ui.js';
 import {initAudio,sfx,volume,uiSound} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
+import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -66,7 +67,8 @@ document.addEventListener('visibilitychange',()=>{if(!on)return;t0=performance.n
 addEventListener('pagehide',save);
 $('cod').value=new URLSearchParams(location.search).get('sala')||'';
 // controles
-let ax=0,ay=0,yaw=0,run=0,jid,cid,cx,pitch=.35,cy,au;const keys={};
+let ax=0,ay=0,rawX=0,rawY=0,run=0,jid,au;const keys={};
+const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5)});let yaw=0,pitch=.35;
 function start(){if(on)return;on=true;say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake()}
 const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catch(()=>{});document.addEventListener('visibilitychange',awake);
 R.domElement.addEventListener('webglcontextlost',()=>save());
@@ -75,16 +77,17 @@ function act(a){au?.resume();uiSound(a=='cfg'||a=='map'?'ok':'click');if(a=='run
 if(a=='map')return toggleMap();if(host)action(W.p[0],a);else if(net.act(a))send(net.pending())}
 for(const b of document.querySelectorAll('[data-a]'))b.onpointerdown=()=>act(b.dataset.a);
 const joy=e=>{const r=$('joy').getBoundingClientRect(),m=r.width*.42;let x=(e.clientX-r.x-r.width/2)/m,y=(e.clientY-r.y-r.height/2)/m,l=Math.hypot(x,y);if(l>1){x/=l;y/=l;l=1}
-$('knob').style.transform=`translate(${x*m}px,${y*m}px)`;const k=l>cfg.dead?(l-cfg.dead)/(1-cfg.dead)/l:0;ax=x*k;ay=y*k};
-const joyEnd=e=>{if(e&&e.pointerId!=jid)return;jid=null;ax=ay=0;$('knob').style.transform=''};
+$('knob').style.transform=`translate(${x*m}px,${y*m}px)`;const k=l>cfg.dead?(l-cfg.dead)/(1-cfg.dead)/l:0;rawX=x*k;rawY=y*k};
+const joyEnd=e=>{if(e&&e.pointerId!=jid)return;jid=null;rawX=rawY=0;$('knob').style.transform=''};
 $('joy').onpointerdown=e=>{jid=e.pointerId;$('joy').setPointerCapture(jid);joy(e)};$('joy').onpointermove=e=>e.pointerId==jid&&joy(e);$('joy').onpointerup=$('joy').onpointercancel=joyEnd;
 // um dedo gira a câmera, dois fazem zoom
-const touch=new Map();let zoom=1;const gap=()=>{const[a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)},clampZ=v=>Math.max(.6,Math.min(1.8,v));
-R.domElement.ondblclick=()=>yaw=(host?W.p[0]:mine).r;
+const touch=new Map();const gap=()=>{const[a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+const setZoom=z=>{rig.setZoom(z,SP[(host?W?.p[0]:mine)?.k??0].len);store('bruma-zoom',rig.targetZoom)};
+R.domElement.ondblclick=()=>rig.targetYaw=(host?W.p[0]:mine).r;
 R.domElement.onpointerdown=e=>touch.set(e.pointerId,{x:e.clientX,y:e.clientY});
-R.domElement.onwheel=e=>zoom=clampZ(zoom*(e.deltaY>0?1.1:.9));
+R.domElement.onwheel=e=>setZoom(rig.targetZoom*(e.deltaY>0?1.12:.89));
 addEventListener('pointermove',e=>{const t=touch.get(e.pointerId);if(!t)return;const dx=e.clientX-t.x,dy=e.clientY-t.y,before=touch.size==2?gap():0;t.x=e.clientX;t.y=e.clientY;
-if(before)zoom=clampZ(zoom*before/Math.max(1,gap()));else if(touch.size==1){yaw-=dx*.007*cfg.sens;pitch=Math.max(.08,Math.min(1.1,pitch+dy*.004*cfg.sens))}});
+if(before)setZoom(rig.targetZoom*before/Math.max(1,gap()));else if(touch.size==1)rig.turn(dx,dy,cfg.sens)});
 const lift=e=>touch.delete(e.pointerId);addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 // não deixa o personagem andando sozinho quando o app vai para o fundo
 addEventListener('blur',()=>{joyEnd();touch.clear();for(const k in keys)keys[k]=0});
@@ -102,6 +105,7 @@ $('map').onpointerdown=toggleMap;
 addEventListener('pointerdown',()=>au?.resume());
 $('q').onchange=()=>setQuality($('q').value);setQuality(quality);initUI(()=>quality,setQuality,volume);
 function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;
+ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
 let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
 if(l>.1&&sr.h>0&&!paused){p.r=Math.atan2(-x,-y)+yaw;
 // água rasa atrasa um pouco
@@ -109,18 +113,30 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,camD=8,focus=null,atmoDay=.8;
-function camera(m,q,dt){const len=SP[q.k].len,L=len*scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=.6+L*.3;
-// distância proporcional ao tamanho atual do animal
-let d=(2+L*1.15)*cfg.dist*zoom*(C.aspect>1?.8:1);if(cave)d=Math.min(d,7);const pt=cave?Math.min(pitch,.3):pitch,fx=Math.sin(yaw),fz=Math.cos(yaw);
-if(!focus||focus.distanceTo(m.position)>8)focus=m.position.clone();else focus.lerp(m.position,1-Math.exp(-dt*14));
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8;
+function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
+const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
+const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
+// foco suavizado com leve antecipação do movimento (não treme, não atrasa)
+if(!focus||focus.distanceTo(m.position)>10){focus=m.position.clone();prevPos=m.position.clone();rig.dist=desired}
+const vx=dt>0?(m.position.x-prevPos.x)/dt:0,vz=dt>0?(m.position.z-prevPos.z)/dt:0;prevPos.copy(m.position);
+const vl=Math.hypot(vx,vz)||1,lead=Math.min(1.6,vl*.22);
+const tx=m.position.x+vx/vl*lead,tz=m.position.z+vz/vl*lead;
+const k=1-Math.exp(-dt*9);focus.x+=(tx-focus.x)*k;focus.z+=(tz-focus.z)*k;focus.y+=(m.position.y-focus.y)*k;
 const px=focus.x,pz=focus.z,base=focus.y+eye;
-// aproxima a câmera se um tronco, pedra ou encosta tapar a visão
-let free=d;for(let t=1;t<=d;t+=.7){const x=px-fx*t*Math.cos(pt),z=pz-fz*t*Math.cos(pt),y=base+t*Math.sin(pt);
-if(H(x,z)+.6>y||world.nearby(x,z,3).some(o=>o.r>.4&&Math.hypot(o.x-x,o.z-z)<o.r+.25&&y<o.y+(o.kind.startsWith('rock')?o.s*1.6:o.kind=='fallen'?o.s*1.5:14))){free=Math.max(Math.min(d,1.5+L*.5),t-.7);break}}
-camD+=(free-camD)*Math.min(1,dt*(free<camD?12:3));
-const x=px-fx*camD*Math.cos(pt),z=pz-fz*camD*Math.cos(pt);
-C.position.set(x,Math.max(H(x,z)+.8,world.level(x,z)+.5,base+camD*Math.sin(pt)),z);if(cave)C.position.y=Math.min(C.position.y,cave.floor+6.5);C.lookAt(px,base-camD*.1,pz)}
+// colisão: encolhe rápido se terreno/tronco/pedra tapar, volta devagar
+const free=freeDistance({x:px,z:pz,base,yaw:rig.yaw,pitch:pt,desired,minDist:minDistance(len,g),
+ heightAt:(x,z)=>Math.max(H(x,z),world.level(x,z)),obstaclesAt:(x,z)=>world.nearby(x,z,3)});
+rig.update(dt,free);yaw=rig.yaw;pitch=rig.pitch;
+const fx=Math.sin(yaw),fz=Math.cos(yaw),sh=shoulder(len,g);
+// ombro: câmera levemente ao lado, mira à frente do dino (vê o caminho)
+const cx=px-fx*rig.dist*Math.cos(pt)+fz*sh,cz=pz-fz*rig.dist*Math.cos(pt)-fx*sh;
+let cy=Math.max(H(cx,cz)+.75,world.level(cx,cz)+.55,base+rig.dist*Math.sin(pt));
+if(cave)cy=Math.min(cy,cave.floor+6.5);
+C.position.set(cx,cy,cz);
+C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
+// FOV abre um pouco correndo (sensação de velocidade, sem enjoo)
+const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}}
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z)}
 if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
@@ -149,7 +165,7 @@ if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o
 R.render(S,C);
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,get yaw(){return yaw},look(y,p){yaw=y;pitch=p??pitch},quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

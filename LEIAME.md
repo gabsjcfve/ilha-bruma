@@ -87,3 +87,10 @@ impacto, queda, morte), áudio posicional HRTF com oclusão simplificada e volum
 independentes (geral/ambiente/dinossauros/efeitos/interface) nos Ajustes.
 Anéis de chuva na água. Teste novo: node testes/test-audio.mjs.
 Ver FINAL_AUDIT.md, FINAL_TEST_REPORT.md e ASSET_LICENSES.md.
+
+## Melhorias Fase 1 — câmera e controles (branch melhorias)
+Câmera refeita em js/camera.js (lógica pura testável): giro/zoom com inércia,
+colisão com terreno/troncos/pedras (encolhe rápido, volta devagar), distância
+por espécie e crescimento, ombro lateral + mira à frente, antecipação do
+movimento, FOV abre correndo, zoom por pinça/roda persistido, joystick
+suavizado. Teste: node testes/test-camera.mjs.
