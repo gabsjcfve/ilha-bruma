@@ -1,0 +1,194 @@
+// Mundo determinístico, sem DOM (testável no Node).
+// Só usa + - * / , Math.sqrt, Math.floor e Math.imul: o resultado é idêntico no Android e no iPhone.
+// Não usar Math.sin/cos/pow/hypot/random aqui.
+export const SEED=20261,HALF=600,CELL=2,N=HALF*2/CELL+1;
+export const BIOMES={sea:'Mar',beach:'Praia',swamp:'Pântano Afogado',river:'Margens e águas',mountain:'Serra da Bruma',rocky:'Pedreiras do Leste',plain:'Planície dos Gigantes',jungle:'Mata Fechada',forest:'Floresta',clearing:'Clareira',cave:'Caverna'};
+export const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+export const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+const mix=(a,b,t)=>a+(b-a)*t,len=(x,z)=>Math.sqrt(x*x+z*z);
+export function hash(a,b,c=0){let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,1442695041)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function noise(s,x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=smooth(x-ix),fz=smooth(z-iz);
+return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),fx),mix(hash(ix,iz+1,s),hash(ix+1,iz+1,s),fx),fz)}
+const fbm=(s,x,z,o=3)=>{let v=0,a=.5,t=0;for(let i=0;i<o;i++){v+=noise(s+i,x,z)*a;t+=a;a*=.5;x*=2.03;z*=2.03}return v/t};
+const region=(x,z,cx,cz,r)=>smooth(1-len(x-cx,z-cz)/r);
+
+export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3}];
+// pontos: x, z, nível da água, meia largura
+export const RIVERS=[
+[[-180,-150,38,4],[-152,-130,37,4],[-140,-120,17,5],[-96,-98,12,5],[-36,-76,8,6],[24,-34,5,6],[58,30,4,7]],
+[[105,95,4,7],[150,140,2.6,8],[200,200,1.4,9],[252,288,1.2,10],[310,362,.3,11],[380,460,0,15]],
+[[-236,-160,46,2.5],[-292,-66,15,3],[-304,40,8,4],[-366,92,4,5],[-440,122,1,6],[-540,150,0,9]],
+[[-60,235,9,2],[14,240,7,2],[84,198,4.5,2.5],[152,142,2.6,3]]];
+export const TRAILS=[
+[[4,-20],[-10,-45],[-32,-76],[-70,-130],[-110,-175],[-150,-190]],
+[[4,-20],[60,-40],[140,-70],[215,-130],[246,-146]],
+[[4,-20],[-40,30],[-90,90],[-170,120],[-304,45],[-370,30]],
+[[4,-20],[10,60],[30,150],[84,198],[170,215],[230,230]]];
+// boca (x,z), direção unitária para dentro, comprimento e meia largura
+export const CAVES=[{n:'Gruta das Pedreiras',x:250,z:-148,dx:.8,dz:-.6,len:42,w:7},{n:'Fenda da Serra',x:-150,z:-196,dx:-.8,dz:-.6,len:36,w:6.5}];
+export const CLEARINGS=[[4,-20,30],[-200,60,24],[-90,190,28],[-60,-190,22],[150,-20,30],[-330,-80,20]];
+export const LANDMARKS=[
+{n:'Clareira do Ninho',x:4,z:-20},{n:'Lago Espelho',x:78,z:68},{n:'Queda da Bruma',x:-140,z:-120},{n:'Pico da Serra',x:-250,z:-220},
+{n:'Gruta das Pedreiras',x:250,z:-148},{n:'Fenda da Serra',x:-150,z:-196},{n:'Árvore Anciã',x:-200,z:60},{n:'Coração do Pântano',x:232,z:232},
+{n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448}];
+export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
+export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore'];
+
+function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz));return[len(px-a[0]-vx*t,pz-a[1]-vz*t),t]}
+function lineDist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const d=segDist(x,z,line[i-1],line[i])[0];if(d<best)best=d}return best}
+
+export function createWorld(seed=SEED){
+const H0=new Float32Array(N*N),WL=new Float32Array(N*N).fill(-99),TURB=new Uint8Array(N*N),TRAIL=new Uint8Array(N*N);
+// relevo antes de rios, lagos e cavernas
+function relief(x,z){
+const wx=x+(fbm(seed+1,x/90,z/90)-.5)*60,wz=z+(fbm(seed+2,x/90,z/90)-.5)*60;
+let h=4+fbm(seed+3,wx/140,wz/140,4)*16+(fbm(seed+4,wx/34,wz/34)-.5)*5-5;
+const ridge=1-Math.abs(fbm(seed+5,wx/80,wz/80,4)*2-1);
+const m=region(wx,wz,-250,-220,300);h+=m*m*(62+ridge*ridge*62);
+const e=region(wx,wz,275,-130,190);if(e>0){const t=e*(12+ridge*24);h+=mix(t,Math.floor(t/6)*6+smooth((t%6)/6*2.2-1.2)*6,.8)}
+const hills=region(wx,wz,-30,-280,210)+region(wx,wz,-300,240,180);h+=hills*ridge*ridge*22;
+const pl=region(x,z,30,170,210);h=mix(h,6+fbm(seed+6,x/60,z/60)*3,smooth(pl*1.8));
+const sw=region(wx,wz,235,235,170);h=mix(h,1.25+(fbm(seed+7,x/15,z/15)-.5)*2.6,smooth(sw*2.2));
+// costa: praias em quase toda a ilha, penhascos ao nordeste
+const r=len(x,z*.98)/515+(fbm(seed+8,x/120,z/120,4)-.5)*.36;
+const cliff=smooth((x+40)/120)*smooth((-z-230)/100);
+const beach=smooth((r-.73)/.11)*(1-cliff);h=mix(h,.9+(r<.85?(.85-r)*16:(.9-r)*4),beach);
+h+=cliff*smooth((r-.62)/.2)*20;
+return mix(h,-13,smooth((r-mix(.9,.93,cliff))/mix(.16,.025,cliff)))}
+
+const caves=CAVES.map(c=>({...c,floor:Math.max(3,relief(c.x,c.z))}));
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+const x=i*CELL-HALF,z=j*CELL-HALF,k=j*N+i;let h=relief(x,z),level=-99;
+const qx=x+(fbm(seed+9,x/38,z/38)-.5)*18,qz=z+(fbm(seed+10,x/38,z/38)-.5)*18;
+let trail=1e9;for(const t of TRAILS)trail=Math.min(trail,lineDist(qx,qz,t));
+// rios
+let best=1e9,bl=0,bw=0;
+for(const r of RIVERS)for(let s=1;s<r.length;s++){const a=r[s-1],b=r[s],m=40;
+if(qx<Math.min(a[0],b[0])-m||qx>Math.max(a[0],b[0])+m||qz<Math.min(a[1],b[1])-m||qz>Math.max(a[1],b[1])+m)continue;
+const[d,t]=segDist(qx,qz,a,b),w=mix(a[3],b[3],t);if(d-w<best){best=d-w;bl=mix(a[2],b[2],t);bw=w}}
+if(best<16){const d=best+bw;
+if(best<0){const q=d/bw;h=Math.min(h,bl-.25-(.6+bw*.14)*(1-q*q));if(trail<5)h=Math.max(h,bl-.45)}
+else h=mix(bl-.25+Math.min(best/3,1)*.85,h,smooth(best/16));
+if(best<3&&bl>0)level=bl}
+// lagos
+for(const l of LAKES){const d0=len(x-l.x,z-l.z);if(d0>l.r*2.2)continue;const d=d0/(l.r*(.82+fbm(seed+11,x/22,z/22)*.36));
+if(d<1){h=Math.min(h,l.level-.35-l.depth*(1-d*d));level=l.level}
+else if(d<1.7){if(best>2)h=mix(l.level-.35+Math.min((d-1)*5,1)*1.1,h,smooth((d-1)/.7));if(d<1.12)level=l.level}}
+// pântano alagado
+if(region(x,z,235,235,170)>.28&&h<1.5){if(level<1.5){level=1.5;TURB[k]=1}}
+if(region(x,z,235,235,170)>.2&&level>-99&&level<3)TURB[k]=1;
+// cavernas: piso plano e paredes íngremes
+for(const c of caves){const rx=x-c.x,rz=z-c.z,s=rx*c.dx+rz*c.dz,side=Math.abs(rz*c.dx-rx*c.dz);
+if(s<-14||s>c.len+14||side>c.w+14)continue;
+const out=Math.max(side-c.w,s-c.len);
+if(out<=0){h=s<0?mix(c.floor,h,smooth(-s/14)):c.floor;level=-99}
+else if(s>0){const wall=c.floor+13*smooth(out/4);h=mix(Math.max(h,wall),h,smooth((out-6)/8))}}
+if(level<0&&h<0)level=0;
+H0[k]=h;WL[k]=level;TRAIL[k]=trail<2.6&&level<-50?1:0}
+
+const idx=(x,z)=>{const i=clamp(Math.floor((x+HALF)/CELL+.5),0,N-1),j=clamp(Math.floor((z+HALF)/CELL+.5),0,N-1);return j*N+i};
+// altura pelos mesmos triângulos da malha mais detalhada
+function H(x,z){const gx=clamp((x+HALF)/CELL,0,N-1.001),gz=clamp((z+HALF)/CELL,0,N-1.001),i=gx|0,j=gz|0,u=gx-i,v=gz-j,k=j*N+i;
+const a=H0[k],b=H0[k+1],c=H0[k+N],d=H0[k+N+1];
+return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}
+const level=(x,z)=>WL[idx(x,z)];
+const depth=(x,z)=>Math.max(0,level(x,z)-H(x,z));
+const slope=(x,z)=>len(H(x+2,z)-H(x-2,z),H(x,z+2)-H(x,z-2))/4;
+const caveAt=(x,z)=>caves.find(c=>{const rx=x-c.x,rz=z-c.z,s=rx*c.dx+rz*c.dz;return s>1&&s<c.len+1&&Math.abs(rz*c.dx-rx*c.dz)<c.w+1});
+const clearing=(x,z)=>CLEARINGS.some(([cx,cz,r])=>len(x-cx,z-cz)<r*(.75+noise(seed+12,x/9,z/9)*.5));
+function biome(x,z){
+if(caveAt(x,z))return'cave';const h=H(x,z),wl=level(x,z);
+if(wl===0&&h<0)return'sea';
+if(region(x,z,235,235,170)>.25&&h<9)return'swamp';
+if(wl>h-.6&&wl>0)return'river';
+for(const d of[[9,0],[-9,0],[0,9],[0,-9]]){const l=level(x+d[0],z+d[1]);if(l>0&&h<l+4)return'river'}
+if(h<3&&len(x,z)>300)return'beach';
+if(h>34||region(x,z,-250,-220,300)>.42)return'mountain';
+if(region(x,z,275,-130,190)>.22)return'rocky';
+if(clearing(x,z))return'clearing';
+if(region(x,z,30,170,210)>.3)return'plain';
+return fbm(seed+13,x/130,z/130)>.47||region(x,z,-220,80,230)>.2?'jungle':'forest'}
+
+// sólidos (árvores e rochas): grade com deslocamento, sempre na mesma ordem
+const solids=[],grid=new Map(),key=(i,j)=>(i+512)*1024+j+512,S=8;
+const add=o=>{solids.push(o);if(o.r>0){const k=key(Math.floor(o.x/S),Math.floor(o.z/S));let a=grid.get(k);a||grid.set(k,a=[]);a.push(o)}return o};
+const BASE={tall:.55,tall2:.6,ancient:1.9,small:.25,palm:.35,araucaria:.45,swamp:.7,dead:.45,fallen:.8,cycad:.45,rock:1.5,rock2:.8,spire:2};
+const TABLE={jungle:[.82,[['tall',30],['tall2',24],['ancient',5],['small',22],['cycad',9],['fallen',6],['dead',2],['rock2',2]]],
+forest:[.55,[['tall',22],['tall2',20],['small',34],['cycad',8],['fallen',6],['dead',4],['rock',3],['rock2',3]]],
+swamp:[.42,[['swamp',60],['dead',20],['fallen',12],['small',8]]],
+river:[.36,[['small',34],['palm',10],['cycad',22],['tall',14],['rock2',14],['fallen',6]]],
+mountain:[.3,[['araucaria',34],['rock',30],['rock2',22],['spire',7],['dead',7]]],
+rocky:[.34,[['rock',34],['rock2',30],['spire',12],['araucaria',14],['dead',10]]],
+plain:[.05,[['small',30],['cycad',30],['rock',18],['dead',10],['araucaria',12]]],
+beach:[.14,[['palm',62],['rock',18],['rock2',20]]],
+clearing:[.03,[['rock2',50],['fallen',50]]]};
+const nearTrail=(x,z)=>TRAIL[idx(x,z)]||TRAIL[idx(x+3,z)]||TRAIL[idx(x-3,z)]||TRAIL[idx(x,z+3)]||TRAIL[idx(x,z-3)];
+const G=7,G2=Math.floor(560/G);
+for(let j=-G2;j<G2;j++)for(let i=-G2;i<G2;i++){
+const x=(i+.1+hash(i,j,seed+20)*.8)*G,z=(j+.1+hash(i,j,seed+21)*.8)*G,h=H(x,z),wl=level(x,z),b=biome(x,z),t=TABLE[b];
+if(!t||nearTrail(x,z)||len(x+200,z-60)<14)continue;
+const wet=wl-h;if(wet>(b=='swamp'?.8:-.2))continue;
+// manchas: densidade varia para não parecer uma grade
+if(hash(i,j,seed+22)>t[0]*(.45+noise(seed+23,x/28,z/28)*1.1))continue;
+let pick=hash(i,j,seed+24)*t[1].reduce((s,e)=>s+e[1],0),kind=t[1][0][0];for(const[n,w]of t[1]){if((pick-=w)<=0){kind=n;break}}
+if(slope(x,z)>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
+const s=.7+hash(i,j,seed+25)*.65;
+add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s})}
+// pontos únicos: Árvore Anciã, pedras na margem da cachoeira e paredes das cavernas
+add({x:-200,z:60,kind:'ancient',s:2.1,rot:1,tint:.5,r:BASE.ancient*2.1});
+[[-135,-108],[-148,-110],[-132,-126],[-126,-112]].forEach(([x,z],i)=>add({x,z,kind:'rock',s:1.6+i*.3,rot:i,tint:.3,r:2}));
+for(const c of caves)for(let s=0;s<=c.len;s+=5)for(const side of[-1,1]){const d=(c.w+1.6)*side;
+add({x:c.x+c.dx*s-c.dz*d,z:c.z+c.dz*s+c.dx*d,kind:'rock',s:1.5+hash(s,side,seed)*.7,rot:s,tint:.2,r:1.7,cave:true})}
+
+// arbustos comestíveis (estado oficial em W.b)
+const bushes=[[18,-4],[-14,-34],[26,-38],[-22,-6]];
+const edible={jungle:1,forest:1,plain:1,clearing:1,river:1,swamp:1};
+for(let n=0;bushes.length<240&&n<9000;n++){const x=hash(n,1,seed+30)*940-470,z=hash(n,2,seed+30)*940-470;
+if(edible[biome(x,z)]&&depth(x,z)<.1&&slope(x,z)<.7)bushes.push([x,z])}
+
+function nearby(x,z,r){const out=[],i0=Math.floor((x-r)/S),i1=Math.floor((x+r)/S),j0=Math.floor((z-r)/S),j1=Math.floor((z+r)/S);
+for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=grid.get(key(i,j));if(a)out.push(...a)}return out}
+const body=l=>clamp(l*.12,.45,1.5),maxDepth=l=>.9+l*.13;
+// pode ficar neste ponto? (usado pelo anfitrião para validar o convidado)
+function passable(x,z,l=4.5){if(Math.abs(x)>HALF-12||Math.abs(z)>HALF-12||depth(x,z)>maxDepth(l))return false;
+return!nearby(x,z,6).some(o=>len(x-o.x,z-o.z)<o.r*.6)}
+// move p em direção a (nx,nz) respeitando declive, água funda e sólidos
+function move(p,nx,nz,l){const R=body(l);
+const attempt=(tx,tz)=>{for(const o of nearby(tx,tz,R+5)){const dx=tx-o.x,dz=tz-o.z,d=len(dx,dz),min=o.r+R;if(d<min){const q=d>.001?min/d:0;tx=q?o.x+dx*q:o.x+min;tz=q?o.z+dz*q:o.z}}
+if(Math.abs(tx)>HALF-12||Math.abs(tz)>HALF-12)return false;
+const vx=tx-p.x,vz=tz-p.z,d=len(vx,vz);if(d<1e-4)return false;
+const ax=p.x+vx/d*1.6,az=p.z+vz/d*1.6;if((H(ax,az)-H(p.x,p.z))/1.6>1.05)return false;
+const dp=depth(tx,tz);if(dp>maxDepth(l)&&dp>depth(p.x,p.z))return false;
+if(nearby(tx,tz,R+5).some(o=>len(tx-o.x,tz-o.z)<o.r+R*.5))return false;
+p.x=tx;p.z=tz;return true};
+return attempt(nx,nz)||attempt(nx,p.z)||attempt(p.x,nz)}
+// água doce ao alcance da boca: null, 'agua' ou 'pantano'
+function drink(x,z,r){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]])for(const f of[r,r*.5]){
+const px=x+a*f,pz=z+b*f,k=idx(px,pz);if(WL[k]>0&&WL[k]-H(px,pz)>.05&&H(x,z)<WL[k]+2.5)return TURB[k]?'pantano':'agua'}return null}
+function fingerprint(){let f=seed|0;const mixIn=v=>f=Math.imul(f^(v|0),16777619);
+for(const o of solids){mixIn(o.x*100);mixIn(o.z*100);mixIn(SOLID_KINDS.indexOf(o.kind))}
+for(const[x,z]of bushes){mixIn(x*100);mixIn(z*100)}for(let k=0;k<N*N;k+=97)mixIn(H0[k]*100);return(f>>>0).toString(16)}
+// plantas decorativas de um bloco (sob demanda, sem colisão, mas iguais nos dois aparelhos)
+function plants(cx,cz,size,step){const out=[];const n=Math.floor(size/step);
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=cx*1000+i,b=cz*1000+j,x=cx*size+(i+hash(a,b,seed+40))*step,z=cz*size+(j+hash(a,b,seed+41))*step;
+if(Math.abs(x)>560||Math.abs(z)>560||TRAIL[idx(x,z)])continue;
+const h=H(x,z),wl=level(x,z),wet=wl-h,q=hash(a,b,seed+42),p=noise(seed+43,x/13,z/13),biom=biome(x,z);let kind=null;
+if(biom=='cave')continue;
+if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.45)kind='lily';else if(q>.97)kind='pebbles'}
+else if(wet>-.7&&wl>0)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
+else if(slope(x,z)>.85)kind=q<.1?'pebbles':null;
+else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.6?'grass':q<.68?'litter':q<.71?'roots':q<.74?'twigs':null;
+else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.52?'grass':q<.6?'litter':q<.63?'twigs':q<.65?'roots':null;
+else if(biom=='plain')kind=q<.75*p?'grass':q>.985?'bush':null;
+else if(biom=='clearing')kind=q<.55?'grass':q>.96?'fern':null;
+else if(biom=='swamp')kind=q<.3?'reeds':q<.45?'broad':q<.52?'roots':q<.6?'fern':null;
+else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.65?'grass':q<.7?'pebbles':null;
+else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass':q>.98?'bush':null;
+else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
+if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
+return out}
+return{seed,H0,WL,TURB,TRAIL,H,level,depth,slope,biome,caveAt,caves,solids,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body}}
+
+// ponto livre determinado pelo gerador de aleatórios informado
+export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*900-450,z=rnd()*900-450;
+if((!biomes||biomes.includes(world.biome(x,z)))&&world.depth(x,z)<.2&&world.slope(x,z)<.6&&world.passable(x,z,8)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[4,-20]}

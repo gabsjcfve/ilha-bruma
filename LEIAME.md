@@ -1,0 +1,78 @@
+## V6.1 — IA estável
+Estados: Idle, Wander, Grazing, Drinking, Resting, Alert, Investigating, Fleeing, Stalking, Chasing, Attacking, Feeding, Recovering, Dead. Percepção: visão (cone, noite, neblina, mata, obstáculos), audição e cheiro. Caça desiste após perseguir demais e recupera fôlego. Pasto só com arbusto disponível. Alvos por ID. A IA roda só no anfitrião.
+Limitações: sem A*; herbívoros só comem arbustos; audição de chamadas sem som próprio dos animais; fake-peer não substitui o PeerJS real.
+Testes: node test.mjs, test-world.mjs, test-survival.mjs, test-ai.mjs; python3 browser-test.py.
+
+## V6 — Ecossistema (Etapa E)
+IA por estados (ai.js) só no anfitrião: visão, audição, cheiro, caça, fuga, manada, carcaças. Desvio local de obstáculos (sem A*). Longe dos jogadores a IA roda simplificada. Testes: node test-ai.mjs
+
+## V5 — Sobrevivência (Etapa D)
+Fome, sede, vida, energia, fôlego, crescimento (~40 min até adulto), temperatura e ferimentos (perna, corpo, cabeça, sangramento). Comer/beber: uma porção por toque, a cada 1,5 s. Carcaça acaba, apodrece e encolhe. Estado oficial no anfitrião; salvo no navegador dele por até 6 h (limpar dados apaga). Testes: node test-survival.mjs
+
+# Ilha Bruma 4.0
+
+## Publicar
+1. Extraia o zip.
+2. Abra app.netlify.com/drop e arraste a pasta `ilha-bruma-v4` (crie um site novo para testar sem apagar a v3.1).
+3. Os dois aparelhos precisam da mesma versão. Se já instalaram o app, fechem e abram de novo.
+
+Sem build nem chaves. Serviços gratuitos, como antes: PeerJS Cloud (apresenta os celulares) e jsDelivr (Three.js 0.160 e PeerJS). Sem servidor TURN: algumas redes móveis podem bloquear a conexão. O anfitrião precisa ficar com o jogo aberto.
+
+## Controles novos
+- **Mapa** (tecla M): só mostra o que já foi explorado. Toque para fechar.
+- **Gráficos**: alterna Baixo / Médio / Alto. Vale só para o seu aparelho.
+- **Comer/Beber**: perto de água doce, bebe (o aviso aparece na tela). O mar não mata a sede; água de pântano mata menos.
+- Bússola no topo; o triângulo azul aponta para o companheiro.
+
+## Feito na v4 (Etapa C)
+- Ilha de 1,2 km gerada por seed: serra (~130 m), pedreiras em degraus, colinas, planície, praias, penhascos ao nordeste, trilhas e clareiras.
+- Rios, riachos, cachoeira, três lagos e pântano alagado, com água animada, transparência por profundidade e reflexo do céu.
+- Duas cavernas exploráveis.
+- 13 tipos de árvore/rocha e 11 de vegetação rasteira, distribuídos por bioma, com instâncias, dois níveis de detalhe e vento.
+- Ciclo de dia e noite, sombras recortadas pelas folhas, feixes de luz, névoa por região, vaga-lumes, folhas caindo.
+- Sete climas com transição gradual, decididos pelo anfitrião; chuva, poças, relâmpago, trovão e sons sintetizados.
+- Colisão com troncos, rochas e paredes; limite de subida e de água funda; corpo inclina com o relevo.
+- 15 animais (antes 7), por habitat; só carregam e animam quando estão perto.
+- Mapa, bússola, coordenadas, biomas e 10 pontos de referência.
+
+## Mudanças que você pode notar
+- A sala salva da v3.1 não é retomada: o mapa é outro.
+- O lago mudou de lugar: agora é o Lago Espelho, a sudeste do ninho.
+- O bando aumentou, incluindo um segundo T-Rex. Ajuste em `FAUNA`, no arquivo `sim.js`.
+- A câmera acompanha o tamanho do personagem (mais perto quando filhote).
+
+## Testes
+- `node test.mjs`: regras e protocolo (16).
+- `node test-world.mjs`: seed, terreno, biomas, rios, colisões, cavernas, alcance dos marcos, clima e sincronização (21).
+- `python3 browser-test.py <pasta do three 0.160>`: dois jogadores no Chromium com PeerJS substituído por `fake-peer.js`.
+- Visual: `folha-mundo.jpg`, capturas em Chromium sem GPU, algumas com horário e clima forçados.
+
+## Pendências
+**Não testado:** Android, iPhone, GPU real, taxa de quadros, PeerJS real, service worker. Os sons não foram ouvidos. O efeito das poças e o relâmpago não foram conferidos visualmente.
+**Limitações conhecidas:**
+- O visual é low-poly estilizado, não o realismo de The Isle: Evrima.
+- Sem reflexo espelhado do cenário na água (só céu e sol), sem névoa volumétrica nem oclusão de ambiente.
+- Árvores distantes aparecem e somem dentro da névoa; no Baixo isso fica mais perceptível.
+- Plantas rasteiras não têm colisão; galhos e copas também não.
+- Os animais não desviam de obstáculos com inteligência: viram quando batem.
+- Cavernas são curtas, sem ramificações; os maiores animais não devem caber bem nelas.
+- Clima não altera fome, sede ou visão dos animais.
+- D (sobrevivência) e E (ecossistema): núcleo feito, falta validar em aparelho. F a H pendentes.
+
+Se ficar lento no celular: escolha **Baixo**. Se continuar, os números estão em `QUALITY`, no `scenery.js`.
+
+## V7 etapa 1
+Câmera, controles por toque, HUD e Ajustes (ui.js, ui.css). Publicar: arraste esta pasta no Netlify. Atualizem os dois aparelhos.
+
+## 1.0 (candidata)
+Publicar: em app.netlify.com/drop, arraste a pasta inteira.
+Android: abra no Chrome, menu ⋮, Instalar app. iPhone: abra no Safari, Compartilhar, Adicionar à Tela de Início.
+Jogar: um cria a sala e toca em Convidar; o outro abre o link e toca em Entrar. O anfitrião precisa ficar com o jogo aberto.
+Rede: o PeerJS Cloud (gratuito, sem garantia) faz o encontro e usa os STUN/TURN padrão da biblioteca. Se não conectar, ponham os dois no mesmo Wi-Fi.
+Sons são sintetizados pelo jogo; não há arquivos de áudio.
+
+## 1.1
+Pastas: js/ (jogo), css/, models/, icons/, testes/, docs/.
+Vercel: entre em vercel.com/drop e arraste o zip ou a pasta. Para atualizar, solte a pasta dentro do MESMO projeto no painel (o Drop cria um projeto novo a cada vez).
+Tela cheia: Android entra ao começar. iPhone não permite em página: use Adicionar à Tela de Início.
+Solo: companheiro bot, seis espécies. Investida = atacar correndo. Faro mostra água e comida. Toque duplo centraliza a câmera.

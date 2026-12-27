@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnóstico de modelos</title>
+<style>body{margin:0;background:#777d80;color:#111;font:14px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#e6e6e3}select,button,label{font:inherit;padding:6px}#v{flex:1;min-height:0;position:relative}canvas{display:block;touch-action:none;position:absolute}
+pre{margin:0;padding:8px;background:#e6e6e3;overflow:auto;height:30dvh;font-size:12px}#err{color:#a00;white-space:pre-wrap;padding:0 8px;background:#e6e6e3}</style>
+<nav><select id="sp"></select><select id="an"></select><button id="pl">Pausar</button><button id="re">Repetir</button><button id="cam">Centralizar</button><label><input type="checkbox" id="sk"> Esqueleto</label></nav>
+<div id="err"></div><div id="v"></div><pre id="info">Carregando…</pre>
+<script>const show=m=>document.getElementById('err').textContent+=m+'\n';addEventListener('error',e=>show(e.message||'Falha ao carregar script (verifique a internet).'),true);addEventListener('unhandledrejection',e=>show(e.reason));
+if(location.protocol=='file:')show('Abra por um servidor (Netlify ou "python -m http.server"). O Chrome bloqueia os FBX quando o arquivo é aberto direto.')</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {prepare,controller} from './js/models.js';import {SPECIES,CLIPS} from './js/pose.js';import {SP} from './js/rules.js';
+const $=i=>document.getElementById(i),R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});$('v').append(R.domElement);
+const S=new T.Scene();S.background=new T.Color(0x777d80);const C=new T.PerspectiveCamera(40,1,.1,500),O=new OrbitControls(C,R.domElement);
+S.add(new T.HemisphereLight(0xffffff,0x555555,1.8));const sun=new T.DirectionalLight(0xffffff,1.8);sun.position.set(4,8,6);S.add(sun);
+S.add(new T.Mesh(new T.PlaneGeometry(40,40).rotateX(-Math.PI/2).translate(0,-.02,0),new T.MeshStandardMaterial({color:0x9a9a94})),new T.GridHelper(40,40,0x333333,0x666666),new T.AxesHelper(3));
+const post=new T.Mesh(new T.BoxGeometry(.2,2,.2).translate(0,1,0),new T.MeshStandardMaterial({color:0xd03030}));S.add(post);
+let d,c,skel,paused=false,turn=0;
+const frame=()=>{const l=SP[+$('sp').value].len;O.target.set(0,l*.15,0);C.position.set(l*.95,l*.45,l*.75);O.update();post.position.set(l*.3,0,l*.45)};
+async function pick(){const k=+$('sp').value,id=++turn;if(d)S.remove(d.pivot,skel);d=c=null;$('err').textContent='';$('info').textContent='Carregando '+SPECIES[k]+'…';frame();
+try{const n=await prepare(k,SP[k].len);if(id!=turn)return;d=n;c=controller(d);S.add(d.pivot);skel=new T.SkeletonHelper(d.f);skel.visible=$('sk').checked;S.add(skel);
+c.play($('an').value,{instant:true});if(d.warn.length)show(d.warn.join('\n'));
+const m=v=>(v*d.scale).toFixed(2),p=new T.Vector3();
+$('info').textContent=`${SPECIES[k]} (grade: 1 m, poste vermelho: 2 m)
+Adulto no jogo: comprimento ${m(d.size.z)} m, altura ${m(d.size.y)} m, largura ${m(d.size.x)} m
+Unidades do FBX: ${d.size.toArray().map(Math.round).join(' × ')}  escala ${d.scale.toFixed(5)}
+Clipes no arquivo:
+${d.all.map(a=>'  '+a.name+'  '+a.duration.toFixed(2)+' s').join('\n')}
+Ossos (${d.bones.length}), posição em repouso no FBX x y z:
+${d.bones.map(b=>{d.f.worldToLocal(b.getWorldPosition(p));return'  '+b.name+'  '+p.toArray().map(Math.round).join(' ')}).join('\n')}`;window.ready=k}
+catch(e){show(SPECIES[k]+' não carregou: '+e.message);$('info').textContent='';window.ready=k}}
+$('sp').innerHTML=SPECIES.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('an').innerHTML=CLIPS.map(s=>`<option>${s}</option>`).join('');
+$('sp').onchange=pick;$('an').onchange=()=>{paused=false;$('pl').textContent='Pausar';c?.play($('an').value,{restart:true})};
+$('pl').onclick=()=>{paused=!paused;$('pl').textContent=paused?'Reproduzir':'Pausar'};$('re').onclick=()=>c?.play($('an').value,{restart:true});$('cam').onclick=frame;$('sk').onchange=e=>skel&&(skel.visible=e.target.checked);
+new ResizeObserver(()=>{const{clientWidth:w,clientHeight:h}=$('v');R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}).observe($('v'));
+const clock=new T.Clock();R.setAnimationLoop(()=>{const dt=Math.min(.05,clock.getDelta());if(c){const up=c.update(paused?0:dt);d.pivot.position.y=up}O.update();R.render(S,C)});
+window.diag={get c(){return c},get d(){return d}};pick();
+</script></html>

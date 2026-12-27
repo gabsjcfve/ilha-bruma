@@ -1,0 +1,25 @@
+import {Host,Guest,fresh,MAXQ,SAVE_TTL} from '../js/net.js';import {SPECIES,clipFor,pose} from '../js/pose.js';
+import a from 'node:assert/strict';import {readFileSync as rd,existsSync} from 'node:fs';
+let t=1000,paused=false,acts=0,n=0;const now=()=>t,W={p:[{},null]},copy=x=>JSON.parse(JSON.stringify(x)),ok=s=>console.log('ok',++n,s);
+const cfg={getW:()=>W,now,join:()=>({x:0,z:0,r:0,h:100,e:100,tp:0}),action:()=>acts++,maxSpeed:()=>10,paused:()=>paused};
+let h=Host(cfg);const g=Guest({now}),hello=()=>h.receive({t:'oi'},m=>g.receive(copy(m))),P=()=>W.p[1];
+a(h.accept('ela'));a(!h.accept('outro'));hello();ok('entrada e limite de dois');
+const mv=o=>({...g.move(P()),...o});t+=100;const m=mv({x:1});h.receive(m);h.receive({...m,x:2});a.equal(P().x,1);ok('duplicada ignorada');
+for(const bad of[{x:NaN},{z:Infinity},{r:'1'},{x:200}]){t+=100;h.receive(mv(bad));a.equal(P().x,1);a(Number.isFinite(P().r))}ok('entradas inválidas e teletransporte');
+for(let i=0;i<50;i++){t+=10;h.receive(mv({x:P().x+2}))}a(P().x<20);ok('saltos seguidos limitados');
+g.act('atk');t+=60000;a.equal(g.pending().q.length,1);ok('fila preservada na desconexão');
+paused=true;let x=P().x;h.receive(g.pending());h.receive(mv({x:x+1}));g.receive(copy(h.snapshot()));a.equal(acts,0);a.equal(P().x,x);a.equal(g.q.length,1);ok('pausa não simula nem confirma');
+paused=false;h.resume();hello();const q=copy(g.pending());h.receive(q);h.receive(q);a.equal(acts,1);const old=copy(h.snapshot()),cur=copy(h.snapshot());g.receive(cur);a.equal(g.q.length,0);a.equal(g.receive(old),null);ok('uma execução, removida só com confirmação');
+for(let i=0;i<MAXQ;i++)a(g.act('call'));a(!g.act('atk'));a.equal(g.q.length,MAXQ);ok('limite recusa a nova sem apagar as antigas');
+a(fresh({at:t},t+SAVE_TTL-1));a(!fresh({at:t},t+SAVE_TTL));a(!fresh(null));ok('expiração de 6 h');
+for(const s of SPECIES){const names=[...new Set([...rd(`models/${s}.fbx`).toString('latin1').matchAll(/([\w|]+)\x00\x01AnimStack/g)].map(x=>x[1]))];for(const c of['Idle','Walk','Run','Attack','Death'])a(clipFor(names,c),s+' '+c)}ok('6 modelos têm os 5 clipes usados');
+for(const e of[{h:1},{h:1,run:1},{h:1,act:1,kind:'atk',ac:1},{h:0}])a.deepEqual(pose(e,true),pose(copy(e),true));
+a.equal(pose({h:1,run:true},true).clip,'Run');a.equal(pose({h:0},true).clip,'Death');ok('mesmo estado gera a mesma animação nos dois lados');
+JSON.parse(rd('manifest.webmanifest')).icons.forEach(i=>a(existsSync(i.src)));ok('manifesto e ícones');
+const {action,reach,P:mk,SP}=await import('../js/rules.js');
+{const env={H:()=>5,bush:[]},w={a:[{k:1,x:0,z:0,h:0,m:60},{k:5,x:100,z:0,h:0,m:60}],p:[mk(0),null],b:[]};let t2=1000;const clk=()=>t2;
+const hh=Host({getW:()=>w,now:clk,join:m=>mk(m.k),action:(p,x)=>action(w,p,x,env),maxSpeed:()=>10}),gg=Guest({now:clk}),say=()=>hh.receive({t:'oi',k:0},m=>gg.receive(copy(m)));
+say();const p=w.p[1];Object.assign(p,{x:1,z:0,f:40});gg.act('use');const msg=copy(gg.pending());hh.receive(msg);a.equal(w.a[0].m,40);a.equal(p.f,65);ok('carnívoro come: carne cai e fome sobe');
+say();hh.receive(msg);a.equal(w.a[0].m,40);a.equal(p.f,65);gg.receive(copy(hh.snapshot()));a.equal(gg.q.length,0);ok('reconexão não repete a refeição');
+const view=copy(hh.snapshot()).w;a.equal(view.a[0].m,40);a.deepEqual(pose(view.p[1],false),pose(p,false));ok('outro jogador recebe carne e ação');
+p.x=100+reach(p)+SP[5].len*.15+1;const f=p.f;action(w,p,'use',env);a.equal(w.a[1].m,60);a.equal(p.f,f);ok('carcaça fora do alcance não é comida');}
