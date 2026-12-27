@@ -43,27 +43,13 @@ function setQuality(quality,renderer){q=quality;sun.castShadow=!!q.shadow;render
 if(q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);const s=q.shadow>1500?60:42;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0006;sun.shadow.normalBias=.5}
 sun.shadow.map?.dispose();sun.shadow.map=null;camera.far=1400;camera.updateProjectionMatrix();scene.traverse(o=>{if(o.material)for(const m of[o.material].flat())m.needsUpdate=true})}
 
-// ---------- som ----------
-let au,windG,rainG,noiseBuf,chirp=0;
-function sound(ctx){au=ctx;noiseBuf=au.createBuffer(1,au.sampleRate*2,au.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-const loop=(type,f)=>{const s=au.createBufferSource(),fl=au.createBiquadFilter(),g=au.createGain();s.buffer=noiseBuf;s.loop=true;fl.type=type;fl.frequency.value=f;g.gain.value=0;s.connect(fl).connect(g).connect(au.destination);s.start();return g};
-windG=loop('lowpass',380);rainG=loop('highpass',1800)}
-function tone(f0,f1,dur,vol,type='sine',delay=0){const o=au.createOscillator(),g=au.createGain(),t=au.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.2);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(au.destination);o.start(t);o.stop(t+dur+.02)}
-function thunder(){if(!au)return;const s=au.createBufferSource(),f=au.createBiquadFilter(),g=au.createGain(),t=au.currentTime+.4+Math.random();s.buffer=noiseBuf;s.loop=true;f.type='lowpass';f.frequency.setValueAtTime(600,t);f.frequency.exponentialRampToValueAtTime(70,t+3);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.1);g.gain.exponentialRampToValueAtTime(.0001,t+3.5);s.connect(f).connect(g).connect(au.destination);s.start(t);s.stop(t+3.6)}
-function ambience(biome,day,rainAmt){if(!au||au.state!='running')return;const night=day<.1;
-if(biome=='cave'){tone(1400+Math.random()*600,500,.18,.05);return}
-if(biome=='swamp'){for(let i=0;i<3;i++)tone(190,120,.12,.06,'square',i*.18);if(!night)return}
-if(rainAmt>.4)return;
-if(night)for(let i=0;i<4;i++)tone(4200,4100,.04,.015,'sine',i*.07);
-else if(biome=='jungle'||biome=='forest'||biome=='river'){const f=1500+Math.random()*1800;for(let i=0;i<2+Math.random()*3;i++)tone(f,f*(1.2+Math.random()*.5),.09,.02,'sine',i*.14)}
-else if(biome=='beach')tone(900,600,.5,.02,'triangle')}
-
+// Som: ver js/audio.js (sistema central). Aqui só imagem.
 // W: estado oficial; p: posição do personagem local; biome: região atual
 function update(W,p,biome,dt){T0+=dt;uni.time.value=T0%3600;
 const ang=(W.time-.25)*6.2832,elev=Math.sin(ang),day=smooth((elev+.08)/.35),dusk=clamp(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
 const{cloud:cl=0,rain:rn=0,fog:fg=0,wind=.25,wet=0,bolt=0}=W;
 cave+=((world.caveAt(p.x,p.z)?1:0)-cave)*Math.min(1,dt*2);
-if(lastBolt!==null&&bolt>lastBolt){uni.flash.value=.8;thunder()}lastBolt=bolt;uni.flash.value=Math.max(0,uni.flash.value-dt*2.6)*(Math.random()<.15?.4:1);
+if(lastBolt!==null&&bolt>lastBolt)uni.flash.value=.8;lastBolt=bolt;uni.flash.value=Math.max(0,uni.flash.value-dt*2.6)*(Math.random()<.15?.4:1);
 const flash=uni.flash.value*(1-cave);
 uni.wind.value=wind;uni.wet.value=wet;uni.rain.value=rn;cloud.value=cl;
 const dir=uni.sunDir.value.set(Math.cos(ang),elev,.42).normalize();
@@ -104,7 +90,5 @@ fill(spray,Math.hypot(p.x+140,p.z+120)<200?60:0,i=>{const t=(T0*(.5+hash(i,1,8))
 // feixes de luz
 const beam=q.rays&&wooded&&!moon?day*(1-cl)*(.05+dusk*.09):0;rayMat.opacity=beam;
 rays.forEach((m,i)=>{m.visible=beam>.005;const x=wrap(hash(i,1,12)*70,cx,70),z=wrap(hash(i,2,12)*70,cz,70);m.position.set(x,world.H(x,z),z);m.rotation.set(0,Math.atan2(cx-x,cz-z),-Math.atan2(dir.x,Math.max(.35,dir.y))*.8,'YXZ')});
-if(windG){const t=au.currentTime;windG.gain.setTargetAtTime((.015+wind*.11)*open,t,.5);rainG.gain.setTargetAtTime(rn*.09*open,t,.5)}
-if((chirp-=dt)<=0){chirp=1.5+Math.random()*4;ambience(biome,day,rn)}
 return{day,cave}}
-return{update,setQuality,sound}}
+return{update,setQuality}}
