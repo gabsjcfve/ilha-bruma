@@ -1,5 +1,6 @@
 // IA do ecossistema (Etapa E), sem DOM. Só o anfitrião executa.
 import {SP,reach} from './rules.js';
+import {jumpDuration} from './pose.js';
 import {wound,meatOf,power} from './survival.js';
 import {spot} from './world.js';
 const T=(o)=>({sight:32,hear:45,smell:40,power:10,walk:2,run:6,eat:3,give:10,...o});
@@ -73,7 +74,7 @@ if(Math.hypot(a.x-bx,a.z-bz)<v*dt*.3){if((a.stuck=(a.stuck||0)+dt)>1){a.side=-si
 export function ecosystem(W,world,dt,rnd=Math.random){
 W.p.forEach((p,i)=>p&&(p.id='p'+i));W.a.forEach((a,i)=>a.id??='a'+i);
 const players=W.p.filter(p=>p&&!p.off),live=players.concat(W.a);for(const p of players)p.loud-=dt;
-for(const a of W.a){a.act-=dt;a.hurt-=dt;a.loud-=dt;a.cry-=dt;a.cool-=dt;a.mem-=dt;
+for(const a of W.a){a.act-=dt;a.hurt-=dt;a.jump=Math.max(0,(a.jump||0)-dt);a.jcd=Math.max(0,(a.jcd||0)-dt);a.loud-=dt;a.cry-=dt;a.cool-=dt;a.mem-=dt;
 if(a.h<=0){a.s='Dead';a.run=a.rest=0;a.age=(a.age||0)+dt;if((a.m-=dt*.2)<=0){[a.x,a.z]=spot(world,rnd,a.b,a.away);Object.assign(a,{h:SP[a.k].hp,m:meatOf(SP[a.k].hp),age:0,s:'Idle',tg:null,hunt:0,chase:0,bl:0,hu:20,th:20})}continue}
 const c=TRAITS[a.k];a.hu??=rnd()*70;a.th??=rnd()*60;a.st??=100;a.s??='Idle';
 a.hu=Math.min(100,a.hu+dt*(c.meat?.25:.35));a.th=Math.min(100,a.th+dt*.3);
@@ -81,6 +82,7 @@ if(a.bl>0){a.h=Math.max(0,a.h-a.bl*.02*dt);a.bl=Math.max(0,a.bl-dt*.5);if(!a.h){
 const far=players.every(p=>dist(a,p)>260);
 // longe: decide pouco e anda devagar, mas continua vivendo
 if((a.tk=(a.tk??rnd())-dt)<=0){a.tk=far?2:.25;decide(W,world,a,live,rnd)}
+if(a.s=='Fleeing'&&a.ps!='Fleeing'&&!(a.jcd>0)&&!(a.jump>0)){a.jump=jumpDuration(SP[a.k].len);a.jc=(a.jc||0)+1;a.jcd=14}a.ps=a.s;
 let t=a.tg?live.find(t=>t.id===a.tg&&t!==a):null;if(a.tg&&(!t||t.h<=0&&a.s!='Feeding'&&a.s!='Investigating')){a.tg=null;a.hunt=0;a.tk=0;a.s='Idle';t=null}const s=a.s;
 if(s=='Chasing'||s=='Attacking'&&c.meat)a.chase=(a.chase||0)+dt;else a.chase=Math.max(0,(a.chase||0)-dt);let v=0,dir=a.r;
 if(s=='Fleeing'){v=c.run;dir=a.dir}else if(s=='Chasing'){v=c.run}else if(s=='Stalking'){v=c.walk*.7}else if(s=='Investigating'){v=c.walk*1.3}else if(s=='Wander'){v=c.walk}

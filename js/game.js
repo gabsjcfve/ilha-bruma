@@ -14,6 +14,8 @@ import {initAudio,sfx,volume,uiSound} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
+import {createParticles} from './particles.js';
+import {jumpDuration} from './pose.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -26,8 +28,8 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
-let world,scenery,atmo,map,env_,life,solo=false,hp=100;
-function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R);$('q').value=n}
+let world,scenery,atmo,map,env_,life,solo=false,hp=100;const particles=createParticles(S);
+function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R);particles.setQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
@@ -74,7 +76,7 @@ const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catc
 R.domElement.addEventListener('webglcontextlost',()=>save());
 // chamada vocal: disparada pelo contador sincronizado p.call dentro de audio.sfx (sem duplicar)
 function act(a){au?.resume();uiSound(a=='cfg'||a=='map'?'ok':'click');if(a=='run'){run^=1;return document.querySelector('[data-a=run]').classList.toggle('on',!!run)}if(a=='cfg')return toggleCfg();if(a=='faro')return faro();if(a=='sair')return leave();if(a=='share'){const u=location.origin+location.pathname+'?sala='+code;return navigator.share?navigator.share({text:'Vem pra Ilha Bruma: '+code,url:u}).catch(()=>{}):navigator.clipboard.writeText(u)}
-if(a=='map')return toggleMap();if(host)action(W.p[0],a);else if(net.act(a))send(net.pending())}
+if(a=='map')return toggleMap();if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1}if(net.act(a))send(net.pending())}}
 for(const b of document.querySelectorAll('[data-a]'))b.onpointerdown=()=>act(b.dataset.a);
 const joy=e=>{const r=$('joy').getBoundingClientRect(),m=r.width*.42;let x=(e.clientX-r.x-r.width/2)/m,y=(e.clientY-r.y-r.height/2)/m,l=Math.hypot(x,y);if(l>1){x/=l;y/=l;l=1}
 $('knob').style.transform=`translate(${x*m}px,${y*m}px)`;const k=l>cfg.dead?(l-cfg.dead)/(1-cfg.dead)/l:0;rawX=x*k;rawY=y*k};
@@ -91,7 +93,7 @@ if(before)setZoom(rig.targetZoom*before/Math.max(1,gap()));else if(touch.size==1
 const lift=e=>touch.delete(e.pointerId);addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 // não deixa o personagem andando sozinho quando o app vai para o fundo
 addEventListener('blur',()=>{joyEnd();touch.clear();for(const k in keys)keys[k]=0});
-onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map'}[e.code];if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
+onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump'}[e.code];if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
 function faro(){const p=host?W.p[0]:mine,near=l=>l.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0];
@@ -104,7 +106,7 @@ $('map').onpointerdown=toggleMap;
 // iPhone só libera o som depois de um toque
 addEventListener('pointerdown',()=>au?.resume());
 $('q').onchange=()=>setQuality($('q').value);setQuality(quality);initUI(()=>quality,setQuality,volume);
-function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;
+function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;if(!host)mine.jump=Math.max(0,(mine.jump||0)-dt);
 ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
 let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
 if(l>.1&&sr.h>0&&!paused){p.r=Math.atan2(-x,-y)+yaw;
@@ -138,7 +140,11 @@ C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
 // FOV abre um pouco correndo (sensação de velocidade, sem enjoo)
 const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}}
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
-if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z)}
+if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
+d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
+if(type=='land')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,wet?'splash':'dust',sc*1.5,wet?22:16);
+else if(wet)particles.burst(o.position.x,world.level(o.position.x,o.position.z),o.position.z,'splash',sc,type=='run'?10:6);
+else if(type=='run')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,'dust',sc,5)}}
 if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 function hud(q,o){const n=v=>Math.round(v),age=STAGES[stage(q.g)],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
@@ -151,12 +157,12 @@ $('found').textContent=foundT>0?found:''}
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
 const p=host?W.p[0]:mine,view=QUALITY[quality].view;
-W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
+W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
 // só carrega, anima e desenha os animais por perto
 const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
 W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
-life(dt,p,W.time);if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
+life(dt,p,W.time);particles.update(dt);if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,bolt:W.bolt});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
@@ -165,7 +171,7 @@ if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o
 R.render(S,C);
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,particles,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

@@ -1,12 +1,15 @@
 // Regras sem DOM (testáveis no Node)
 import {fill,power} from './survival.js';
+import {jumpDuration} from './pose.js';
 export const SP=[{n:'Velociraptor',len:4.5,v:9,meat:1,hp:40},{n:'Parassauro',len:7,v:7.5,hp:40},{n:'Tricerátopo',len:7.5,v:6.5,hp:100},{n:'T-Rex',len:11,v:7,meat:1,pred:1,hp:150},{n:'Estegossauro',len:8,v:5,hp:90},{n:'Apatossauro',len:20,v:4,hp:200}];
 export const reach=t=>2+SP[t.k].len*.3;
 // alcance de quem come + meia largura aproximada do corpo da carcaça
 export const carcass=(W,p)=>W.a.find(t=>t.h<=0&&t.m>0&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.15);
-export const P=k=>({k,x:k*4,z:-20,r:0,h:100,f:80,w:80,e:100,g:0,act:0,rest:0,call:0,tp:0,cd:0,off:false,en:100,tc:37,inj:{leg:0,body:0,head:0},bl:0,ec:0,dc:0,kind:'',ac:0,hurt:0});
+export const P=k=>({k,x:k*4,z:-20,r:0,h:100,f:80,w:80,e:100,g:0,act:0,rest:0,call:0,tp:0,cd:0,off:false,en:100,tc:37,inj:{leg:0,body:0,head:0},bl:0,ec:0,dc:0,kind:'',ac:0,hurt:0,jump:0,jc:0});
 export function action(W,p,a,{drink,bush,clear}){const s=SP[p.k];if(p.h<=0){if(a=='use')Object.assign(p,P(p.k),{call:p.call,tp:p.tp+1});return}
 if(a=='rest')p.rest^=1;if(a=='call'){p.call++;p.loud=2}
+// pulo: arco visual sincronizado pelo estado (posição no chão segue a simulação)
+if(a=='jump'&&!(p.jump>0)&&p.e>5){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e-=6;p.rest=0}
 if(a=='atk'&&p.e>10&&p.cd<=0){p.cd=.8;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;p.e-=p.run?18:10;for(const t of W.a.concat(W.p))if(t&&t!==p&&t.h>0&&Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)> .5&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.2&&t.g===undefined&&(clear?.(p,t)??true)){t.bl=Math.min(60,(t.bl||0)+5);t.h-=rush*[22,14,24,40,22,26][p.k]*Math.min(1.2,Math.max(.3,s.len/SP[t.k].len))*(.5+p.g/100)*power(p);if(t.h<=0)t.age=0;t.hurt=.4}}
 if(a=='use'){fill(p);const eaten=()=>{p.ec=1.5;p.rest=0};const water=drink?.(p),food=()=>{if(p.ec>0)return false;if(s.meat){const c=carcass(W,p);if(c){const bite=Math.min(c.m,20*(1+p.g/100));c.m-=bite;p.f=Math.min(100,p.f+25*(bite/(20*(1+p.g/100)))/(1+p.g/150)*(c.age>150?.5:1));eaten();p.kind='eat';p.act=1;return true}}
 else{const i=bush.findIndex(([x,z],i)=>W.b[i]>0&&Math.hypot(x-p.x,z-p.z)<4);if(i>=0){W.b[i]-=25;p.f=Math.min(100,p.f+15/(1+p.g/150));eaten();p.kind='eat';p.act=1;return true}}};

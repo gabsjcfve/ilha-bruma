@@ -103,3 +103,12 @@ tufos, flores, arbustos com flores, copa com topo claro; arco de pedra,
 cristais e círculo de pedras procedurais; dinossauros com tint/brilho próprios
 e sombra de contato. Sem modelo/textura externa nova. Teste:
 node testes/test-visual.mjs.
+
+## Melhorias Fase 3 — animações (branch melhorias)
+Crossfade por par de estados, passo casado com a velocidade real e o tamanho
+(timeScale pela duração do clipe), inclinação do corpo nas curvas e no declive,
+poeira ao correr/pousar e respingo na água rasa (pool em js/particles.js,
+escalado por qualidade), reações de dano (recuo + flash), comer, beber e
+descansar com ritmos próprios. Clipe Jump aproveitado: botão Pular ou Espaço
+(custa fôlego), arco visual sincronizado pelo estado no multiplayer; animais
+pulam de susto ao entrar em fuga. Teste: node testes/test-anim.mjs.
