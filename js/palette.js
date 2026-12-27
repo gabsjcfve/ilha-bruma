@@ -67,3 +67,29 @@ const t=Math.min(1,Math.max(0,(d-1.4)/4.6)),s=t*t*(3-2*t);
 return m.shrink+(1-m.shrink)*s}
 export const vegWorldHeight=(kind,scale=PLANT_SCALE_MAX,d=1e9)=>
 VEG[kind].maxH*scale*vegNearFactor(kind,d);
+// Mundo modelado (melhorias-2 item 3): variantes de silhueta por tipo de
+// sólido (geometrias em js/flora.js), cor/escala por bioma e água.
+// Tudo puro e determinístico: a variante sai do tint já gerado pela seed,
+// sem mudar posição, colisão nem distribuição dos sólidos existentes.
+export const SOLID_VARIANTS={tall:3,tall2:3,ancient:1,small:3,palm:2,araucaria:2,
+swamp:2,dead:2,fallen:2,cycad:2,rock:3,rock2:2,spire:2,bones:2,nest:2};
+export const variantOf=(kind,tint=0)=>{const n=SOLID_VARIANTS[kind]||1;
+return Math.min(n-1,Math.floor(((tint%1)+1)%1*n))};
+// multiplicador RGB da instância: mata escura/azulada, planície dourada,
+// pântano musgoso, serra fria, praia clara; pedra ganha tom quente/frio.
+const BIOME_TINT={jungle:[.82,1.02,.8],forest:[.95,1.05,.88],clearing:[1.08,1.1,.82],
+plain:[1.18,1.08,.72],river:[.92,1.08,.95],swamp:[.78,.95,.68],mountain:[.88,.98,1.08],
+rocky:[1.12,1,.85],beach:[1.2,1.12,.9],cave:[.8,.82,.9],sea:[1,1,1]};
+export function solidTint(kind,biome,tint=0){const b=BIOME_TINT[biome]||[1,1,1];
+const v=((tint*7)%1),w=((tint*13)%1),rock=kind=='rock'||kind=='rock2'||kind=='spire';
+const base=kind=='bones'||kind=='nest'?[.96+v*.1,.93+tint*.08,.86+w*.1]
+:rock?[.82+v*.45,.8+tint*.32,.78+w*.36]:[.74+v*.5,.86+tint*.34,.68+w*.42];
+return[base[0]*b[0],base[1]*b[1],base[2]*b[2]]}
+// escala não uniforme + inclinação leve: mesma árvore, silhuetas distintas.
+// Pedra/tronco caído/osso/ninho não inclinam (ficariam enterrados/flutuando).
+export function solidShape(kind,tint=0){const a=((tint*5)%1),b=((tint*11)%1);
+const flat=kind=='fallen'||kind=='bones'||kind=='nest';
+return{w:.82+a*.42,h:.84+b*.48,lean:flat?0:(a-.5)*.07}}
+// água: raso turquesa translúcido, fundo azul, pântano turvo, espuma branca
+export const WATER={shallow:0x2fd4c4,mid:0x1595b8,deep:0x0b4f86,swamp:0x4a6428,
+foam:0xffffff,alphaShallow:.5,alphaDeep:.94};

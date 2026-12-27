@@ -191,3 +191,30 @@ mesmos pools/draw calls, contagem por Baixo/Médio/Alto como antes;
 distribuição um pouco mais densa em clareira/planície/floresta/mata
 (decorativa e determinística — saves, colisão e multiplayer intactos).
 Teste: node testes/test-flora.mjs.
+
+## Melhorias-2 Item 3 — mundo (branch melhorias-2)
+Árvores e pedras com variantes de silhueta por tipo (js/palette.js
+SOLID_VARIANTS, geometrias em js/flora.js): mata guarda-chuva/emergente/
+bifurcada, floresta redonda/florida/troncos múltiplos, planície redonda/
+cônica/frutífera, palmeira leque/coqueiro carregado, araucária em andares/
+guarda-sol, pântano com barba/joelhos de raiz, seca nua/quebrada, cica com
+cone, pedra bloco/laje/aglomerado com musgo, pináculo simples/gêmeo.
+Cor por bioma (mata escura, planície dourada, serra fria, praia clara) e
+escala largura×altura + inclinação leve por instância — posições, colisões
+e distribuição existentes intactos (variante sai do tint da seed).
+Tronco caído modelado (prato de raízes ou oco com fungos). Ossadas
+(costelas, espinha, crânio com órbitas/dentes) e ninhos (galhos
+entrelaçados, ovos pintados, penas) procedurais e determinísticos em
+js/world.js (props): espalhados fora de trilhas/marcos/cavernas, com
+colisão na mesma grade; ossada gigante na Planície dos Gigantes e ninho
+junto à Clareira do Ninho como marcos. Água refeita no shader existente:
+turquesa no raso → azul fundo, transparência por profundidade, espuma de
+borda em duas faixas com renda animada, cintilação, cáustica barata no
+raso, estrias na correnteza/cachoeira, pântano turvo (sem reflexo pesado).
+Marcos reforçados num draw call só: Arco de Pedra maior (pilares colidem),
+cristais maiores na Queda da Bruma, bocas das cavernas, Lago Espelho
+(saindo da água) e Coração do Pântano, círculo da Árvore Anciã maior
+(Anciã florida, com raízes musgosas), pináculos claros no Pico da Serra,
+Penhascos do Norte e Praia Longa, guardiões de pedra na margem do lago.
+Nenhum lugar renomeado; mapa/objetivos intactos. Teste:
+node testes/test-mundo.mjs.

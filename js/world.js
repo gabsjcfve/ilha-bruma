@@ -32,6 +32,7 @@ export const LANDMARKS=[
 {n:'Gruta das Pedreiras',x:250,z:-148},{n:'Fenda da Serra',x:-150,z:-196},{n:'Árvore Anciã',x:-200,z:60},{n:'Coração do Pântano',x:232,z:232},
 {n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448}];
 export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
+export const PROP_KINDS=['bones','nest'];
 export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
 
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz));return[len(px-a[0]-vx*t,pz-a[1]-vz*t),t]}
@@ -111,7 +112,8 @@ return fbm(seed+13,x/130,z/130)>.47||region(x,z,-220,80,230)>.2?'jungle':'forest
 
 // sólidos (árvores e rochas): grade com deslocamento, sempre na mesma ordem
 const solids=[],grid=new Map(),key=(i,j)=>(i+512)*1024+j+512,S=8;
-const add=o=>{solids.push(o);if(o.r>0){const k=key(Math.floor(o.x/S),Math.floor(o.z/S));let a=grid.get(k);a||grid.set(k,a=[]);a.push(o)}return o};
+const props=[];
+const add=(o,list=solids)=>{list.push(o);if(o.r>0){const k=key(Math.floor(o.x/S),Math.floor(o.z/S));let a=grid.get(k);a||grid.set(k,a=[]);a.push(o)}return o};
 const BASE={tall:.55,tall2:.6,ancient:1.9,small:.25,palm:.35,araucaria:.45,swamp:.7,dead:.45,fallen:.8,cycad:.45,rock:1.5,rock2:.8,spire:2};
 const TABLE={jungle:[.82,[['tall',30],['tall2',24],['ancient',5],['small',22],['cycad',9],['fallen',6],['dead',2],['rock2',2]]],
 forest:[.55,[['tall',22],['tall2',20],['small',34],['cycad',8],['fallen',6],['dead',4],['rock',3],['rock2',3]]],
@@ -133,12 +135,35 @@ if(hash(i,j,seed+22)>t[0]*(.45+noise(seed+23,x/28,z/28)*1.1))continue;
 let pick=hash(i,j,seed+24)*t[1].reduce((s,e)=>s+e[1],0),kind=t[1][0][0];for(const[n,w]of t[1]){if((pick-=w)<=0){kind=n;break}}
 if(slope(x,z)>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
 const s=.7+hash(i,j,seed+25)*.65;
-add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s})}
+add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s,b})}
 // pontos únicos: Árvore Anciã, pedras na margem da cachoeira e paredes das cavernas
-add({x:-200,z:60,kind:'ancient',s:2.1,rot:1,tint:.5,r:BASE.ancient*2.1});
-[[-135,-108],[-148,-110],[-132,-126],[-126,-112]].forEach(([x,z],i)=>add({x,z,kind:'rock',s:1.6+i*.3,rot:i,tint:.3,r:2}));
+add({x:-200,z:60,kind:'ancient',s:2.1,rot:1,tint:.5,r:BASE.ancient*2.1,b:'clearing'});
+[[-135,-108],[-148,-110],[-132,-126],[-126,-112]].forEach(([x,z],i)=>add({x,z,kind:'rock',s:1.6+i*.3,rot:i,tint:.3,r:2,b:'river'}));
 for(const c of caves)for(let s=0;s<=c.len;s+=5)for(const side of[-1,1]){const d=(c.w+1.6)*side;
-add({x:c.x+c.dx*s-c.dz*d,z:c.z+c.dz*s+c.dx*d,kind:'rock',s:1.5+hash(s,side,seed)*.7,rot:s,tint:.2,r:1.7,cave:true})}
+add({x:c.x+c.dx*s-c.dz*d,z:c.z+c.dz*s+c.dx*d,kind:'rock',s:1.5+hash(s,side,seed)*.7,rot:s,tint:.2,r:1.7,cave:true,b:'cave'})}
+
+// cenário-marco (item 3): ossadas e ninhos procedurais, determinísticos.
+// Colidem como os sólidos (mesma grade), mas fora de trilhas, marcos e
+// bocas de caverna para nunca bloquear caminho nem objetivo.
+const farFrom=(x,z,list,d)=>list.every(([a,b])=>len(x-a,z-b)>d);
+const propSpot=(x,z)=>!nearTrail(x,z)&&depth(x,z)<.15&&slope(x,z)<.55&&
+farFrom(x,z,LANDMARKS.map(l=>[l.x,l.z]),16)&&farFrom(x,z,CAVES.map(c=>[c.x,c.z]),26)&&
+farFrom(x,z,TRAILS.flat(),9)&&nearby(x,z,7).length<2;
+function scatterProps(kind,count,biomes,rBase,seedOff){let placed=0;
+for(let n=0;placed<count&&n<6000;n++){const x=hash(n,3,seed+seedOff)*920-460,z=hash(n,4,seed+seedOff)*920-460,b=biome(x,z);
+if(!biomes.includes(b)||!propSpot(x,z))continue;
+if(b=='beach'&&hash(n,8,seed+seedOff)>.3)continue; // ossada é marco de planície/pedreira, não só de praia
+const s=.85+hash(n,5,seed+seedOff)*.7;
+add({x,z,kind,s,rot:hash(n,6,seed+seedOff)*6.283,tint:hash(n,7,seed+seedOff),r:rBase*s,b,prop:true},props);placed++}}
+scatterProps('bones',26,['plain','rocky','beach','clearing','forest'],2.1,60);
+scatterProps('nest',20,['clearing','plain','forest','river'],1.15,70);
+// marcos fixos: ossada gigante na Planície dos Gigantes e ninho junto à
+// Clareira do Ninho (deslocados do centro: não tapam spawn nem objetivo)
+add({x:58,z:202,kind:'bones',s:2.3,rot:.7,tint:.2,r:4.6,b:biome(58,202),prop:true,landmark:true},props);
+add({x:-16,z:-40,kind:'nest',s:1.7,rot:2.1,tint:.6,r:1.9,b:biome(-16,-40),prop:true,landmark:true},props);
+// pilares do Arco de Pedra colidem (o desenho é do scenery, fora da trilha)
+add({x:7,z:-34,kind:'lmrock',s:1,rot:0,tint:0,r:1.3,b:'river',prop:true,hidden:true},props);
+add({x:14,z:-36,kind:'lmrock',s:1,rot:0,tint:0,r:1.3,b:'river',prop:true,hidden:true},props);
 
 // arbustos comestíveis (estado oficial em W.b)
 const bushes=[[18,-4],[-14,-34],[26,-38],[-22,-6]];
@@ -167,6 +192,7 @@ function drink(x,z,r){for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[
 const px=x+a*f,pz=z+b*f,k=idx(px,pz);if(WL[k]>0&&WL[k]-H(px,pz)>.05&&H(x,z)<WL[k]+2.5)return TURB[k]?'pantano':'agua'}return null}
 function fingerprint(){let f=seed|0;const mixIn=v=>f=Math.imul(f^(v|0),16777619);
 for(const o of solids){mixIn(o.x*100);mixIn(o.z*100);mixIn(SOLID_KINDS.indexOf(o.kind))}
+for(const o of props){mixIn(o.x*100);mixIn(o.z*100);mixIn(PROP_KINDS.indexOf(o.kind)+3)}
 for(const[x,z]of bushes){mixIn(x*100);mixIn(z*100)}for(let k=0;k<N*N;k+=97)mixIn(H0[k]*100);return(f>>>0).toString(16)}
 // plantas decorativas de um bloco (sob demanda, sem colisão, mas iguais nos dois aparelhos)
 function plants(cx,cz,size,step){const out=[];const n=Math.floor(size/step);
@@ -187,7 +213,7 @@ else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass'
 else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
 if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
 return out}
-return{seed,H0,WL,TURB,TRAIL,H,level,depth,slope,biome,caveAt,caves,solids,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body}}
+return{seed,H0,WL,TURB,TRAIL,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body}}
 
 // ponto livre determinado pelo gerador de aleatórios informado
 export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*900-450,z=rnd()*900-450;

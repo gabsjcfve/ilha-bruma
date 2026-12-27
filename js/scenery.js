@@ -1,8 +1,8 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
-import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,hash,smooth,clamp} from './world.js';
+import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -74,24 +74,33 @@ g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),
 // ---------- água ----------
 const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:uni.time,uSky:uni.sky,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,uRain:uni.rain},
 vertexShader:`attribute float depth,turb,flow;varying float vD,vT,vF;varying vec3 vW;uniform float uTime;
-void main(){vD=depth;vT=turb;vF=flow;vec3 p=position;p.y+=(sin(p.x*.21+uTime*1.3)+sin(p.z*.27+uTime*1.7))*.04*clamp(depth,0.,1.);vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+void main(){vD=depth;vT=turb;vF=flow;vec3 p=position;p.y+=(sin(p.x*.21+uTime*1.3)+sin(p.z*.27+uTime*1.7)+.6*sin((p.x+p.z)*.13-uTime*.9))*.045*clamp(depth,0.,1.);vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
 fragmentShader:`uniform float uTime,uNear,uFar,uRain,uLight;uniform vec3 uSky,uSun,uSunCol,uFog;varying float vD,vT,vF;varying vec3 vW;
 vec2 wave(vec2 p,float t){return vec2(cos(p.x*.9+t*1.6+sin(p.y*.53))+.6*cos((p.x+p.y)*1.9-t*2.3),cos(p.y*1.1+t*1.4+sin(p.x*.61))+.6*cos((p.y-p.x)*2.3+t*2.7));}
+float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 void main(){if(vD<0.02)discard;
 vec2 g=wave(vW.xz,uTime)*.055*(1.+uRain);g+=wave(vW.xz*3.7,uTime*(1.6+uRain*2.))*(.025+.06*uRain);
 vec3 n=normalize(vec3(-g.x,1.,-g.y)),v=normalize(cameraPosition-vW);
-float fres=.04+.96*pow(1.-max(dot(n,v),0.),4.);
-float d=clamp(vD/4.5,0.,1.);
-vec3 body=mix(vec3(.08,.60,.58),vec3(.02,.30,.48),d);body=mix(body,vec3(.22,.30,.12),vT);body*=.12+uLight;
-vec3 col=mix(body,uSky,clamp(fres*(1.-vT*.6),0.,.85));
-col+=uSunCol*pow(max(dot(reflect(-v,n),uSun),0.),90.)*(1.-vT*.7);
-float glint=pow(.5+.5*sin(vW.x*7.3+uTime*3.1)*sin(vW.z*6.1-uTime*2.6),24.);
-col+=uSunCol*glint*.35*(1.-vT)*uLight;
+float fres=.03+.97*pow(1.-max(dot(n,v),0.),4.);
+float d=clamp(vD/4.5,0.,1.),shallow=1.-smoothstep(.15,1.6,vD);
+vec3 body=mix(vec3(0.184,0.831,0.769),vec3(0.082,0.584,0.722),smoothstep(0.,.45,d));
+body=mix(body,vec3(0.043,0.310,0.525),smoothstep(.4,1.,d));
+body=mix(body,vec3(0.290,0.392,0.157),vT);body*=.14+uLight;
+float caust=pow(.5+.5*sin(vW.x*2.6+uTime*1.7+sin(vW.z*2.1-uTime*1.3))*sin(vW.z*2.9-uTime*1.5+sin(vW.x*1.8+uTime)),3.);
+body+=vec3(.35,.5,.45)*caust*shallow*(1.-vT)*uLight;
+vec3 col=mix(body,uSky,clamp(fres*(1.-vT*.65),0.,.58));
+col+=uSunCol*pow(max(dot(reflect(-v,n),uSun),0.),110.)*(1.-vT*.7)*1.2;
+vec2 cell=floor(vW.xz*2.6);float tw=h21(cell);
+float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw);
+col+=uSunCol*spark*.35*(1.-vT)*uLight;
 float ring=uRain*smoothstep(.92,1.,sin(length(fract(vW.xz*.55)-.5)*22.-uTime*7.))*.35;
-float foam=smoothstep(.55,0.,vD)*(.55+.45*sin(vW.x*2.4+vW.z*2.+uTime*2.4))*(1.-vT);
-float fall=smoothstep(.12,.55,vF)*(.55+.45*sin(vW.x*1.9+vW.z*2.3+vW.y*3.+uTime*11.));
-col=mix(col,vec3(.95,1.,1.)*(.2+uLight),clamp(foam*.65+fall+ring,0.,.94));
-float a=clamp(mix(.42,.94,d)+vT*.35+fres*.3+fall,0.,.96);a*=smoothstep(0.,.18,vD);
+float lace=.5+.5*sin(vW.x*3.1+vW.z*2.7+uTime*2.2+sin(vW.x*1.3-uTime)*2.);
+float foam=(smoothstep(.85,0.,vD)*.45+smoothstep(.34,0.,vD)*(.35+.65*lace))*(1.-vT*.75);
+float fall=smoothstep(.1,.55,vF)*(.5+.5*sin(vW.x*2.2+vW.z*2.6+vW.y*3.4+uTime*12.));
+float streak=smoothstep(.05,.3,vF)*pow(.5+.5*sin((vW.x+vW.z)*4.5-uTime*7.),4.)*.5;
+col=mix(col,vec3(1.000,1.000,1.000)*(.22+uLight),clamp(foam*.55+fall+streak+ring,0.,.92));
+float a=clamp(mix(0.5,0.94,d)+vT*.4+fres*.28+fall+foam*.35,0.,.97);
+a*=smoothstep(0.,.16,vD);
 float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
 gl_FragColor=vec4(mix(col,uFog,f),mix(a,1.,f*.6));
 #include <tonemapping_fragment>
@@ -111,9 +120,10 @@ return P.length?waterGeometry(P,D,Tb,F,I):null}
 const n=P.length/3,m=new T.Mesh(waterGeometry(P,Array(n).fill(13),Array(n).fill(0),Array(n).fill(0),I),water);m.frustumCulled=false;root.add(m)}
 
 const chunks=[];
-for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++)chunks.push({ci,cj,x:(ci+.5)*CS-HALF,z:(cj+.5)*CS-HALF,lod:-1,geo:[],mesh:null,solids:[],water:undefined});
+for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++)chunks.push({ci,cj,x:(ci+.5)*CS-HALF,z:(cj+.5)*CS-HALF,lod:-1,geo:[],mesh:null,solids:[],props:[],water:undefined});
 const chunkOf=(x,z)=>chunks[clamp(Math.floor((z+HALF)/CS),0,NC-1)*NC+clamp(Math.floor((x+HALF)/CS),0,NC-1)];
 for(const o of world.solids){o.y=H(o.x,o.z);if(!o.cave)chunkOf(o.x,o.z).solids.push(o)}
+for(const o of world.props){o.y=H(o.x,o.z);if(!o.hidden)chunkOf(o.x,o.z).props.push(o)}
 const caveRocks=world.solids.filter(o=>o.cave);
 const STEPS=[1,2,5];
 
@@ -122,27 +132,49 @@ const D=new T.Object3D(),col=new T.Color();
 const pool=(geo,cap,shadow)=>{const m=new T.InstancedMesh(geo,vegMat,cap);m.frustumCulled=false;m.count=0;m.customDepthMaterial=depthMat;m.castShadow=shadow;m.receiveShadow=false;
 m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);root.add(m);return m};
 const near={},farM={},plantM={};
-for(const k of SOLID_KINDS){near[k]=pool(solidGeometry(k,false),k=='tall'||k=='tall2'||k=='small'?420:260,true);farM[k]=pool(solidGeometry(k,true),k=='tall'||k=='tall2'||k=='small'?1500:700,false)}
+const poolSet=(k,capN,capF)=>{near[k]=[];farM[k]=[];const nv=SOLID_VARIANTS[k]||1;
+for(let v=0;v<nv;v++){near[k].push(pool(solidGeometry(k,false,v),Math.ceil(capN/nv)+40,true));
+farM[k].push(pool(solidGeometry(k,true,v),Math.ceil(capF/nv)+60,false))}};
+for(const k of SOLID_KINDS)poolSet(k,k=='tall'||k=='tall2'||k=='small'?420:260,k=='tall'||k=='tall2'||k=='small'?1500:700);
+for(const k of PROP_KINDS)poolSet(k,40,40);
 for(const k of PLANT_KINDS)plantM[k]=pool(plantGeometry(k),k=='fern'||k=='grass'?2200:1100,false);
 const food=pool(plantGeometry('food'),world.bushes.length,true);
-const put=(m,x,y,z,rot,sx,sy,tint)=>{const i=m.count;if(i>=m.instanceMatrix.count)return;D.position.set(x,y,z);D.rotation.set(0,rot,0);D.scale.set(sx,sy,sx);D.updateMatrix();m.setMatrixAt(i,D.matrix);
-col.setRGB(.78+((tint*7)%1)*.42,.88+tint*.28,.72+((tint*13)%1)*.3);m.setColorAt(i,col);m.count=i+1};
+const put=(m,x,y,z,rot,sx,sy,tint,opt)=>{const i=m.count;if(i>=m.instanceMatrix.count)return;D.position.set(x,y,z);
+D.rotation.set(opt?.tilt||0,rot,(opt?.tilt||0)*.6);D.scale.set(sx,sy,opt?.sz??sx);D.updateMatrix();m.setMatrixAt(i,D.matrix);
+if(opt?.rgb)col.setRGB(opt.rgb[0],opt.rgb[1],opt.rgb[2]);
+else col.setRGB(.78+((tint*7)%1)*.42,.88+tint*.28,.72+((tint*13)%1)*.3);
+m.setColorAt(i,col);m.count=i+1};
+// sólido/prop com variante, cor por bioma e silhueta (largura/altura/inclinação)
+const putSolid=(set,o,y,boost=1)=>{const sh=solidShape(o.kind,o.tint),v=variantOf(o.kind,o.tint);
+put(set[o.kind][v],o.x,y,o.z,o.rot,o.s*sh.w,o.s*sh.h*boost,o.tint,
+{sz:o.s*sh.w*(0.9+((o.tint*17)%1)*.25),tilt:sh.lean,rgb:solidTint(o.kind,o.b,o.tint)})};
 const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true};
 
-// pontos de referência procedurais (1 draw call): arco de pedra, cristais, pedras em círculo
-{const geo=solidGeometry('spire',false),lm=new T.InstancedMesh(geo,vegMat,40);
-lm.frustumCulled=false;lm.castShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(120).fill(1),3);
-let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=40)return;D.position.set(x,H(x,z)-.4,z);
+// pontos de referência procedurais (1 draw call): arco, cristais, círculo
+// da Árvore Anciã e silhuetas de pico/penhasco/praia/pântano legíveis de longe
+{const geo=solidGeometry('spire',false,0),lm=new T.InstancedMesh(geo,vegMat,96);
+lm.frustumCulled=false;lm.castShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
+let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=96)return;D.position.set(x,H(x,z)-.4,z);
 D.rotation.set(rx,rot,rz);D.scale.set(sx,sy,sx);D.updateMatrix();lm.setMatrixAt(li,D.matrix);lm.setColorAt(li,col.setRGB(tint[0],tint[1],tint[2]));li++};
-// arco de pedra sobre a trilha ao sul da Clareira do Ninho
-putL(7,-34,.4,0,.16,.7,.78,[1.7,1.5,1.25]);putL(14,-36,.9,0,-.16,.7,.78,[1.55,1.4,1.15]);
-putL(10.5,-35,.65,0,1.35,.6,.34,[1.8,1.6,1.3]);
-// cristais turquesa/violeta na Queda da Bruma e nas bocas das cavernas
-for(const[cx,cz]of[[-128,-112],[238,-140],[-138,-188],[66,42]])
-for(let i=0;i<5;i++){const a=i*2.4;putL(cx+Math.cos(a)*(2+i),cz+Math.sin(a)*(2+i),a,(i%3-1)*.22,(i%2? .3:-.3),
-.32+(i%3)*.14,.5+(i%3)*.3,i%2?[.6,2.2,2]:[1.6,1.2,2.4])}
+// Arco de Pedra sobre a trilha ao sul da Clareira do Ninho (pilares colidem: world.props)
+putL(7,-34,.4,0,.14,.95,1.18,[1.85,1.6,1.3]);putL(14,-36,.9,0,-.14,.95,1.18,[1.7,1.5,1.2]);
+putL(10.5,-35,.65,0,1.32,.85,.42,[2,1.75,1.4]);
+putL(4.6,-32.4,.2,0,.3,.55,.6,[1.5,1.35,1.1]);putL(16.4,-37.6,1.1,0,-.3,.55,.6,[1.5,1.35,1.1]);
+// cristais turquesa/violeta: Queda da Bruma, bocas das cavernas, Lago Espelho
+// (no lago, altos o bastante para sair da água) e Coração do Pântano
+for(const[cx,cz,boost]of[[-128,-112,1.25],[238,-140,1.15],[-138,-188,1.15],[66,42,1.9],[240,240,1.3]])
+for(let i=0;i<7;i++){const a=i*2.4;putL(cx+Math.cos(a)*(1.6+i*.8),cz+Math.sin(a)*(1.6+i*.8),a,(i%3-1)*.22,(i%2?.3:-.3),
+(.3+(i%3)*.15)*boost,(.55+(i%3)*.34)*boost,i%2?[.55,2.3,2.1]:[1.7,1.15,2.5])}
 // círculo de pedras em pé junto à Árvore Anciã
-for(let i=0;i<8;i++){const a=i/8*6.283;putL(-200+Math.cos(a)*13,60+Math.sin(a)*13,a,0,(i%2?.07:-.07),.55,.95,[1.55,1.5,1.35])}
+for(let i=0;i<8;i++){const a=i/8*6.283;putL(-200+Math.cos(a)*13.5,60+Math.sin(a)*13.5,a,0,(i%2?.07:-.07),.68,1.3,i%2?[1.65,1.55,1.35]:[1.45,1.5,1.55])}
+// Pico da Serra: pináculos claros no topo, vistos de meia ilha
+putL(-250,-220,.4,0,.06,1.25,2.3,[1.9,2,2.25]);putL(-258,-214,1.2,0,-.1,.9,1.7,[1.75,1.9,2.1]);putL(-242,-228,2,0,.12,.8,1.45,[1.8,1.85,2.05]);
+// Penhascos do Norte: fileira de pináculos pálidos na borda
+for(let i=0;i<4;i++)putL(178+i*17,-398-(i%2)*10,i*1.3,0,(i%2?.09:-.09),1,1.9-(i%3)*.35,[1.85,1.8,1.7]);
+// Praia Longa: pedras quentes marcando a enseada
+putL(-66,446,.5,0,.1,.8,1.25,[1.9,1.65,1.3]);putL(-54,452,1.4,0,-.12,.62,.95,[1.8,1.6,1.35]);putL(-60,440,2.2,0,.05,.5,.7,[1.7,1.55,1.3]);
+// margem do Lago Espelho: dois guardiões de pedra junto aos cristais
+putL(38,38,.7,0,.08,.7,1.35,[1.55,1.6,1.65]);putL(44,30,1.9,0,-.08,.55,1.05,[1.5,1.55,1.6]);
 lm.count=li;lm.instanceMatrix.needsUpdate=true;lm.instanceColor.needsUpdate=true;root.add(lm)}
 
 const patches=new Map();
@@ -165,13 +197,14 @@ function refill(px,pz,yaw){
 const fx=Math.sin(yaw),fz=Math.cos(yaw);
 // corta o que está atrás da câmera (com folga)
 const seen=(x,z,d,r)=>d<r||((x-px)*fx+(z-pz)*fz)/d>.2;
-for(const k of SOLID_KINDS){near[k].count=0;farM[k].count=0}
+for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k]])m.count=0
 for(const c of chunks){if(Math.abs(c.x-px)>q.far+CS||Math.abs(c.z-pz)>q.far+CS)continue;
 for(const o of c.solids){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,38))continue;
-const rock=o.kind=='rock'||o.kind=='rock2'||o.kind=='spire';
-put(d<q.lod?near[o.kind]:farM[o.kind],o.x,o.y-(o.kind=='fallen'?.15:.05),o.z,o.rot,o.s,o.s*(rock?.75+o.tint*.6:.82+o.tint*.45),o.tint)}}
-for(const o of caveRocks)if(Math.hypot(o.x-px,o.z-pz)<q.far)put(near.rock,o.x,o.y,o.z,o.rot,o.s,o.s*1.8,o.tint*.4);
-for(const k of SOLID_KINDS){flush(near[k]);flush(farM[k])}
+putSolid(d<q.lod?near:farM,o,o.y-(o.kind=='fallen'?.15:.05))}
+for(const o of c.props){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,o.landmark?90:38))continue;
+putSolid(d<q.lod||o.landmark?near:farM,o,o.y-.08)}}
+for(const o of caveRocks)if(Math.hypot(o.x-px,o.z-pz)<q.far)putSolid(near,o,o.y,1.9);
+for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k]])flush(m)
 for(const k of PLANT_KINDS)plantM[k].count=0;
 const R=q.plants,i0=Math.floor((px-R)/PATCH),i1=Math.floor((px+R)/PATCH),j0=Math.floor((pz-R)/PATCH),j1=Math.floor((pz+R)/PATCH);
 pending=[];
@@ -196,4 +229,4 @@ const moved=Math.hypot(px-last.x,pz-last.z)>5||Math.abs(Math.atan2(Math.sin(yaw-
 if(pending.length){const first=last.x>1e8;for(let n=first?99:1;n&&pending.length;n--){const[i,j]=pending.shift();patch(i,j,q.step)}if(!pending.length)last.x=1e9}
 if(moved||last.x>1e8){last={x:px,z:pz,yaw};refill(px,pz,yaw)}
 food.count=0;world.bushes.forEach(([x,z],i)=>{const n=bushState[i]??100;if(n>0&&Math.hypot(x-px,z-pz)<q.far){const s=.35+n/150;put(food,x,H(x,z),z,i,s,s,(i*.37)%1)}});flush(food)}
-return{update,setQuality,stats:()=>({near:Object.values(near).reduce((s,m)=>s+m.count,0),far:Object.values(farM).reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0)})}}
+return{update,setQuality,stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0)})}}
