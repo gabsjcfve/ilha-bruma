@@ -14,9 +14,13 @@ export function createScenery(scene,world,uni){
 const{H0,WL,TURB,TRAIL,H}=world,root=new T.Group();scene.add(root);
 const tex=atlas();
 // material único da vegetação: vento no vértice, textura com recorte
-const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;
-s.vertexShader='attribute float sway;uniform float uTime,uWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+// vegetação baixa (atributo shrink<1) encolhe perto do jogador p/ não tapar o dino
+const playerU={value:new T.Vector2(1e6,1e6)};
+const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uPlayer=playerU;
+s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
+float kf=mix(shrink,1.,smoothstep(1.4,6.,distance(instanceMatrix[3].xz,uPlayer)));
+transformed.y*=kf;transformed.xz*=mix(.85,1.,kf);
 float ph=instanceMatrix[3].x*.13+instanceMatrix[3].z*.11;
 float g=sin(uTime*(1.1+uWind)+ph)+.4*sin(uTime*3.1+ph*2.7+position.y);
 transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x)*sway*(.05+uWind*.3);
@@ -177,7 +181,7 @@ const fade=Math.min(1,(R-d)/8+.25);put(plantM[o.kind],o.x,o.y,o.z,o.rot,o.s*fade
 for(const k of PLANT_KINDS)flush(plantM[k]);
 if(patches.size>90)for(const[k,p]of patches)if(Math.hypot(p.x-px,p.z-pz)>R+PATCH*3)patches.delete(k)}
 
-function update(px,pz,yaw,bushState){
+function update(px,pz,yaw,bushState){playerU.value.set(px,pz);
 // carregamento progressivo: poucos blocos novos por quadro
 let budget=last.x>1e8?400:2;
 const sorted=chunks.map(c=>[Math.hypot(c.x-px,c.z-pz),c]).sort((a,b)=>a[0]-b[0]);

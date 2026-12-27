@@ -175,3 +175,19 @@ Head. Sombra de contato com gradiente radial (clareia/alarga no pulo),
 sombra real PCFSoft com caixa mais apertada e normalBias menor. Câmera mais
 perto do filhote (desiredDistance base 1.05+L*1.02; zoom do usuário e
 colisão da Fase 1 intactos). Teste: node testes/test-dino.mjs.
+
+## Melhorias-2 Item 2 — vegetação modelada (branch melhorias-2)
+Capim vira tufo de 12 lâminas curvas modeladas com variação de cor (sem
+palitos/placas); flor ganha caule, centro e 6 pétalas em cores vivas (5 por
+tufo, mais um botão); arbusto e arbusto comestível são volumes facetados em
+5 camadas (base escura → topo claro) com florzinhas/frutas; samambaia cheia
+em duas camadas de frondes + brotos; folha larga em roseta arqueada; taboa
+com espiga; vitória-régia em discos com flor de pétalas. Atlas procedural
+ganhou coluna de cor sólida/gradiente (js/flora.js), sem arquivo externo.
+Nada tapa o dinossauro: teto de altura por tipo em js/palette.js (VEG) e
+encolhimento suave no shader perto do jogador (atributo shrink, 1,4–6 m;
+colado no filhote tudo fica abaixo do olho dele). Continua instanciado nos
+mesmos pools/draw calls, contagem por Baixo/Médio/Alto como antes;
+distribuição um pouco mais densa em clareira/planície/floresta/mata
+(decorativa e determinística — saves, colisão e multiplayer intactos).
+Teste: node testes/test-flora.mjs.

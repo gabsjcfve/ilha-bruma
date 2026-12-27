@@ -43,3 +43,27 @@ return{zen:mixHex(SKY[a].zen,SKY[b].zen,k),hor:mixHex(SKY[a].hor,SKY[b].hor,k)}}
 return{zen:SKY.night.zen,hor:SKY.night.hor}}
 export const saturation=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
 return mx? (mx-mn)/mx:0};
+// Vegetação baixa modelada (melhorias-2 item 2): teto de altura local por
+// tipo (antes da escala .65–1,4 de world.plants) e encolhimento perto do
+// jogador, para nunca tapar o dinossauro — nem o filhote (olho ~0,9 m).
+// shrink = fração da altura mantida colado no jogador (1 = não encolhe);
+// o shader em scenery.js interpola com smoothstep(1,4 → 6 m), igual aqui.
+export const PLANT_SCALE_MAX=1.4;
+export const VEG={
+grass:{maxH:.58,shrink:.45,blades:12},
+flower:{maxH:.72,shrink:.5,petals:6,heads:5},
+fern:{maxH:.68,shrink:.55,fronds:15},
+bush:{maxH:.88,shrink:.55,layers:5},
+broad:{maxH:.82,shrink:.6,leaves:7},
+reeds:{maxH:1.9,shrink:.55},
+shore:{maxH:.5,shrink:.6},
+food:{maxH:1.15,shrink:.7,layers:5},
+lily:{maxH:.22,shrink:1},roots:{maxH:.5,shrink:1},litter:{maxH:.08,shrink:1},
+twigs:{maxH:.25,shrink:1},pebbles:{maxH:.3,shrink:1}};
+export const FLOWER_COLORS=[0xff5f9e,0xffd23e,0xa855f7,0xff7a45,0xffffff];
+export const GRASS_COLORS=[0x7fbf3a,0x9ccf4a,0x5da83e,0xb5d95e,0x6cb84a];
+export function vegNearFactor(kind,d){const m=VEG[kind];if(!m||m.shrink>=1)return 1;
+const t=Math.min(1,Math.max(0,(d-1.4)/4.6)),s=t*t*(3-2*t);
+return m.shrink+(1-m.shrink)*s}
+export const vegWorldHeight=(kind,scale=PLANT_SCALE_MAX,d=1e9)=>
+VEG[kind].maxH*scale*vegNearFactor(kind,d);

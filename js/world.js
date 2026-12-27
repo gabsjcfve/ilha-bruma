@@ -177,10 +177,10 @@ if(biom=='cave')continue;
 if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.45)kind='lily';else if(q>.97)kind='pebbles'}
 else if(wet>-.7&&wl>0)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
 else if(slope(x,z)>.85)kind=q<.1?'pebbles':null;
-else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.6?'grass':q<.68?'litter':q<.71?'roots':q<.74?'twigs':null;
-else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.34?'flower':q<.52?'grass':q<.6?'litter':q<.63?'twigs':q<.65?'roots':null;
-else if(biom=='plain')kind=q<.68*p?'grass':q<.68*p+.1?'flower':q>.985?'bush':null;
-else if(biom=='clearing')kind=q<.48?'grass':q<.6?'flower':q>.96?'fern':null;
+else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.68?'grass':q<.75?'litter':q<.78?'roots':q<.81?'twigs':null;
+else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.36?'flower':q<.6?'grass':q<.67?'litter':q<.7?'twigs':q<.72?'roots':null;
+else if(biom=='plain')kind=q<.22+.62*p?'grass':q<.34+.62*p?'flower':q>.985?'bush':null;
+else if(biom=='clearing')kind=q<.64?'grass':q<.78?'flower':q>.96?'fern':null;
 else if(biom=='swamp')kind=q<.3?'reeds':q<.45?'broad':q<.52?'roots':q<.6?'fern':null;
 else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.53?'flower':q<.68?'grass':q<.72?'pebbles':null;
 else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass':q>.98?'bush':null;

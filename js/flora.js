@@ -1,10 +1,10 @@
 // Geometrias e texturas procedurais próprias da Ilha Bruma (nenhum arquivo externo).
 import * as T from 'three';
 import {hash} from './world.js';
-import {FOLIAGE} from './palette.js';
+import {FOLIAGE,VEG,FLOWER_COLORS,GRASS_COLORS} from './palette.js';
 
-// atlas 2×2: casca, folhas, fronde, capim
-export function atlas(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');let n=0;const r=()=>hash(n++,7,3);
+// atlas 3×2: casca, folhas, cor sólida / fronde, capim, gradiente (lâminas e pétalas modeladas)
+export function atlas(){const c=document.createElement('canvas');c.width=768;c.height=512;const g=c.getContext('2d');let n=0;const r=()=>hash(n++,7,3);
 // casca (0,0): opaca, com veios
 g.fillStyle='#d8d8d8';g.fillRect(0,0,256,256);for(let i=0;i<420;i++){const v=110+r()*145|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(r()*256,r()*256,1+r()*5,6+r()*44)}
 const leaf=(x,y,a,l,w,v)=>{g.save();g.translate(x,y);g.rotate(a);g.fillStyle=`rgb(${v*.93|0},${v},${v*.85|0})`;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(l*.5,-w,l,0);g.quadraticCurveTo(l*.5,w,0,0);g.fill();
@@ -16,20 +16,26 @@ g.strokeStyle='#9a9a70';g.lineWidth=5;g.beginPath();g.moveTo(128,510);g.lineTo(1
 for(let i=0;i<19;i++){const y=500-i*12,l=112*(1-Math.pow(i/20,2))*(.45+Math.min(1,i/4)*.55);for(const s of[-1,1])leaf(128,y,s<0?Math.PI+.5:-.5,l,10,150+r()*105|0)}
 // capim (1,1)
 for(let i=0;i<70;i++){const x=290+r()*190,bx=x+(r()-.5)*90,h=90+r()*160,v=130+r()*125|0;g.fillStyle=`rgb(${v*.95|0},${v},${v*.8|0})`;g.beginPath();g.moveTo(x-5,512);g.quadraticCurveTo(x,512-h*.6,bx,512-h);g.quadraticCurveTo(x+3,512-h*.6,x+5,512);g.fill()}
+// cor sólida (2,0): branco puro p/ pétalas, caules e centros (a cor vem do vértice)
+g.fillStyle='#fff';g.fillRect(512,0,256,256);
+// gradiente (2,1): base escura → ponta clara, p/ lâminas de capim e folhas modeladas
+const gr=g.createLinearGradient(0,256,0,512);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#8a8a8a');
+g.fillStyle=gr;g.fillRect(512,256,256,256);
 const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t}
-const UV={bark:[0,.5],leaf:[.5,.5],frond:[0,0],grass:[.5,0]};
+const UV={bark:[0,.5],leaf:[1/3,.5],frond:[0,0],grass:[1/3,0]},SOLID=[5/6,.75],TW=1/3;
 
-function builder(){const P=[],Nn=[],U=[],C=[],W=[],I=[],col=new T.Color(),v=new T.Vector3();
-const vert=(p,n,u,c,w)=>{P.push(p.x,p.y,p.z);Nn.push(n.x,n.y,n.z);U.push(u[0],u[1]);col.set(c);C.push(col.r,col.g,col.b);W.push(w);return P.length/3-1};
+// shrink: fração da altura mantida colado no jogador (shader em scenery.js); 1 = sólido/árvore
+function builder(shrink=1){const P=[],Nn=[],U=[],C=[],W=[],S=[],I=[],col=new T.Color(),v=new T.Vector3();
+const vert=(p,n,u,c,w)=>{P.push(p.x,p.y,p.z);Nn.push(n.x,n.y,n.z);U.push(u[0],u[1]);col.set(c);C.push(col.r,col.g,col.b);W.push(w);S.push(shrink);return P.length/3-1};
 const B={
 // tronco/galho: lista de pontos e raios
-tube(pts,radii,sides,color,sway=0){const rings=[];for(let i=0;i<pts.length;i++){const d=new T.Vector3().subVectors(pts[Math.min(i+1,pts.length-1)],pts[Math.max(i-1,0)]).normalize(),a=new T.Vector3(1,0,0);if(Math.abs(d.x)>.9)a.set(0,0,1);const x=a.cross(d).normalize(),z=new T.Vector3().crossVectors(d,x);const ring=[];
+tube(pts,radii,sides,color,sway=0,tile='bark'){const rings=[];for(let i=0;i<pts.length;i++){const d=new T.Vector3().subVectors(pts[Math.min(i+1,pts.length-1)],pts[Math.max(i-1,0)]).normalize(),a=new T.Vector3(1,0,0);if(Math.abs(d.x)>.9)a.set(0,0,1);const x=a.cross(d).normalize(),z=new T.Vector3().crossVectors(d,x);const ring=[];
 for(let s=0;s<=sides;s++){const t=s/sides*6.283,n=x.clone().multiplyScalar(Math.cos(t)).addScaledVector(z,Math.sin(t)),wob=1+(hash(i,s%sides,5)-.5)*.25;
-ring.push(vert(pts[i].clone().addScaledVector(n,radii[i]*wob),n,[UV.bark[0]+.02+.46*s/sides,UV.bark[1]+.02+.46*(i%2)],color,sway*i/pts.length))}rings.push(ring)}
+ring.push(vert(pts[i].clone().addScaledVector(n,radii[i]*wob),n,tile=='solid'?SOLID:[UV.bark[0]+.01+.31*s/sides,UV.bark[1]+.02+.46*(i%2)],color,sway*i/pts.length))}rings.push(ring)}
 for(let i=1;i<rings.length;i++)for(let s=0;s<sides;s++){const a=rings[i-1][s],b=rings[i-1][s+1],c=rings[i][s],d=rings[i][s+1];I.push(a,c,b,b,c,d)}},
 // placa texturizada: base, vetor largura, vetor altura
 card(base,right,up,tile,color,sway,normal,baseSway=sway){const[u,w]=UV[tile],n=normal||new T.Vector3().crossVectors(right,up).normalize();
-const q=[[-.5,0,u+.01,w+.01],[.5,0,u+.49,w+.01],[.5,1,u+.49,w+.49],[-.5,1,u+.01,w+.49]].map(([a,b,s,t])=>vert(v.copy(base).addScaledVector(right,a).addScaledVector(up,b),n,[s,t],color,b?sway:baseSway));I.push(q[0],q[1],q[2],q[0],q[2],q[3])},
+const q=[[-.5,0,u+.004,w+.01],[.5,0,u+TW-.004,w+.01],[.5,1,u+TW-.004,w+.49],[-.5,1,u+.004,w+.49]].map(([a,b,s,t])=>vert(v.copy(base).addScaledVector(right,a).addScaledVector(up,b),n,[s,t],color,b?sway:baseSway));I.push(q[0],q[1],q[2],q[0],q[2],q[3])},
 // copa: 3 placas cruzadas em volta de um centro, normais voltadas para fora
 clump(x,y,z,r,color,sway,seed=0){const c=new T.Vector3(x,y,z),n=new T.Vector3(x*.25,1,z*.25).normalize();
 for(let i=0;i<3;i++){const a=i*1.047+hash(seed,i,1)*.8,tilt=(hash(seed,i,2)-.5)*1.1,right=new T.Vector3(Math.cos(a),0,Math.sin(a)).multiplyScalar(r*2),up=new T.Vector3(-Math.sin(a)*Math.sin(tilt),Math.cos(tilt),Math.cos(a)*Math.sin(tilt)).multiplyScalar(r*2);
@@ -38,13 +44,46 @@ B.card(new T.Vector3(x,y,z-r),new T.Vector3(r*2,0,0),new T.Vector3(0,.15*r,r*2),
 // folha comprida arqueada (palmeira, samambaia)
 frond(x,y,z,a,len,wid,rise,color,sway,segs=3){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x).multiplyScalar(wid/2),up=new T.Vector3(0,1,0),[u,w]=UV.frond;let prev;
 for(let i=0;i<=segs;i++){const t=i/segs,p=new T.Vector3(x,y,z).addScaledVector(dir,len*t).addScaledVector(up,len*rise*(t*1.8-t*t*2.1));
-const a0=vert(v.copy(p).sub(side),up,[u+.01,w+.01+.48*t],color,sway*t),a1=vert(v.copy(p).add(side),up,[u+.49,w+.01+.48*t],color,sway*t);if(prev)I.push(prev[0],prev[1],a1,prev[0],a1,a0);prev=[a0,a1]}},
+const a0=vert(v.copy(p).sub(side),up,[u+.004,w+.01+.48*t],color,sway*t),a1=vert(v.copy(p).add(side),up,[u+TW-.004,w+.01+.48*t],color,sway*t);if(prev)I.push(prev[0],prev[1],a1,prev[0],a1,a0);prev=[a0,a1]}},
 // pedra irregular
 rock(x,y,z,rx,ry,rz,color,seed,detail=1){const g=new T.IcosahedronGeometry(1,detail),p=g.attributes.position,start=P.length/3,[u,w]=UV.bark;
 const verts=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const k=.72+hash(Math.round(v.x*50),Math.round(v.y*50)*7+Math.round(v.z*50),seed)*.55;verts.push(new T.Vector3(x+v.x*rx*k,y+v.y*ry*k,z+v.z*rz*k))}
 for(let i=0;i<verts.length;i+=3){const n=new T.Vector3().subVectors(verts[i+1],verts[i]).cross(new T.Vector3().subVectors(verts[i+2],verts[i])).normalize(),base=new T.Color(color);if(n.y>.65)base.lerp(new T.Color(MOSS),.55);
-for(let k=0;k<3;k++)I.push(vert(verts[i+k],n,[u+.05+.4*(k==1),w+.05+.4*(k==2)],base,0))}g.dispose();return start},
-done(){const g=new T.BufferGeometry();for(const[n,a,s]of[['position',P,3],['normal',Nn,3],['uv',U,2],['color',C,3],['sway',W,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(I);g.computeBoundingSphere();return g}};return B}
+for(let k=0;k<3;k++)I.push(vert(verts[i+k],n,[u+.02+.28*(k==1),w+.05+.4*(k==2)],base,0))}g.dispose();return start},
+// fita arqueada por fileiras [distância, altura, meia-largura]: lâmina/folha com volume e curvatura
+ribbon(x,y,z,a,rows,color,sway){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x),
+n=new T.Vector3(-dir.x*.35,1,-dir.z*.35).normalize();let prev;
+rows.forEach(([d,h,w],i)=>{const t=i/(rows.length-1),c=new T.Vector3(x,y+h,z).addScaledVector(dir,d);
+const a0=vert(v.copy(c).addScaledVector(side,-w),n,[5/6,.02+t*.46],color,sway*t),
+a1=vert(v.copy(c).addScaledVector(side,w),n,[5/6,.02+t*.46],color,sway*t);
+if(prev)I.push(prev[0],prev[1],a1,prev[0],a1,a0);prev=[a0,a1]})},
+// lâmina de capim: base larga, ponta fina e caída para fora
+blade(x,z,a,h,w,lean,color,sway=.4,y0=-.04){B.ribbon(x,y0,z,a,
+[[0,0,w],[lean*.45,h*.62,w*.66],[lean*1.35,h*.92,0]],color,sway)},
+// folha larga arqueada (broad): abre no meio e a ponta desce
+leafBlade(x,z,a,len,h,w,color,sway=.3){B.ribbon(x,-.03,z,a,
+[[0,0,w*.22],[len*.35,h*.55,w],[len*.75,h*.85,w*.78],[len,h*.6,w*.06]],color,sway)},
+// pétala modelada: losango com a ponta levantada
+petal(cx,cy,cz,a,r,color,lift=.04,sway=.3){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x),
+n=new T.Vector3(-dir.x*.3,1,-dir.z*.3).normalize(),c=new T.Vector3(cx,cy,cz);
+const b=vert(c,n,SOLID,color,sway),
+l=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,r*.44).add(new T.Vector3(0,lift*.45,0)),n,SOLID,color,sway),
+t=vert(v.copy(c).addScaledVector(dir,r).add(new T.Vector3(0,lift,0)),n,SOLID,color,sway),
+rr=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,-r*.44).add(new T.Vector3(0,lift*.45,0)),n,SOLID,color,sway);
+I.push(b,l,t,b,t,rr)},
+// disco com cúpula: centro da flor, folha de vitória-régia
+disc(cx,cy,cz,r,color,dome=.03,n=6,sway=.25){const up=new T.Vector3(0,1,0),c=vert(new T.Vector3(cx,cy+dome,cz),up,SOLID,color,sway),ring=[];
+for(let i=0;i<n;i++){const a=i/n*6.283;ring.push(vert(new T.Vector3(cx+Math.cos(a)*r,cy,cz+Math.sin(a)*r),up,SOLID,color,sway))}
+for(let i=0;i<n;i++)I.push(c,ring[i],ring[(i+1)%n])},
+// baga/botão octaédrico facetado
+berry(x,y,z,rx,ry,rz,color,sway=.25){const pts=[[0,ry,0],[rx,0,0],[0,0,rz],[-rx,0,0],[0,0,-rz],[0,-ry,0]].map(q=>new T.Vector3(x+q[0],y+q[1],z+q[2]));
+for(const f of[[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]]){
+const n=new T.Vector3().subVectors(pts[f[1]],pts[f[0]]).cross(new T.Vector3().subVectors(pts[f[2]],pts[f[0]])).normalize();
+for(const k of f)I.push(vert(pts[k],n,SOLID,color,sway))}},
+// caule fino modelado (flor, taboa)
+stem(x,z,h,lean,color,y0=-.04){B.tube([new T.Vector3(x,y0,z),new T.Vector3(x+lean*.4,y0+h*.55,z+lean*.2),
+new T.Vector3(x+lean,y0+h,z+lean*.3)],[.034,.027,.019],3,color,.3,'solid')},
+done(){const g=new T.BufferGeometry();for(const[n,a,s]of[['position',P,3],['normal',Nn,3],['uv',U,2],['color',C,3],['sway',W,1],['shrink',S,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(I);g.computeBoundingSphere();return g}};return B}
 
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const{bark:BARK,bark2:BARK2,dark:DARK,leaf:LEAF,leaf2:LEAF2,leaf3:LEAF3,dry:DRY,stone:STONE,moss:MOSS}=FOLIAGE;
@@ -72,20 +111,52 @@ else if(kind=='rock2'){B.rock(0,.25,0,.95,.7,.85,0x8d877a,8,far?0:1)}
 else if(kind=='spire'){B.rock(0,2.4,0,2.1,4.6,1.9,0xa08a72,12,far?0:1);if(!far)B.rock(1.6,.8,-.9,1.3,1.7,1.2,0xa08a72,13,1)}
 return B.done()}
 
-export function plantGeometry(kind){const B=builder();
-if(kind=='fern')for(let i=0;i<9;i++)B.frond(0,.1,0,i*.698+(i%2)*.25,1.5+(i%3)*.3,.7,.75+(i%2)*.25,i%3?0x5da83e:0x84c24a,.35,3);
-else if(kind=='grass')for(let i=0;i<5;i++){const a=i*1.257+.4;B.card(V(Math.cos(a)*.16,-.05,Math.sin(a)*.16),V(Math.cos(a)*.85,0,Math.sin(a)*.85),V(Math.cos(a)*.22,.75+(i%3)*.28,Math.sin(a)*.22),'grass',i%2?0x9cc24e:0x84b83e,.35,V(0,1,0),0)}
-else if(kind=='bush'){B.clump(0,.65,0,.9,0x558c36,.2,3);B.clump(.7,.45,.3,.6,0x6fa644,.2,4);B.clump(-.6,.4,-.4,.55,0x47853a,.2,5);for(let i=0;i<7;i++){const a=i*2.4;B.rock(Math.cos(a)*.75,.75+(i%3)*.25,Math.sin(a)*.75,.09,.09,.09,i%2?0xffd94a:0xff8fb0,40+i,0)}}
-else if(kind=='broad')for(let i=0;i<6;i++){const a=i*1.047;B.card(V(Math.cos(a)*.1,0,Math.sin(a)*.1),V(-Math.sin(a),0,Math.cos(a)),V(Math.cos(a)*.8,1.1+(i%2)*.4,Math.sin(a)*.8),'leaf',i%2?0x4c9a3e:0x6cb84a,.25,V(0,1,0),0)}
-else if(kind=='reeds')for(let i=0;i<4;i++){const a=i*.8;B.card(V((i%2-.5)*.6,-.6,(i>1?.4:-.4)),V(Math.cos(a)*.9,0,Math.sin(a)*.9),V(0,2.5+(i%2)*.5,0),'grass',0xb2bc66,.35,V(0,1,0),0)}
-else if(kind=='shore')for(let i=0;i<3;i++){const a=i*1.047;B.card(V(0,-.05,0),V(Math.cos(a),0,Math.sin(a)),V(0,.6,0),'grass',0xd0cc84,.3,V(0,1,0),0)}
-else if(kind=='lily'){const up=V(0,1,0);for(let i=0;i<4;i++){const a=i*1.7,x=Math.cos(a)*.7*(i>0),z=Math.sin(a)*.7*(i>0);B.card(V(x,0,z-.35),V(.7,0,0),V(0,.001,.7),'leaf',0x6cb84c,0,up)}B.clump(.1,.12,0,.14,0xe8d9dc,0,2)}
+export function plantGeometry(kind){const B=builder(VEG[kind]?.shrink??1);
+// samambaia cheia: camada externa arqueada + camada interna ereta + brotos no centro
+if(kind=='fern'){for(let i=0;i<9;i++)B.frond(0,.08,0,i*.698+(i%2)*.25,1.4+(i%3)*.2,.74,.6+(i%2)*.14,i%3?0x5da83e:0x86c93f,.35,3);
+for(let i=0;i<6;i++)B.frond(0,.1,0,i*1.047+.5,.9+(i%2)*.14,.56,.95,i%2?0x9ccf4a:0x74bc44,.4,3);
+for(let i=0;i<4;i++){const a=i*1.57+.4;B.blade(Math.cos(a)*.1,Math.sin(a)*.1,a,.42,.07,.16,0x9ccf4a,.45)}}
+// capim em tufo: lâminas agrupadas com curvatura e variação de cor (sem palitos/placas)
+else if(kind=='grass'){for(let i=0;i<VEG.grass.blades;i++){const a=i*2.4+.3,d=.05+(i%4)*.15,
+h=.44+((i*37)%10)/10*.16;B.blade(Math.cos(a)*d,Math.sin(a)*d,a,h,.13,.2+((i*53)%10)/10*.3,GRASS_COLORS[i%5],.42)}
+for(let i=0;i<3;i++){const a=i*2.1+1;B.blade(Math.cos(a)*.24,Math.sin(a)*.24,a,.36,.095,.36,0xd8c96e,.5)}}
+// arbusto cheio: volumes facetados em camadas (base escura → topo claro) + florzinhas
+else if(kind=='bush'){B.rock(0,.3,0,.95,.35,.88,0x558c36,3,0);B.rock(.65,.24,.3,.62,.29,.56,0x65a83e,4,0);
+B.rock(-.65,.22,-.24,.56,.27,.54,0x6cb84a,5,0);B.rock(.08,.5,-.08,.62,.29,.56,0x7cc24a,6,0);B.rock(-.32,.44,.4,.48,.25,.46,0x93d44e,7,0);
+for(let i=0;i<4;i++){const a=i*2.4+.6,x=Math.cos(a)*.6,z=Math.sin(a)*.55,y=.56+(i%3)*.1;
+for(let k=0;k<4;k++)B.petal(x,y,z,k*1.57+a,.075,i%2?0xffd23e:0xff8fb0,.03,.2);
+B.disc(x,y+.015,z,.028,0xffb52e,.02,5,.2)}}
+// folha larga modelada em roseta arqueada
+else if(kind=='broad')for(let i=0;i<VEG.broad.leaves;i++){const a=i*.898+.3;
+B.leafBlade(Math.cos(a)*.08,Math.sin(a)*.08,a,.95+(i%3)*.14,.78+(i%2)*.16,.37,i%2?0x4c9a3e:0x6cb84a,.3)}
+// taboa/junco da margem: lâminas altas com espiga marrom
+else if(kind=='reeds'){for(let i=0;i<7;i++){const a=i*.9+.4,x=(i%3-1)*.3,z=((i/3|0)-1)*.3;
+B.blade(x,z,a,1.5+((i*41)%10)/10*.42,.085,.14+(i%3)*.06,i%3?0x7aa84a:0xb2bc66,.38,-.55)}
+for(let i=0;i<3;i++){const x=(i-1)*.34,z=(i%2-.5)*.4;B.stem(x,z,1.62,.08,0x6d9a44,-.55);
+B.berry(x+.08,1.12,z+.02,.065,.17,.065,0x7a4a26,.3)}}
+// capim seco da praia em tufo baixo
+else if(kind=='shore')for(let i=0;i<9;i++){const a=i*.7+.2,d=.05+(i%3)*.1;
+B.blade(Math.cos(a)*d,Math.sin(a)*d,a,.3+((i*31)%10)/10*.18,.085,.24,i%2?0xd0cc84:0xbdbb6e,.45)}
+// vitória-régia: discos modelados + flor de pétalas
+else if(kind=='lily'){for(let i=0;i<4;i++){const a=i*1.7,x=Math.cos(a)*.68*(i>0),z=Math.sin(a)*.68*(i>0);
+B.disc(x,0,z,.34+(i%2)*.08,i%2?0x5da84c:0x74bc44,-.025,7,0)}
+for(let k=0;k<VEG.flower.petals;k++)B.petal(.14,.05,.1,k*1.047,.13,0xffa8c8,.07,0);
+B.disc(.14,.075,.1,.045,0xffd23e,.03,6,0)}
 else if(kind=='roots')for(let i=0;i<4;i++){const a=i*1.6+.4,c=Math.cos(a),s=Math.sin(a);B.tube([V(0,.05,0),V(c*.9+s*.3,.35,s*.9-c*.3),V(c*2,-.15,s*2)],[.2,.13,.04],4,0x55412e)}
 else if(kind=='litter')for(let i=0;i<9;i++){const a=i*2.4,d=.2+(i%4)*.35;B.card(V(Math.cos(a)*d,.03+i*.004,Math.sin(a)*d),V(Math.sin(a)*.4,0,Math.cos(a)*.4),V(Math.cos(a)*.45,.02,-Math.sin(a)*.45),'leaf',i%2?0xc49a4a:DRY,0,V(0,1,0))}
 else if(kind=='twigs')for(let i=0;i<4;i++){const a=i*1.9;B.tube([V(Math.cos(a)*.2,.06,Math.sin(a)*.2),V(Math.cos(a+.3)*.9,.1+i*.03,Math.sin(a+.3)*.9),V(Math.cos(a)*1.4,.05,Math.sin(a)*1.4)],[.06,.045,.02],3,0x6e5a42)}
 else if(kind=='pebbles')for(let i=0;i<5;i++){const a=i*2.3;B.rock(Math.cos(a)*(i*.22),.07,Math.sin(a)*(i*.22),.3-(i*.03),.2,.26,0x8b877c,20+i,0)}
-else if(kind=='flower')for(let i=0;i<6;i++){const a=i*2.4,x=Math.cos(a)*(.25+(i%3)*.22),z=Math.sin(a)*(.25+(i%3)*.22),h=.55+(i%3)*.22;
-B.card(V(x,0,z),V(.16,0,.1),V(0,h,0),'grass',0x5da244,.3,V(0,1,0),0);
-B.rock(x,h+.06,z,.09,.07,.09,[0xff6fa5,0xffd94a,0xb49ae8][i%3],50+i,0)}
-else if(kind=='food'){B.clump(0,.9,0,1.2,0x93c244,.2,7);B.clump(.8,.7,.3,.75,0xaad654,.2,8);B.clump(-.7,.6,-.5,.7,0x84b83e,.2,9);for(let i=0;i<14;i++){const a=i*2.4,d=.5+(i%3)*.3;B.rock(Math.cos(a)*d,.8+(i%5)*.22,Math.sin(a)*d,.11,.11,.11,0xe04438,30+i,0)}}
+// flores modeladas: caule + centro + pétalas em cores vivas, folhas na base e um botão
+else if(kind=='flower'){for(let i=0;i<VEG.flower.heads;i++){const a=i*2.4+.5,d=.16+(i%3)*.17,
+x=Math.cos(a)*d,z=Math.sin(a)*d,h=.5+((i*43)%10)/10*.18,lean=.07;
+B.stem(x,z,h,lean,0x4f9e38);const hx=x+lean,hz=z+lean*.3,hy=h-.02;
+for(let k=0;k<VEG.flower.petals;k++)B.petal(hx,hy,hz,k*1.047+i,.14,FLOWER_COLORS[i%5],.045,.32);
+B.disc(hx,hy+.012,hz,.055,0xffb52e,.038,6,.32)}
+B.stem(-.3,.22,.36,.05,0x4f9e38);B.berry(-.25,.36,.24,.055,.075,.055,0xff5f9e,.3);
+for(let i=0;i<4;i++){const a=i*1.57+.8;B.blade(Math.cos(a)*.18,Math.sin(a)*.18,a,.3,.09,.22,0x5da83e,.4)}}
+// arbusto comestível cheio em camadas, com frutas facetadas bem visíveis
+else if(kind=='food'){B.rock(0,.46,0,.95,.44,.88,0x6da83a,7,0);B.rock(.72,.36,.3,.62,.34,.56,0x7cb844,8,0);
+B.rock(-.7,.34,-.34,.58,.32,.54,0x84b83e,9,0);B.rock(.05,.7,-.05,.6,.33,.55,0x93c244,10,0);B.rock(-.34,.62,.42,.46,.28,.44,0xaad654,11,0);
+for(let i=0;i<12;i++){const a=i*2.4,d=.55+(i%3)*.28;
+B.berry(Math.cos(a)*d,.54+(i%5)*.11,Math.sin(a)*d,.1,.1,.1,i%4?0xe04438:0xff7a45,.18)}}
 return B.done()}
