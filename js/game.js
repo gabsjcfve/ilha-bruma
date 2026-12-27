@@ -212,7 +212,7 @@ found=qq.qmsg||'Objetivo cumprido!';foundT=5;uiSound('win');navigator.vibrate?.(
 particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',Math.max(1,SP[qq.k].len*.22),42)}}
 if(lastEv===null)lastEv=W.ev?.id||0;else if(ev&&ev.id>lastEv){lastEv=ev.id;
 found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
-sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,bolt:W.bolt,meId:'p'+me});
+sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
 foundT-=dt;const f=map.explore(p.x,p.z);if(f){found='Descoberto: '+f;foundT=4}if(o&&!o.off)map.explore(o.x,o.z);

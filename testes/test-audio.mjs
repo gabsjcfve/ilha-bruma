@@ -1,7 +1,9 @@
 // Testes do sistema de áudio (lógica pura + grafo com AudioContext falso).
 // Rodar da raiz do jogo: node testes/test-audio.mjs
 import assert from 'node:assert';
-import {VOICE,surfaceFor,ambientMix,dangerLevel,footstepProfile,MUSIC} from '../js/audio.js';
+import {VOICE,surfaceFor,ambientMix,dangerLevel,footstepProfile,MUSIC,
+ voiceProfile,stepDistance,impactProfile,heavyOf,dangerSmooth,MIX} from '../js/audio.js';
+import {strideFactor} from '../js/pose.js';
 let n=0;const ok=(c,m)=>{assert(c,m);console.log('ok',++n,m)};
 // 6 espécies, vozes distintas
 ok(VOICE.length==6,'seis perfis vocais');
@@ -50,6 +52,52 @@ ok(MUSIC.pulse(1)<MUSIC.pulse(0),'pulso de tensão acelera com o perigo');
 ok(ambientMix({biome:'jungle',day:0}).corujas>0,'corujas na mata à noite');
 ok(ambientMix({biome:'jungle',day:1}).corujas==0,'sem coruja de dia');
 
+// item 6: voz por espécie/intenção — presença sem clipar nem estridência
+const kinds=['curta','longa','alerta','dor','ameaca','chamada','respiracao','comer','descanso'];
+for(let k=0;k<6;k++)for(const kind of kinds){
+ const p=voiceProfile(k,kind,.55);
+ assert(p.total<.95,`pico somado da voz ${k}/${kind} abaixo do teto (${p.total.toFixed(2)})`);
+ assert(p.peak<=.72&&p.dur>0&&p.attack>=.015,'pico/duração/ataque sãos')}
+ok(true,'54 perfis de voz com pico somado < 0,95 (sem clipar)');
+ok(new Set([0,1,2,3,4,5].map(k=>voiceProfile(k,'chamada').f0)).size==6,'chamada com tom próprio por espécie');
+ok(voiceProfile(3,'alerta').fMid>voiceProfile(3,'alerta').f0,'alerta sobe de tom');
+ok(voiceProfile(3,'ameaca').f0<voiceProfile(3,'chamada').f0,'ameaça mais grave que a chamada');
+ok(voiceProfile(3,'ameaca').amd>voiceProfile(5,'ameaca').amd*2,'rosnado do T-Rex bem mais fundo que o do apato');
+ok(voiceProfile(5,'chamada').harm[1]>.15,'apato tem 2º harmônico forte (presença no alto-falante)');
+ok(VOICE[0].ceil<=3200&&VOICE.every(v=>v.ceil<=3200),'teto de brilho em todas as espécies (sem estridência)');
+ok(voiceProfile(3,'chamada',.55).peak>voiceProfile(0,'chamada',.55).peak,'T-Rex chama mais forte que o raptor');
+// item 6: passo casado com a passada medida da animação (item 4)
+ok(Math.abs(stepDistance(3,11)-11*strideFactor(3,'Walk')/2)<.01,'T-Rex: 2 pisadas por ciclo do Walk');
+ok(Math.abs(stepDistance(5,20)-20*strideFactor(5,'Walk')/4)<.01,'apato: 4 pisadas por ciclo do Walk');
+ok(stepDistance(5,20)<2.2,'apato pisa com cadência de quadrúpede (não a cada 8 m)');
+ok(stepDistance(1,7,true)>stepDistance(1,7),'correndo a passada alonga (parassauro)');
+ok(stepDistance(0,1.9)<stepDistance(0,4.5),'filhote pisa mais curto que adulto');
+ok(heavyOf(20)>heavyOf(11)&&heavyOf(11)>heavyOf(4.5)&&heavyOf(1.9)<.15,'peso em escala log: gigante > T-Rex > raptor > filhote');
+ok(footstepProfile('terra',20,3).peak>footstepProfile('terra',11,3).peak,'passo do gigante mais forte que o do T-Rex');
+ok(footstepProfile('terra',20,9).peak<=.52,'pico do passo tem teto mesmo correndo');
+ok(footstepProfile('terra',20,3).thumpF<footstepProfile('terra',7.5,3).thumpF,'baque do gigante mais grave');
+// item 6: impactos com peso, picos somados sãos
+for(const kind of['mordida','pouso','queda'])for(const len of[1.9,4.5,11,20])
+ assert(impactProfile(kind,len).total<.85,`impacto ${kind}/${len} abaixo do teto`);
+ok(true,'impactos com pico somado < 0,85 em todos os tamanhos');
+ok(impactProfile('mordida',11).body>impactProfile('mordida',4.5).body,'mordida do T-Rex tem mais corpo que a do raptor');
+ok(impactProfile('mordida',11).snapF<impactProfile('mordida',4.5).snapF,'estalo do gigante mais grave');
+ok(impactProfile('pouso',20).peak>impactProfile('pouso',1.9).peak*2,'pouso do gigante bem mais pesado que o do filhote');
+// item 6: ambiente vivo por bioma/hora/clima
+ok(ambientMix({biome:'beach',day:.8}).mar>0&&ambientMix({biome:'jungle',day:.8}).mar==0,'mar só na praia');
+ok(ambientMix({biome:'jungle',rain:.8}).folhas>ambientMix({biome:'jungle',rain:0}).folhas,'chuva nas copas soma ao farfalhar');
+ok(ambientMix({biome:'clearing',day:.8}).passaros>0,'pássaros também na clareira');
+ok(ambientMix({biome:'river',day:.1}).sapos>0,'sapos no rio à noite');
+ok(ambientMix({biome:'beach',cave:1}).mar==0,'na caverna não se ouve o mar');
+// item 6: música entra/sai do perigo perceptível sem corte
+let dg=0;for(let i=0;i<60;i++)dg=dangerSmooth(dg,1,1/60);
+ok(dg>.85,'perigo entra em ~1 s (perceptível)');
+let dg2=dg;for(let i=0;i<120;i++)dg2=dangerSmooth(dg2,0,1/60);
+ok(dg2>.1&&dg2<dg*.6,'saída do perigo relaxa aos poucos (2 s ainda audível)');
+for(let i=0;i<360;i++)dg2=dangerSmooth(dg2,0,1/60);
+ok(dg2==0,'perigo zera de vez sem ficar pendurado');
+ok(MIX.voiceCap<=10&&MIX.stepCap<=8&&MIX.limiterThreshold<0,'tetos de vozes/passos e limitador definidos');
+
 // grafo de áudio com contexto falso: buses, panner, convolver, sem estourar
 const nodes=[];
 const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){}});
@@ -64,8 +112,8 @@ globalThis.AudioContext=class{constructor(){this.sampleRate=44100;this.currentTi
  createConvolver(){return node('convolver')}createDynamicsCompressor(){return node('comp')}
  createBuffer(c,len){return{getChannelData:()=>new Float32Array(len)}}};
 const audio=await import('../js/audio.js');
-audio.initAudio(new AudioContext());
-ok(nodes.some(x=>x.kind=='comp'),'compressor no master (headroom)');
+const ctx=new AudioContext();audio.initAudio(ctx);
+ok(nodes.filter(x=>x.kind=='comp').length>=2,'compressor + limitador no master (nada clipa)');
 ok(nodes.some(x=>x.kind=='convolver'),'reverberação de caverna criada');
 const world={H:()=>0,depth:()=>0,biome:()=>'jungle',caveAt:()=>null,slope:()=>0,nearby:()=>[]};
 const me={x:0,z:0};
@@ -87,4 +135,24 @@ for(let i=0;i<40;i++)audio.sfx(.25,[['p0',{k:0,x:0,z:0,h:i<20?100:80,ac:0,call:0
 ok(nodes.length>before2+20,'música/perigo, pulo, pouso e dano em mim geram nós sem erro');
 audio.uiSound('ok');audio.setVolumes();
 ok(true,'som de interface e volumes independentes aplicam sem erro');
+
+// item 6: teto de vozes — 30 pedidos de respiração não viram 30 vozes
+ctx.currentTime=1000; // expira as vozes anteriores do grafo falso
+const oscBefore=nodes.filter(x=>x.kind=='osc').length;
+for(let i=0;i<30;i++)audio.voice(3,'respiracao',{x:8,z:0},me,.4);
+const oscMade=nodes.filter(x=>x.kind=='osc').length-oscBefore;
+ok(oscMade>0&&oscMade<=MIX.voiceSoftCap*8,'teto de vozes segura o spam ('+oscMade+' osciladores)');
+// item 6: teto de passos — 30 animais andando, só os mais perto soam
+const crowd=Array.from({length:30},(_,i)=>['c'+i,{k:i%6,x:10+i,z:0,h:100,ac:0,call:0,act:0},7]);
+audio.sfx(.016,crowd,me,0,world,90,{biome:'plain',day:.8,rain:0,wind:.2,bolt:2});
+const srcBefore=nodes.filter(x=>x.kind=='src').length;
+for(const[,e]of crowd)e.x+=5;
+audio.sfx(.5,crowd,me,0,world,90,{biome:'plain',day:.8,rain:0,wind:.2,bolt:2});
+const srcMade=nodes.filter(x=>x.kind=='src').length-srcBefore;
+ok(srcMade<=MIX.stepCap*4+6,'teto de passos por quadro ('+srcMade+' fontes p/ 30 animais)');
+// item 6: coração com vida baixa gera nós sem erro
+const hbBefore=nodes.length;
+for(let i=0;i<3;i++)audio.sfx(1.1,[['p0',{k:0,x:0,z:0,h:20,ac:0,call:0,act:0},4.5]],me,0,world,90,
+ {biome:'plain',day:.8,rain:0,wind:.2,bolt:2,meId:'p0'});
+ok(nodes.length>hbBefore,'coração acelerado com vida baixa sem erro');
 console.log('áudio ok —',n,'verificações');

@@ -260,3 +260,30 @@ aviso centrados no espaço livre, objetivo fora dos controles nos
 dois sentidos. Medição DOM (getBoundingClientRect) nos 5 tamanhos:
 zero elemento fora da tela e zero sobreposição no HUD (menu: só as
 setas sobre a prévia, de propósito). Teste: node testes/test-ui.mjs.
+
+## Melhorias-2 Item 6 — som (branch melhorias-2)
+Refina a Fase 5 da 1.3.0, continua 100% sintetizado, sem arquivos. Voz
+própria por espécie com contorno de tom (alerta sobe, ameaça desce),
+rosnado por modulação (fundo no T-Rex, lento no apatossauro), subgrave
+com harmônicos fortes p/ presença no alto-falante do celular e teto de
+brilho em todas (sem estridência); envelope que sustenta o pico (chamada
+curta não some mais). Passo casado com a passada medida da animação
+(item 4): 2 pisadas por ciclo no bípede, 4 no quadrúpede, pés alternando
+o timbre, peso em escala log (filhote ≠ adulto ≠ gigante) e teto de
+passos por quadro (só os mais perto soam). Ambiente vivo: mar na praia,
+chuva somando nas copas, pássaros também na clareira, sapos no rio à
+noite, eventos (pássaro/coruja/inseto/sapo/goteira) posicionais ao
+redor, rajadas de vento/folhas respirando juntas, transições longas de
+bioma, trovão com estalo só de perto e ronco abafado na caverna,
+neblina abafando o som distante. Impactos com peso do atacante
+(mordida/pouso/queda), comer diferente p/ carnívoro (rasgar) e
+herbívoro (folha), segundo gole ao beber, coração acelerado com vida
+baixa. Música: entrada do perigo com swell grave único, pulso com
+harmônico audível, corda tensa suave e nota de resolução ao sair
+(entrada ~1 s, saída ~4 s), volume próprio preservado. Mixagem:
+compressor + limitador no master, teto de vozes com prioridade p/
+dor/ameaça/alerta/chamada, volumes suaves sem estalo. Medição offline
+(OfflineAudioContext, não escuta): vozes perto entre -7 e -12 dB de
+pico, pior caso (6 chamadas + mordida + chuva + trovão) -3 dB, sem
+clipar. Cache do PWA: bruma-1.3.1-item6. Teste:
+node testes/test-audio.mjs (73 verificações).
