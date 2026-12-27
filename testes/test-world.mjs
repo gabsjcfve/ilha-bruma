@@ -1,4 +1,4 @@
-// Testes do mundo (terreno, biomas, água, colisões, clima, seed). node test-world.mjs
+// Testes do mundo (terreno, biomas, água, colisões, clima, seed). Da raiz: node testes/test-world.mjs
 import a from 'node:assert/strict';import {readFileSync as rd} from 'node:fs';
 import {createWorld,SEED,HALF,N,BIOMES,LANDMARKS,RIVERS,CAVES,spot} from '../js/world.js';
 import {newW,sim,env,maxSpeed,LIMIT,FAUNA} from '../js/sim.js';
@@ -7,7 +7,7 @@ import {action,P,SP} from '../js/rules.js';import {Host,Guest} from '../js/net.j
 let n=0;const ok=s=>console.log('ok',++n,s),copy=x=>JSON.parse(JSON.stringify(x)),rng=s=>()=>(s=s*16807%2147483647)/2147483647;
 let t=Date.now();const w=createWorld(),ms=Date.now()-t,w2=createWorld();
 a.equal(w.fingerprint(),w2.fingerprint());a.deepEqual(w.plants(3,-2,32,2.6),w2.plants(3,-2,32,2.6));a.notEqual(createWorld(SEED+1).fingerprint(),w.fingerprint());ok(`mesma seed gera o mesmo mundo (${w.fingerprint()}, ${ms} ms no Node)`);
-a(!/Math\.(sin|cos|tan|atan2?|pow|exp|log|hypot|random)\b/.test(rd('../js/world.js','utf8').replace(/\/\/.*$/gm,'')));ok('gerador usa só operações iguais em qualquer aparelho');
+a(!/Math\.(sin|cos|tan|atan2?|pow|exp|log|hypot|random)\b/.test(rd(new URL('../js/world.js',import.meta.url),'utf8').replace(/\/\/.*$/gm,'')));ok('gerador usa só operações iguais em qualquer aparelho');
 a(w.H0.every(Number.isFinite));a(Math.max(...[w.H(-250,-220)])>90);a(w.H(590,590)<-5);let steep=0,flat=0,cells=0;for(let x=-450;x<450;x+=15)for(let z=-450;z<450;z+=15){const s=w.slope(x,z);cells++;if(s>.5)steep++;if(s<.08)flat++}a(steep/cells>.03);a(flat/cells<.6);ok('relevo: serra alta, mar em volta, não é plano');
 const seen=new Set();for(let x=-590;x<590;x+=6)for(let z=-590;z<590;z+=6)seen.add(w.biome(x,z));for(const c of CAVES)seen.add(w.biome(c.x+c.dx*20,c.z+c.dz*20));
 for(const b in BIOMES)a(seen.has(b),'bioma ausente: '+b);ok('os '+Object.keys(BIOMES).length+' biomas existem');
