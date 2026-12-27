@@ -76,3 +76,14 @@ Pastas: js/ (jogo), css/, models/, icons/, testes/, docs/.
 Vercel: entre em vercel.com/drop e arraste o zip ou a pasta. Para atualizar, solte a pasta dentro do MESMO projeto no painel (o Drop cria um projeto novo a cada vez).
 Tela cheia: Android entra ao começar. iPhone não permite em página: use Adicionar à Tela de Início.
 Solo: companheiro bot, seis espécies. Investida = atacar correndo. Faro mostra água e comida. Toque duplo centraliza a câmera.
+
+## 1.2 — Finalização (branch final-release)
+Áudio centralizado em js/audio.js (100% sintetizado, sem arquivos): ambiente por
+bioma/horário/clima (floresta dia/noite, vento, pássaros, insetos, sapos, água,
+cachoeira, caverna com reverberação, chuva, trovão), voz própria por espécie
+(curta/longa/alerta/dor/ameaça/chamada/respiração/comer/descanso), passos por
+superfície (água/lama/areia/vegetação/caverna/pedra/terra), combate (mordida,
+impacto, queda, morte), áudio posicional HRTF com oclusão simplificada e volumes
+independentes (geral/ambiente/dinossauros/efeitos/interface) nos Ajustes.
+Anéis de chuva na água. Teste novo: node testes/test-audio.mjs.
+Ver FINAL_AUDIT.md, FINAL_TEST_REPORT.md e ASSET_LICENSES.md.
