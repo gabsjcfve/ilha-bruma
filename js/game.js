@@ -232,7 +232,7 @@ else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q)
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
-foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4} // nao atropela banner fresco (evento/crescimento)if(o&&!o.off)map.explore(o.x,o.z);
+foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off) // descoberta nao atropela banner frescomap.explore(o.x,o.z);
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);
 // resolução adaptativa

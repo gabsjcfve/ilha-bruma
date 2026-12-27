@@ -310,3 +310,22 @@ partículas e vibração, registrado em conquista. Tudo no estado oficial do
 anfitrião (iguais nos dois aparelhos); snapshot enxugado (a IA interna não
 viaja: ~5,1 KB no teste do mundo), save antigo sem os campos novos válido,
 bot fora das missões. Teste: node testes/test-fun.mjs (13 verificações).
+
+## 1.4.0 — Melhorias-2 (branch melhorias-2, aguardando merge)
+Sete itens sobre a 1.3.0, um commit por item: (1) dinossauros legíveis —
+pintura forte por espécie, luz de borda, olhos, sombra de contato e câmera
+mais perto do filhote; (2) vegetação modelada — capim em lâminas, flores
+com pétalas, arbustos em camadas, samambaias e vitória-régia, sem tapar o
+dinossauro; (3) mundo — variantes de árvores/pedras por bioma, ossadas e
+ninhos procedurais, água refeita e marcos reforçados; (4) animações —
+passada medida por espécie, marcha por velocidade, crossfade suave, pulo
+com antecipação/pouso, hitstop e partículas de impacto; (5) interface —
+menu inteiro em retrato/paisagem, painel resumido, objetivo/evento
+expansível ao toque, alvos de 44px e áreas seguras; (6) som — voz por
+espécie com rosnado, passo casado com a animação, ambiente posicional,
+música que entra/sai do perigo, compressor e tetos de vozes; (7) diversão
+— chegada do T-Rex com rugido e direção, ninho para defender, eventos sem
+repetir com recompensas, cadeia de 7 missões por capítulo e celebração ao
+crescer. Cache do PWA: bruma-1.4.0. Publicar = merge da branch melhorias-2
+na main (GitHub Pages), com autorização do Gabriel — os dois aparelhos
+precisam atualizar para a mesma versão. Ver FINAL_TEST_REPORT.md.
