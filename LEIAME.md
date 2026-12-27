@@ -241,3 +241,22 @@ folhas ao comer, respingo ao beber, poeira para trás ao correr e na
 derrapagem — tudo no pool existente, escalado por Baixo/Médio/Alto.
 Comer/beber/descansar/morrer coerentes (respiração parado e deitado,
 poeira ao cair). Teste: node testes/test-anim.mjs.
+
+## Melhorias-2 Item 5 — interface (branch melhorias-2)
+Menu inteiro na tela em pé e deitado (390x844, 320x568, 844x390,
+568x320 e desktop, sem rolagem): prévia 3D flexível encolhe em tela
+baixa em vez de empurrar os botões, espécie|jogar lado a lado em
+paisagem, retrato baixo com nome e ação principal na mesma linha;
+descrição da espécie com reticências e texto completo no title.
+Painel do canto resumido num quadro só: espécie/estágio, progresso e
+companheiro, lugar/hora/clima; sala/status só no multiplayer (ou em
+problema), coordenadas ficam no mapa; 4 barras principais com % e
+3 secundárias menores (somem em paisagem bem baixa p/ não encostar
+no joystick). Objetivo quebra em até 2 linhas e evento em 1, com
+reticências e setinha só quando corta: tocar expande o texto
+completo (title/aria-label também), tocar de novo recolhe. Alvos de
+toque >=44px, áreas seguras do notch em menu/HUD/ajustes, bússola e
+aviso centrados no espaço livre, objetivo fora dos controles nos
+dois sentidos. Medição DOM (getBoundingClientRect) nos 5 tamanhos:
+zero elemento fora da tela e zero sobreposição no HUD (menu: só as
+setas sobre a prévia, de propósito). Teste: node testes/test-ui.mjs.

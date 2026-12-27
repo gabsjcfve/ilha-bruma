@@ -26,7 +26,7 @@ g.lineWidth=1.5;if(other){const[x,y]=toMap(other.x,other.z,s);arrow(g,x,y,Math.P
 {const[x,y]=toMap(me.x,me.z,s);arrow(g,x,y,Math.PI-me.r,'#ffd23a',9)}
 g.fillStyle='#fff';g.font='bold 15px system-ui,sans-serif';g.fillText('N',s/2,16);g.font='12px system-ui,sans-serif';g.textAlign='left';g.fillText(`X ${Math.round(me.x)}  Z ${Math.round(me.z)}`,8,s-8);g.textAlign='right';g.fillText(`explorado ${Math.round(seen.reduce((a,b)=>a+b,0)/(G*G)*100)}% · toque para fechar`,s-8,s-8)}
 // bússola: azimute da câmera (0 = norte = -z)
-function drawCompass(yaw,me,other){const w=260,h=30;if(compass.width!==w*2){compass.width=w*2;compass.height=h*2}const g=compass.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);g.fillStyle='rgba(11,26,23,.72)';g.beginPath();g.roundRect?.(0,0,w,h,14);g.fill();
+function drawCompass(yaw,me,other){const w=Math.max(120,Math.round(compass.clientWidth||260)),h=28;if(compass.width!==w*2){compass.width=w*2;compass.height=h*2}const g=compass.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);g.fillStyle='rgba(11,26,23,.72)';g.beginPath();g.roundRect?.(0,0,w,h,14);g.fill();
 const head=((Math.atan2(Math.sin(yaw),-Math.cos(yaw))*180/Math.PI)+360)%360,px=a=>w/2+((a-head+540)%360-180)*1.6;
 g.textAlign='center';g.font='bold 13px system-ui,sans-serif';for(let a=0;a<360;a+=15){const x=px(a);if(x<8||x>w-8)continue;g.fillStyle='#e8e2cf';const n={0:'N',45:'NE',90:'L',135:'SE',180:'S',225:'SO',270:'O',315:'NO'}[a];if(n)g.fillText(n,x,19);else g.fillRect(x,12,1,6)}
 if(other){const a=(Math.atan2(other.x-me.x,-(other.z-me.z))*180/Math.PI+360)%360,x=clamp(px(a),6,w-6);g.fillStyle='#6fd0ff';g.beginPath();g.moveTo(x,20);g.lineTo(x-5,29);g.lineTo(x+5,29);g.fill()}

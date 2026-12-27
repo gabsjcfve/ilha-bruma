@@ -162,17 +162,41 @@ else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-f
 else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
 if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
-function hud(q,o){const n=v=>Math.round(v),age=STAGES[stage(q.g)],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lastQuest='';
+function hud(q,o){const n=v=>Math.round(v),stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
-$('st').textContent=`${SP[q.k].n} · ${age} ${n(q.g)}%${stage(q.g)<3?' · faltam '+Math.ceil((stage(q.g)+1)*25-q.g)+' p/ '+STAGES[stage(q.g)+1]:' · estágio máximo'}\n`+(o?`${names[1-me]}: ${n(Math.hypot(o.x-p.x,o.z-p.z))} m · vida ${n(o.h)}`:'Aguardando jogador…')+
-`\n${map.name(biome)} · X ${n(p.x)} Z ${n(p.z)}\n${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${WEATHER[W.wx].n}`+
-`\n`+(solo?'':`Sala ${code} · `)+(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':solo?'Modo solo':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Aberta'):Date.now()-got>3000?'Reconectando…':'Conectado')+(modelProblems()?'\n'+modelProblems():'')+(!host&&net.q.length>=MAXQ?'\nFila de ações cheia: aguarde a conexão.':'')+(water?'\nÁgua ao alcance: toque em Comer/Beber.':'')+(q.h<=0?'\nVocê morreu. Toque em Comer/Beber para renascer.':'');
-$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a'],['folego','Fôlego',q.e,'#a5d66d'],['cresc','Crescimento p/ '+STAGES[Math.min(3,stage(q.g)+1)],stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(([ic,l,v,c])=>`<div title="${l} ${n(v)}%">${icon(ic)}<i><b style="width:${n(Math.max(0,Math.min(100,v)))}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
+// painel resumido (item 5): título, progresso+companheiro, lugar/hora/clima;
+// sala/status só no multiplayer ou quando há problema; coordenadas ficam no mapa
+const prog=stg<3?'faltam '+Math.ceil((stg+1)*25-q.g)+' p/ '+STAGES[stg+1]:'estágio máximo';
+const comp=o?esc(names[1-me])+' '+n(Math.hypot(o.x-p.x,o.z-p.z))+' m · vida '+n(o.h):'Aguardando jogador…';
+const status=solo?'':(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Sala aberta'):Date.now()-got>3000?'Reconectando…':'Conectado');
+const alertas=[modelProblems(),!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
+ water?'Água ao alcance: toque em Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
+$('st').innerHTML=`<div class="st-title">${esc(SP[q.k].n)} · ${age} ${n(q.g)}%</div>`+
+`<div>${prog} · ${comp}</div><div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`+
+(solo?'':`<div class="st-status">Sala ${esc(code)} · ${status}</div>`)+
+alertas.map(a=>`<div class="st-alert">${esc(a)}</div>`).join('');
+const pct=v=>n(Math.max(0,Math.min(100,v)));
+const bar=([ic,l,v,c])=>`<div class="bar" title="${l} ${pct(v)}%">${icon(ic)}<span>${l}</span><i><b style="width:${pct(v)}%;background:${v<20?'#ff5a3c':c}"></b></i><em>${pct(v)}%</em></div>`;
+const mini=([ic,l,v,c])=>`<div title="${l} ${pct(v)}%"><label>${icon(ic)}${l}</label><i><b style="width:${pct(v)}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`;
+const al=alerts(q);
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a']].map(bar).join('')+
+`<div class="mini">${[['folego','Fôlego',q.e,'#a5d66d'],['cresc',stg<3?'p/ '+STAGES[stg+1]:'Crescido',stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(mini).join('')}</div>`+
+(al.length?`<em class="alerts">${esc(al.join(' · '))}</em>`:'');
 $('found').textContent=foundT>0?found:'';
 const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
 const ev=eventInfo(W),qq=q.q;
-$('quest').innerHTML=(qq?'Objetivo: '+(qq.kind=='explore'?'Explore: ':'')+qq.text+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'')+
-(ev?`<small>Evento: ${ev.n} — ${ev.txt} · ${wayTo(ev)} · ${Math.ceil(ev.t/60)} min</small>`:'')}
+const qTxt=qq?'Objetivo: '+(qq.kind=='explore'?'Explore: ':'')+qq.text+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'';
+const eTxt=ev?'Evento: '+ev.n+' — '+ev.txt+' · '+wayTo(ev)+' · '+Math.ceil(ev.t/60)+' min':'';
+const html=(qTxt?`<span class="q-main">${esc(qTxt)}</span>`:'')+(eTxt?`<small>${esc(eTxt)}</small>`:'')+
+ ((qTxt||eTxt)?'<span class="q-more" aria-hidden="true">⌄</span>':'');
+// só reescreve quando muda (direção/distância mudam andando): mede se cortou
+// para mostrar a setinha; texto completo fica no title/aria-label e ao tocar
+if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
+ const full=[qTxt,eTxt].filter(Boolean).join('. ');
+ el.title=full;el.setAttribute('aria-label',full?full+'. Toque para expandir ou recolher.':'Objetivo');
+ el.classList.toggle('trunc',[...el.querySelectorAll('.q-main,small')].some(x=>x.scrollHeight>x.clientHeight+1))}}
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
 const p=host?W.p[0]:mine,view=QUALITY[quality].view;
