@@ -218,3 +218,26 @@ cristais maiores na Queda da Bruma, bocas das cavernas, Lago Espelho
 Penhascos do Norte e Praia Longa, guardiões de pedra na margem do lago.
 Nenhum lugar renomeado; mapa/objetivos intactos. Teste:
 node testes/test-mundo.mjs.
+
+## Melhorias-2 Item 4 — animações (branch melhorias-2)
+Refina a Fase 3 da 1.3.0. Passada medida nos FBX por espécie
+(js/pose.js STRIDE: distância por ciclo do Walk/Run, da velocidade do pé
+traseiro na fase de apoio) no lugar do fator genérico, que era 1,3–3,2×
+maior que o real e fazia o pé deslizar; marcha (Walk/Run) escolhida pela
+velocidade real com histerese, porque andar no jogo já é 2–5× a velocidade
+autoral do Walk — filhote usa o clipe Run mesmo sem a bandeira correr, e
+girar parado mexe as pernas. Crossfade por par de estados com curva suave
+(parar correndo derrapa, sair do pulo/ataque é rápido, morrer é o mais
+lento), interromper parte do peso atual e a mordida reinicia o slot menos
+visível; mordida correndo mantém as pernas da locomoção por baixo do
+Attack. Inclinação em curva e declive com suavização independente de fps,
+tronco inclina ao arrancar/frear, gigante acompanha o relevo mais devagar.
+Pulo com arco que sai/pousa devagar, agachamento no arranque e no pouso,
+corpo inclina no ar, poeira/respingo na decolagem e no pouso (estado
+jump/jc já sincronizado; colisão e save intactos). Impacto: hitstop de
+50–100 ms só no mixer do bicho que morde/apanha (simulação, rede e input
+não param), recuo e flash mesmo atacando/pulando, partículas de impacto,
+folhas ao comer, respingo ao beber, poeira para trás ao correr e na
+derrapagem — tudo no pool existente, escalado por Baixo/Médio/Alto.
+Comer/beber/descansar/morrer coerentes (respiração parado e deitado,
+poeira ao cair). Teste: node testes/test-anim.mjs.

@@ -149,9 +149,17 @@ const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,f
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
 d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
-if(type=='land')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,wet?'splash':'dust',sc*1.5,wet?22:16);
-else if(wet)particles.burst(o.position.x,world.level(o.position.x,o.position.z),o.position.z,'splash',sc,type=='run'?10:6);
-else if(type=='run')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,'dust',sc,5)}}
+const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
+if(type=='land')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+else if(type=='takeoff')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
+else if(type=='skid')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.3,14,fx*1.6,fz*1.6);
+else if(type=='death')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.8,20);
+else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,wet?'splash':'dust',sc*.9,8,fx*1.4,fz*1.4);
+else if(type=='hit')particles.burst(x,gy+SP[k].len*.18,z,'hit',sc*1.1,12,-fx*1.2,-fz*1.2);
+else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k].len*.4,'leaf',sc,5);
+else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
+else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-fx*u.v*.15,-fz*u.v*.15);
+else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
 if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 function hud(q,o){const n=v=>Math.round(v),age=STAGES[stage(q.g)],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
