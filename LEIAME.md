@@ -162,3 +162,16 @@ Seis fases sobre a 1.2: (1) câmera com inércia, colisão e zoom por pinça;
 (6) objetivos, recompensas, eventos da ilha e evolução nomeada.
 Cache do PWA: bruma-1.3.0. Publicar = merge da branch melhorias na main
 (GitHub Pages), com autorização do Gabriel. Ver FINAL_TEST_REPORT.md.
+
+## Melhorias-2 Item 1 — dinossauros legíveis (branch melhorias-2)
+Pintura forte por espécie sobre os materiais nomeados dos FBX Quaternius CC0
+(js/palette.js: corpo/barriga/destaque/preto por papel, sem textura externa):
+raptor laranja com faixas, para azul de crista coral, trike roxo de chifres
+ocre, trex ferrugem, stego verde de placas laranja, apato azul-ardósia.
+Luz de borda (rim) e marcas procedurais no dorso via onBeforeCompile nos
+materiais clonados (um programa só, sem pós-processamento; flash de dano da
+Fase 3 continua só no emissive). Olhos escuros brilhantes presos ao osso
+Head. Sombra de contato com gradiente radial (clareia/alarga no pulo),
+sombra real PCFSoft com caixa mais apertada e normalBias menor. Câmera mais
+perto do filhote (desiredDistance base 1.05+L*1.02; zoom do usuário e
+colisão da Fase 1 intactos). Teste: node testes/test-dino.mjs.

@@ -11,13 +11,16 @@ export const zoomLimits=len=>[.55,len>8?2.1:1.8];
 export const clampZoom=(z,len)=>{const[a,b]=zoomLimits(len);return clamp(z,a,b)};
 // Distância desejada: proporcional ao comprimento atual (espécie × crescimento),
 // mais perto em tela larga (enquadramento), limitada em caverna.
+// Melhorias-2 item 1: base menor para o filhote ocupar mais tela (antes
+// 1.8+L*1.05 deixava o pequeno longe/apagado); adulto quase igual, zoom do
+// usuário continua multiplicando tudo e a colisão (freeDistance) não muda.
 export function desiredDistance({len,growth=1,dist=1,zoom=1,aspect=1,cave=false}){
- const L=len*growth;let d=(2.2+L*1.25)*dist*zoom*(aspect>1?.82:1.05);
+ const L=len*growth;let d=(1.05+L*1.02)*dist*zoom*(aspect>1?.82:1.05);
  return cave?Math.min(d,7):d;
 }
 export const minDistance=(len,growth=1)=>Math.min(2.6,1.4+len*growth*.45);
 // Altura do ponto de mira (olhos/dorso) e deslocamento lateral de ombro.
-export const eyeHeight=(len,growth=1)=>.55+len*growth*.32;
+export const eyeHeight=(len,growth=1)=>.34+len*growth*.30; // mira mais baixa: filhote no centro, não no rodapé
 export const shoulder=(len,growth=1)=>clamp(len*growth*.14,.12,.9);
 // Maior distância livre entre a mira e a câmera sem atravessar terreno nem
 // obstáculos cilíndricos (troncos/pedras de world.nearby). Amostragem local

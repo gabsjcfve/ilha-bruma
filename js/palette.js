@@ -4,15 +4,31 @@ export const TERRAIN={sea:0x9db38a,beach:0xf2d492,swamp:0x5d7a3a,river:0x5da24a,
 rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,trail:0xc2a06b};
 export const FOLIAGE={bark:0x7a5a3e,bark2:0x8f7050,dark:0x5d4630,leaf:0x58a83c,leaf2:0x3e8a3a,
 leaf3:0x86c93f,dry:0xb39a55,stone:0x9a958c,moss:0x5da244};
-// tint multiplicativo + brilho próprio por espécie (índice = pose.js SPECIES):
-// Velociraptor, Parasaurolophus, Triceratops, Trex, Stegosaurus, Apatosaurus
+// Pintura forte por espécie (índice = pose.js SPECIES): Velociraptor,
+// Parasaurolophus, Triceratops, Trex, Stegosaurus, Apatosaurus.
+// Os FBX Quaternius (CC0) têm materiais chapados por nome (Brown, LightBrown,
+// Black, Red, Purple, DarkBrown…): pintamos por papel, sem textura externa.
+// rim = luz de borda barata no shader (models.js); mark = faixas/manchas
+// procedurais no dorso; emissive baixo só para não apagar na sombra.
 export const SPECIES_STYLE=[
-{tint:[1.6,1.25,.85],emissive:0x40200a}, // raptor quente, destaca do verde
-{tint:[.8,1.15,1.55],emissive:0x0a2c40},  // para azul-céu
-{tint:[1.55,1.2,.7],emissive:0x402a06},  // trike âmbar
-{tint:[1.65,.9,.7],emissive:0x421206},  // trex ferrugem
-{tint:[.95,1.35,.85],emissive:0x123a16},  // stego verde-vivo
-{tint:[.88,1.05,1.55],emissive:0x102244}]; // apato azul-ardósia
+{body:0xd96a26,light:0xf2d49b,dark:0x7a3b16,accent:0xc93b2e,rim:0xffd9a0,mark:0x5f2d12,emissive:0x1c0d03,rimStrength:.75,markStrength:.42,markFreq:26,markKind:0}, // raptor laranja, faixas
+{body:0x3577c8,light:0xbfe3f2,dark:0x1d4e79,accent:0xff7a45,rim:0xbfe6ff,mark:0x173f66,emissive:0x04101e,rimStrength:.7,markStrength:.34,markFreq:20,markKind:0}, // para azul, crista coral
+{body:0x9350b8,light:0xf2dfae,dark:0x5b3578,accent:0xc98a2d,rim:0xe6c8ff,mark:0x4a2a66,emissive:0x12081e,rimStrength:.7,markStrength:.3,markFreq:15,markKind:1,roles:{purple:'body',brown:'accent'}}, // trike roxo (Purple é o corpo), chifres ocre, manchas
+{body:0xb34a2e,light:0xe8b07a,dark:0x6e2a18,accent:0xd92b2b,rim:0xffc49a,mark:0x571f10,emissive:0x1c0703,rimStrength:.72,markStrength:.38,markFreq:17,markKind:0}, // trex ferrugem, faixas
+{body:0x4da653,light:0xd8e6a3,dark:0x2c6e3e,accent:0xe07b2a,rim:0xd8ffb0,mark:0x245c31,emissive:0x061806,rimStrength:.68,markStrength:.3,markFreq:13,markKind:1,roles:{darkbrown:'body',brown:'accent'}}, // stego verde (DarkBrown é o corpo), placas laranja (Brown)
+{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.66,markStrength:.28,markFreq:11,markKind:1}]; // apato azul-ardósia, manchas
+// papel do material do FBX pelo nome (puro, testável): olhos/garras pretos,
+// boca/crista/gola no destaque, barriga clara, resto corpo.
+export function materialRole(style,name=''){
+ const n=String(name).toLowerCase().replace(/[^a-z]/g,'');
+ if(style?.roles?.[n])return style.roles[n];
+ if(n.includes('black'))return'black';
+ if(n.includes('red')||n.includes('purple'))return'accent';
+ if(n.includes('dark'))return'dark';
+ if(n.includes('light')||n=='material')return'light';
+ return'body'}
+export const speciesPaint=(k,name)=>{const st=SPECIES_STYLE[k],role=materialRole(st,name);
+ return{role,color:role=='black'?0x17110c:st[role]}};
 // céu por horário: noite legível, amanhecer rosado, meio-dia azul vivo, pôr do sol laranja/roxo
 export const SKY={
 night:{zen:0x14264d,hor:0x2c4066},dawn:{zen:0x5a6fb8,hor:0xffb37a},
