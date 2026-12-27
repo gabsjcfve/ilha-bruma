@@ -42,7 +42,7 @@ const rays=Array.from({length:9},(_,i)=>{const m=new T.Mesh(new T.PlaneGeometry(
 
 let q={drops:800,motes:90,shadow:1024,rays:true,view:270},lastBolt=null,cave=0,T0=0;
 function setQuality(quality,renderer){q=quality;sun.castShadow=!!q.shadow;renderer.shadowMap.enabled=!!q.shadow;
-if(q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);const s=q.shadow>1500?60:42;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0006;sun.shadow.normalBias=.5}
+if(q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);const s=q.shadow>1500?48:34;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0004;sun.shadow.normalBias=.16;sun.shadow.radius=3}
 sun.shadow.map?.dispose();sun.shadow.map=null;camera.far=1400;camera.updateProjectionMatrix();scene.traverse(o=>{if(o.material)for(const m of[o.material].flat())m.needsUpdate=true})}
 
 // Som: ver js/audio.js (sistema central). Aqui só imagem.

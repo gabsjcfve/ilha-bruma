@@ -14,27 +14,27 @@ button,input,select{font:inherit}
     <div id="preview-msg">Carregando dinossauro…</div>
     <button id="sp-prev" class="sp-nav" aria-label="Espécie anterior">‹</button>
     <button id="sp-next" class="sp-nav" aria-label="Próxima espécie">›</button></div>
-   <div class="sp-head"><h2 id="sp-name">Velociraptor</h2><span id="sp-dieta" class="chip">Carnívoro</span></div>
+   <div class="sp-info"><div class="sp-head"><h2 id="sp-name">Velociraptor</h2><span id="sp-dieta" class="chip">Carnívoro</span></div>
    <p id="sp-tag" class="sp-tag"></p><p id="sp-desc" class="sp-desc"></p>
-   <div id="sp-stats" class="sp-stats"></div>
+   <div id="sp-stats" class="sp-stats"></div></div>
    <div id="sp-cards" class="sp-cards" role="listbox" aria-label="Espécies"></div>
    <select id="sp" hidden aria-hidden="true"><option value="0">Raptor (carnívoro)</option><option value="1">Parassauro (herbívoro)</option><option value="2">Tricerátopo (herbívoro)</option><option value="3">T-Rex (carnívoro)</option><option value="4">Estegossauro (herbívoro)</option><option value="5">Apatossauro (herbívoro)</option></select>
   </section>
   <section class="card play" aria-label="Jogar">
    <label class="field">Seu nome<input id="nome" placeholder="Seu nome" maxlength="12" autocomplete="nickname"></label>
    <button id="solo" class="big primary"></button>
-   <div class="row"><button id="criar" class="grow"></button><button id="tela" class="icon-btn" aria-label="Tela cheia" title="Tela cheia"></button></div>
-   <div class="row"><input id="cod" placeholder="Código da sala" maxlength="6" aria-label="Código da sala"><button id="entrar" class="grow"></button></div>
+   <div class="row row-criar"><button id="criar" class="grow"></button><button id="tela" class="icon-btn" aria-label="Tela cheia" title="Tela cheia"></button></div>
+   <div class="row row-cod"><input id="cod" placeholder="Código" maxlength="6" aria-label="Código da sala"><button id="entrar" class="grow"></button></div>
    <button id="retomar" hidden></button>
    <button id="inst" hidden></button>
    <div class="row opts">
-    <label>Gráficos <select id="q"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label>
-    <label>Bichos no solo <select id="fauna"><option value="0">Normal</option><option value="1">Muitos</option></select></label>
+    <label>Gráficos <select id="q" aria-label="Gráficos"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label>
+    <label>Bichos <select id="fauna" aria-label="Bichos no solo"><option value="0">Normal</option><option value="1">Muitos</option></select></label>
    </div>
    <p id="msg" role="status"></p>
    <p class="hint">iPhone: Compartilhar → Adicionar à Tela de Início.</p>
   </section>
  </div>
 </div>
-<div id="hud"><div id="st"></div><div id="bars"></div><canvas id="compass"></canvas><div id="found"></div><div id="quest"></div><canvas id="map"></canvas><div id="fx"></div><div id="cfg"></div><div id="joy"><div id="knob"></div></div><div id="bt"><button data-a="sair" aria-label="Sair" title="Sair">Sair</button><button data-a="share" aria-label="Convidar" title="Convidar">Convidar</button><button data-a="call" aria-label="Chamar" title="Chamar">Chamar</button><button data-a="map" aria-label="Mapa" title="Mapa">Mapa</button><button data-a="cfg" aria-label="Ajustes" title="Ajustes">Ajustes</button><button data-a="faro" aria-label="Faro" title="Faro">Faro</button><button data-a="rest" aria-label="Descansar" title="Descansar">Descansar</button><button data-a="use" aria-label="Comer ou beber" title="Comer/Beber">Comer/Beber</button><button data-a="run" aria-label="Correr" title="Correr">Correr</button><button data-a="jump" aria-label="Pular" title="Pular">Pular</button><button data-a="atk" aria-label="Atacar" title="Atacar">Atacar</button></div></div>
+<div id="hud"><div id="panel"><div id="st"></div><div id="bars"></div></div><canvas id="compass"></canvas><div id="found"></div><button id="quest" type="button" aria-expanded="false" aria-label="Objetivo"></button><canvas id="map"></canvas><div id="fx"></div><div id="cfg"></div><div id="joy"><div id="knob"></div></div><div id="bt"><button data-a="sair" aria-label="Sair" title="Sair">Sair</button><button data-a="share" aria-label="Convidar" title="Convidar">Convidar</button><button data-a="call" aria-label="Chamar" title="Chamar">Chamar</button><button data-a="map" aria-label="Mapa" title="Mapa">Mapa</button><button data-a="cfg" aria-label="Ajustes" title="Ajustes">Ajustes</button><button data-a="faro" aria-label="Faro" title="Faro">Faro</button><button data-a="rest" aria-label="Descansar" title="Descansar">Descansar</button><button data-a="use" aria-label="Comer ou beber" title="Comer/Beber">Comer/Beber</button><button data-a="run" aria-label="Correr" title="Correr">Correr</button><button data-a="jump" aria-label="Pular" title="Pular">Pular</button><button data-a="atk" aria-label="Atacar" title="Atacar">Atacar</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script><script type="module" src="js/game.js"></script></html>

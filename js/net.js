@@ -17,7 +17,14 @@ if(![m.x,m.z,m.r].every(Number.isFinite))return;
 const d=Math.hypot(m.x-p.x,m.z-p.z);
 if(d<=credit&&Math.abs(m.x)<limit&&Math.abs(m.z)<limit&&valid(m.x,m.z,p)){credit-=d;p.x=m.x;p.z=m.z;p.r=Math.atan2(Math.sin(m.r),Math.cos(m.r));p.run=!!m.run&&p.e>1;if(d>.1)p.rest=0}else p.tp++}
 if(m.t=='a'&&Array.isArray(m.q))for(const[id,a]of m.q.slice(0,MAXQ))if(Number.isFinite(id)&&id>h.done){h.done=id;if(ACTIONS.includes(a))action(p,a)}},
-snapshot:()=>({t:'s',ep:h.ep,n:++h.n,ack:h.done,paused:paused(),w:getW()})};return h}
+snapshot:()=>{const W=getW();
+// snapshot enxuto: o convidado só desenha/ouve — a IA interna do anfitrião
+// (fome, rota, alvo, biomas de origem…) não viaja; o save local guarda tudo
+const slim=a=>{const o={k:a.k,x:a.x,z:a.z,r:a.r,h:a.h,m:a.m,act:a.act,rest:a.rest,run:a.run,
+kind:a.kind,ac:a.ac,hurt:a.hurt,jump:a.jump,jc:a.jc,s:a.s};
+if(a.alfa)o.alfa=1;if(a.call)o.call=a.call;
+if(a.to)o.to={x:Math.round(a.to.x*10)/10,z:Math.round(a.to.z*10)/10};return o};
+return{t:'s',ep:h.ep,n:++h.n,ack:h.done,paused:paused(),w:W?.a?{...W,a:W.a.map(slim)}:W}}};return h}
 export function Guest({now=Date.now}={}){
 let id=0;const next=()=>id=Math.max(now(),id+1);const g={ep:0,n:0,q:[],seen:0,
 act(a){if(g.q.length>=MAXQ)return false;g.q.push([next(),a]);return true},

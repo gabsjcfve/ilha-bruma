@@ -1,4 +1,6 @@
 // Fase 4: ícones próprios e dados do menu (lógica pura, sem DOM).
+// Melhorias-2 item 5: invariantes da interface (menu/HUD) nos arquivos.
+import {readFileSync} from 'node:fs';
 import {icon,ICON_NAMES,SPECIES_INFO} from '../js/icons.js';
 import {SP} from '../js/rules.js';
 let n=0;const ok=(c,m)=>{if(!c)throw Error(m);console.log('ok',++n,m)};
@@ -11,4 +13,22 @@ ok(SPECIES_INFO.length==6&&SP.length==6,'seis espécies no menu e nas regras');
 ok(SPECIES_INFO.every(s=>s.n&&s.dieta&&s.desc&&s.tag),'nome, dieta, descrição e apelido de cada espécie');
 ok(SPECIES_INFO.every(s=>[s.vel,s.forca,s.vida].every(v=>v>=1&&v<=5)),'atributos do menu entre 1 e 5');
 ok(SPECIES_INFO.filter(s=>s.dieta=='Carnívoro').length==SP.filter(s=>s.meat).length,'dieta do menu bate com as regras');
+const ler=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const html=ler('index.html'),css=ler('css/ui.css'),ui=ler('js/ui.js'),game=ler('js/game.js');
+ok(html.includes('viewport-fit=cover'),'viewport cobre o notch (viewport-fit=cover)');
+ok(/<button id="quest"[^>]*aria-expanded="false"/.test(html),'objetivo é botão expansível (aria-expanded)');
+ok(css.includes('[hidden]{display:none!important}'),'hidden vence display dos botões (Retomar/Instalar)');
+ok(['--sat','--sab','--sal','--sar'].every(v=>css.includes(`env(safe-area-inset` )&&css.includes(v)),'áreas seguras definidas e usadas');
+ok(css.includes('min-height:44px'),'alvo de toque mínimo de 44px');
+ok(css.includes('100dvh'),'menu usa altura dinâmica (barra do navegador não empurra)');
+ok(/@media\(orientation:portrait\)/.test(css)&&/@media\(orientation:landscape\) and \(max-height:560px\)/.test(css),'layouts próprios de retrato e paisagem');
+ok(/#quest \.q-main\{[^}]*-webkit-line-clamp:2/.test(css),'objetivo quebra em até 2 linhas com reticências');
+ok(/#quest small\{[^}]*-webkit-line-clamp:1/.test(css),'evento em 1 linha com reticências');
+ok(css.includes('#quest.open .q-main'),'tocar expande objetivo/evento por completo');
+ok(ui.includes("quest.classList.toggle('open')")&&ui.includes('aria-expanded'),'toque alterna expansão do objetivo');
+ok(game.includes('el.title=full')&&game.includes("setAttribute('aria-label',full"),'texto completo do objetivo no title/aria-label');
+ok(game.includes("classList.toggle('trunc'"),'setinha só aparece quando o texto cortou');
+ok(game.includes('st-title')&&game.includes("solo?'':"),'painel resumido: título claro e sala só no multiplayer');
+ok(css.includes('#panel{')&&css.includes('pointer-events:none'),'painel não bloqueia arrastar a câmera');
+ok(ui.includes('d.title=s.desc'),'descrição da espécie completa acessível (title)');
 console.log('interface ok —',n,'verificações');

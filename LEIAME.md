@@ -162,3 +162,170 @@ Seis fases sobre a 1.2: (1) câmera com inércia, colisão e zoom por pinça;
 (6) objetivos, recompensas, eventos da ilha e evolução nomeada.
 Cache do PWA: bruma-1.3.0. Publicar = merge da branch melhorias na main
 (GitHub Pages), com autorização do Gabriel. Ver FINAL_TEST_REPORT.md.
+
+## Melhorias-2 Item 1 — dinossauros legíveis (branch melhorias-2)
+Pintura forte por espécie sobre os materiais nomeados dos FBX Quaternius CC0
+(js/palette.js: corpo/barriga/destaque/preto por papel, sem textura externa):
+raptor laranja com faixas, para azul de crista coral, trike roxo de chifres
+ocre, trex ferrugem, stego verde de placas laranja, apato azul-ardósia.
+Luz de borda (rim) e marcas procedurais no dorso via onBeforeCompile nos
+materiais clonados (um programa só, sem pós-processamento; flash de dano da
+Fase 3 continua só no emissive). Olhos escuros brilhantes presos ao osso
+Head. Sombra de contato com gradiente radial (clareia/alarga no pulo),
+sombra real PCFSoft com caixa mais apertada e normalBias menor. Câmera mais
+perto do filhote (desiredDistance base 1.05+L*1.02; zoom do usuário e
+colisão da Fase 1 intactos). Teste: node testes/test-dino.mjs.
+
+## Melhorias-2 Item 2 — vegetação modelada (branch melhorias-2)
+Capim vira tufo de 12 lâminas curvas modeladas com variação de cor (sem
+palitos/placas); flor ganha caule, centro e 6 pétalas em cores vivas (5 por
+tufo, mais um botão); arbusto e arbusto comestível são volumes facetados em
+5 camadas (base escura → topo claro) com florzinhas/frutas; samambaia cheia
+em duas camadas de frondes + brotos; folha larga em roseta arqueada; taboa
+com espiga; vitória-régia em discos com flor de pétalas. Atlas procedural
+ganhou coluna de cor sólida/gradiente (js/flora.js), sem arquivo externo.
+Nada tapa o dinossauro: teto de altura por tipo em js/palette.js (VEG) e
+encolhimento suave no shader perto do jogador (atributo shrink, 1,4–6 m;
+colado no filhote tudo fica abaixo do olho dele). Continua instanciado nos
+mesmos pools/draw calls, contagem por Baixo/Médio/Alto como antes;
+distribuição um pouco mais densa em clareira/planície/floresta/mata
+(decorativa e determinística — saves, colisão e multiplayer intactos).
+Teste: node testes/test-flora.mjs.
+
+## Melhorias-2 Item 3 — mundo (branch melhorias-2)
+Árvores e pedras com variantes de silhueta por tipo (js/palette.js
+SOLID_VARIANTS, geometrias em js/flora.js): mata guarda-chuva/emergente/
+bifurcada, floresta redonda/florida/troncos múltiplos, planície redonda/
+cônica/frutífera, palmeira leque/coqueiro carregado, araucária em andares/
+guarda-sol, pântano com barba/joelhos de raiz, seca nua/quebrada, cica com
+cone, pedra bloco/laje/aglomerado com musgo, pináculo simples/gêmeo.
+Cor por bioma (mata escura, planície dourada, serra fria, praia clara) e
+escala largura×altura + inclinação leve por instância — posições, colisões
+e distribuição existentes intactos (variante sai do tint da seed).
+Tronco caído modelado (prato de raízes ou oco com fungos). Ossadas
+(costelas, espinha, crânio com órbitas/dentes) e ninhos (galhos
+entrelaçados, ovos pintados, penas) procedurais e determinísticos em
+js/world.js (props): espalhados fora de trilhas/marcos/cavernas, com
+colisão na mesma grade; ossada gigante na Planície dos Gigantes e ninho
+junto à Clareira do Ninho como marcos. Água refeita no shader existente:
+turquesa no raso → azul fundo, transparência por profundidade, espuma de
+borda em duas faixas com renda animada, cintilação, cáustica barata no
+raso, estrias na correnteza/cachoeira, pântano turvo (sem reflexo pesado).
+Marcos reforçados num draw call só: Arco de Pedra maior (pilares colidem),
+cristais maiores na Queda da Bruma, bocas das cavernas, Lago Espelho
+(saindo da água) e Coração do Pântano, círculo da Árvore Anciã maior
+(Anciã florida, com raízes musgosas), pináculos claros no Pico da Serra,
+Penhascos do Norte e Praia Longa, guardiões de pedra na margem do lago.
+Nenhum lugar renomeado; mapa/objetivos intactos. Teste:
+node testes/test-mundo.mjs.
+
+## Melhorias-2 Item 4 — animações (branch melhorias-2)
+Refina a Fase 3 da 1.3.0. Passada medida nos FBX por espécie
+(js/pose.js STRIDE: distância por ciclo do Walk/Run, da velocidade do pé
+traseiro na fase de apoio) no lugar do fator genérico, que era 1,3–3,2×
+maior que o real e fazia o pé deslizar; marcha (Walk/Run) escolhida pela
+velocidade real com histerese, porque andar no jogo já é 2–5× a velocidade
+autoral do Walk — filhote usa o clipe Run mesmo sem a bandeira correr, e
+girar parado mexe as pernas. Crossfade por par de estados com curva suave
+(parar correndo derrapa, sair do pulo/ataque é rápido, morrer é o mais
+lento), interromper parte do peso atual e a mordida reinicia o slot menos
+visível; mordida correndo mantém as pernas da locomoção por baixo do
+Attack. Inclinação em curva e declive com suavização independente de fps,
+tronco inclina ao arrancar/frear, gigante acompanha o relevo mais devagar.
+Pulo com arco que sai/pousa devagar, agachamento no arranque e no pouso,
+corpo inclina no ar, poeira/respingo na decolagem e no pouso (estado
+jump/jc já sincronizado; colisão e save intactos). Impacto: hitstop de
+50–100 ms só no mixer do bicho que morde/apanha (simulação, rede e input
+não param), recuo e flash mesmo atacando/pulando, partículas de impacto,
+folhas ao comer, respingo ao beber, poeira para trás ao correr e na
+derrapagem — tudo no pool existente, escalado por Baixo/Médio/Alto.
+Comer/beber/descansar/morrer coerentes (respiração parado e deitado,
+poeira ao cair). Teste: node testes/test-anim.mjs.
+
+## Melhorias-2 Item 5 — interface (branch melhorias-2)
+Menu inteiro na tela em pé e deitado (390x844, 320x568, 844x390,
+568x320 e desktop, sem rolagem): prévia 3D flexível encolhe em tela
+baixa em vez de empurrar os botões, espécie|jogar lado a lado em
+paisagem, retrato baixo com nome e ação principal na mesma linha;
+descrição da espécie com reticências e texto completo no title.
+Painel do canto resumido num quadro só: espécie/estágio, progresso e
+companheiro, lugar/hora/clima; sala/status só no multiplayer (ou em
+problema), coordenadas ficam no mapa; 4 barras principais com % e
+3 secundárias menores (somem em paisagem bem baixa p/ não encostar
+no joystick). Objetivo quebra em até 2 linhas e evento em 1, com
+reticências e setinha só quando corta: tocar expande o texto
+completo (title/aria-label também), tocar de novo recolhe. Alvos de
+toque >=44px, áreas seguras do notch em menu/HUD/ajustes, bússola e
+aviso centrados no espaço livre, objetivo fora dos controles nos
+dois sentidos. Medição DOM (getBoundingClientRect) nos 5 tamanhos:
+zero elemento fora da tela e zero sobreposição no HUD (menu: só as
+setas sobre a prévia, de propósito). Teste: node testes/test-ui.mjs.
+
+## Melhorias-2 Item 6 — som (branch melhorias-2)
+Refina a Fase 5 da 1.3.0, continua 100% sintetizado, sem arquivos. Voz
+própria por espécie com contorno de tom (alerta sobe, ameaça desce),
+rosnado por modulação (fundo no T-Rex, lento no apatossauro), subgrave
+com harmônicos fortes p/ presença no alto-falante do celular e teto de
+brilho em todas (sem estridência); envelope que sustenta o pico (chamada
+curta não some mais). Passo casado com a passada medida da animação
+(item 4): 2 pisadas por ciclo no bípede, 4 no quadrúpede, pés alternando
+o timbre, peso em escala log (filhote ≠ adulto ≠ gigante) e teto de
+passos por quadro (só os mais perto soam). Ambiente vivo: mar na praia,
+chuva somando nas copas, pássaros também na clareira, sapos no rio à
+noite, eventos (pássaro/coruja/inseto/sapo/goteira) posicionais ao
+redor, rajadas de vento/folhas respirando juntas, transições longas de
+bioma, trovão com estalo só de perto e ronco abafado na caverna,
+neblina abafando o som distante. Impactos com peso do atacante
+(mordida/pouso/queda), comer diferente p/ carnívoro (rasgar) e
+herbívoro (folha), segundo gole ao beber, coração acelerado com vida
+baixa. Música: entrada do perigo com swell grave único, pulso com
+harmônico audível, corda tensa suave e nota de resolução ao sair
+(entrada ~1 s, saída ~4 s), volume próprio preservado. Mixagem:
+compressor + limitador no master, teto de vozes com prioridade p/
+dor/ameaça/alerta/chamada, volumes suaves sem estalo. Medição offline
+(OfflineAudioContext, não escuta): vozes perto entre -7 e -12 dB de
+pico, pior caso (6 chamadas + mordida + chuva + trovão) -3 dB, sem
+clipar. Cache do PWA: bruma-1.3.1-item6. Teste:
+node testes/test-audio.mjs (73 verificações).
+
+## Melhorias-2 Item 7 — diversão (branch melhorias-2)
+Chegada do T-Rex: evento de tensão com rugido distante posicional, pulso
+grave de aviso, banner e linha vermelha no HUD com direção/distância ao
+vivo. Usa um T-Rex existente longe dos jogadores (ou um morto renascendo
+longe, em chão válido) e conduz a aproximação na simulação — investiga de
+longe, espreita no meio, caça normal de perto; se todos os T-Rex já estão
+perto, o evento não entra (sem spawn injusto). Ninho em perigo: usa os
+ninhos do mundo (item 3) perto o bastante para alcançar; 2 raptores rumam
+aos ovos (3), segunda onda leve depois, jogador guardando pausa o ataque,
+predador que apanha foge, sucesso recompensa com conquista "Guardião do
+ninho" e falha não pune. Eventos antigos evoluem: sem repetir o mesmo em
+seguida, lua cheia revigora quem descansa, derrubar o alfa (ou o T-Rex do
+evento) recompensa; migração/frutas/lago seguem com efeito real. Missões
+em cadeia de 7 passos por capítulo (explorar → beber → comer/caçar →
+crescer → companheiro → defender → sobreviver à noite), um de cada vez no
+HUD resumido ("Missão 3/7"), necessidade urgente interrompe sem avançar a
+cadeia, capítulo completo dá bônus e conquista. Crescer de estágio celebra
+maior: banner, fanfarra própria, chamada da espécie, três rajadas de
+partículas e vibração, registrado em conquista. Tudo no estado oficial do
+anfitrião (iguais nos dois aparelhos); snapshot enxugado (a IA interna não
+viaja: ~5,1 KB no teste do mundo), save antigo sem os campos novos válido,
+bot fora das missões. Teste: node testes/test-fun.mjs (13 verificações).
+
+## 1.4.0 — Melhorias-2 (branch melhorias-2, aguardando merge)
+Sete itens sobre a 1.3.0, um commit por item: (1) dinossauros legíveis —
+pintura forte por espécie, luz de borda, olhos, sombra de contato e câmera
+mais perto do filhote; (2) vegetação modelada — capim em lâminas, flores
+com pétalas, arbustos em camadas, samambaias e vitória-régia, sem tapar o
+dinossauro; (3) mundo — variantes de árvores/pedras por bioma, ossadas e
+ninhos procedurais, água refeita e marcos reforçados; (4) animações —
+passada medida por espécie, marcha por velocidade, crossfade suave, pulo
+com antecipação/pouso, hitstop e partículas de impacto; (5) interface —
+menu inteiro em retrato/paisagem, painel resumido, objetivo/evento
+expansível ao toque, alvos de 44px e áreas seguras; (6) som — voz por
+espécie com rosnado, passo casado com a animação, ambiente posicional,
+música que entra/sai do perigo, compressor e tetos de vozes; (7) diversão
+— chegada do T-Rex com rugido e direção, ninho para defender, eventos sem
+repetir com recompensas, cadeia de 7 missões por capítulo e celebração ao
+crescer. Cache do PWA: bruma-1.4.0. Publicar = merge da branch melhorias-2
+na main (GitHub Pages), com autorização do Gabriel — os dois aparelhos
+precisam atualizar para a mesma versão. Ver FINAL_TEST_REPORT.md.

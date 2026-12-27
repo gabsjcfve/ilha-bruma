@@ -13,7 +13,7 @@ cards.innerHTML=SPECIES_INFO.map((s,i)=>
 `<button type="button" class="sp-card" role="option" data-k="${i}" aria-label="${s.n}, ${s.dieta}">${s.n}<small>${s.dieta}</small></button>`).join('');
 const stat=(n,v)=>`<div><b>${n}</b><i><em style="width:${v*20}%"></em></i></div>`;
 function pick(k,fire=true){k=((k%6)+6)%6;sel.value=String(k);const s=SPECIES_INFO[k];
-$('sp-name').textContent=s.n;$('sp-tag').textContent=s.tag;$('sp-desc').textContent=s.desc;
+$('sp-name').textContent=s.n;$('sp-tag').textContent=s.tag;const d=$('sp-desc');d.textContent=s.desc;d.title=s.desc;
 const chip=$('sp-dieta');chip.textContent=s.dieta;chip.classList.toggle('herb',s.dieta=='Herbívoro');
 $('sp-stats').innerHTML=stat('Velocidade',s.vel)+stat('Força',s.forca)+stat('Vida',s.vida);
 for(const c of cards.children){const on=+c.dataset.k==k;c.classList.toggle('sel',on);c.setAttribute('aria-selected',on)}
@@ -29,8 +29,10 @@ for(const b of document.querySelectorAll('#bt button'))
 label('solo','solo','Jogar sozinho (com bots)');
 label('criar','criar','Criar sala');
 label('entrar','entrar','Entrar na sala');
-label('retomar','retomar','Retomar minha sala (salva neste aparelho, 6 h)');
+label('retomar','retomar','Retomar minha sala salva (6 h)');
 label('inst','inst','Instalar app');
+// objetivo/evento: tocar expande o texto completo, tocar de novo recolhe (item 5)
+const quest=$('quest');if(quest)quest.onclick=()=>{quest.classList.toggle('open');quest.setAttribute('aria-expanded',quest.classList.contains('open'))};
 const tela=$('tela');if(tela)tela.innerHTML=icon('full');
 const p=$('cfg');p.innerHTML=`<h2>${icon('cfg')}Ajustes</h2>`+
 [['vol','Volume geral (0 desliga)',0,1],['volAmb','Ambiente',0,1],['volDino','Dinossauros',0,1],['volFx','Efeitos',0,1],['volUi','Interface',0,1],['volMusic','Música',0,1],['dist','Distância da câmera',.7,1.6],['sens','Sensibilidade da câmera',.4,2],['size','Tamanho dos controles',.85,1.15],['dead','Zona morta do joystick',0,.3]].map(([k,n,a,b])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${cfg[k]}"></label>`).join('')+

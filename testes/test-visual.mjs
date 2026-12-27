@@ -13,10 +13,12 @@ assert.ok(lum(noon.hor)>170&&(noon.zen&255)>(noon.zen>>16&255));ok('meio-dia azu
 assert.ok(lum(night.zen)>18&&lum(night.hor)>35);ok('noite legível, sem preto total');
 assert.notEqual(dawn.hor,dusk.hor);assert.ok((dusk.hor>>16&255)>200);ok('amanhecer rosado difere do pôr do sol laranja');
 assert.ok(lum(skyAt(.3).hor)>lum(dawn.hor));ok('transição amanhecer→dia clareia');
-// espécies: 6 estilos distintos, tint sempre clareia algum canal
+// espécies: 6 estilos distintos, corpo/destaque saturados, rim próprio
 assert.equal(SPECIES_STYLE.length,6);
 assert.equal(new Set(SPECIES_STYLE.map(s=>s.emissive)).size,6);
-for(const s of SPECIES_STYLE)assert.ok(Math.max(...s.tint)>1.1);
-ok('6 espécies com cor/brilho próprios');
+assert.equal(new Set(SPECIES_STYLE.map(s=>s.body)).size,6);
+for(const s of SPECIES_STYLE){assert.ok(saturation(s.body)>.45,'corpo saturado');
+ assert.ok(saturation(s.accent)>.45,'destaque saturado');assert.ok(s.rimStrength>0)}
+ok('6 espécies com cor/destaque/rim próprios');
 assert.equal(mixHex(0x000000,0xffffff,.5),0x808080);ok('mixHex interpola');
 console.log('visual ok —',n,'verificações');

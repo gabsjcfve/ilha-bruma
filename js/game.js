@@ -3,7 +3,7 @@ import {makeDino,animate,modelProblems} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
-import {eventInfo} from './quests.js';
+import {eventInfo,objectiveText} from './quests.js';
 import {newW,sim,env,maxSpeed,LIMIT,VERSION} from './sim.js';
 import {createScenery,QUALITY} from './scenery.js';
 import {createAtmosphere} from './atmosphere.js';
@@ -13,7 +13,7 @@ import {Host,Guest,fresh,MAXQ} from './net.js';
 import {cfg,initUI,toggleCfg,initSpeciesMenu} from './ui.js';
 import {icon} from './icons.js';
 import {createPreview} from './preview.js';
-import {initAudio,sfx,volume,uiSound} from './audio.js';
+import {initAudio,sfx,volume,uiSound,voice} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
@@ -24,7 +24,7 @@ let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
 // cena
 const R=new T.WebGLRenderer({antialias:localStorage['bruma-q']!='low',powerPreference:'high-performance'});document.body.prepend(R.domElement);
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.18;R.shadowMap.type=T.PCFShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.18;R.shadowMap.type=T.PCFSoftShadowMap; // sombra suave (melhorias-2 item 1)
 const S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.5,1400);
 const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{value:0},haze:{value:0},light:{value:1},sky:{value:new T.Color()},sunCol:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},fogColor:{value:new T.Color()},fogNear:{value:30},fogFar:{value:200}};
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);
@@ -122,7 +122,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -149,22 +149,59 @@ const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,f
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
 d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
-if(type=='land')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,wet?'splash':'dust',sc*1.5,wet?22:16);
-else if(wet)particles.burst(o.position.x,world.level(o.position.x,o.position.z),o.position.z,'splash',sc,type=='run'?10:6);
-else if(type=='run')particles.burst(o.position.x,H(o.position.x,o.position.z),o.position.z,'dust',sc,5)}}
+const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
+if(type=='land')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+else if(type=='takeoff')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
+else if(type=='skid')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.3,14,fx*1.6,fz*1.6);
+else if(type=='death')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.8,20);
+else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,wet?'splash':'dust',sc*.9,8,fx*1.4,fz*1.4);
+else if(type=='hit')particles.burst(x,gy+SP[k].len*.18,z,'hit',sc*1.1,12,-fx*1.2,-fz*1.2);
+else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k].len*.4,'leaf',sc,5);
+else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
+else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-fx*u.v*.15,-fz*u.v*.15);
+else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
 if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
-function hud(q,o){const n=v=>Math.round(v),age=STAGES[stage(q.g)],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lastQuest='';
+function hud(q,o){const n=v=>Math.round(v),stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
-$('st').textContent=`${SP[q.k].n} · ${age} ${n(q.g)}%${stage(q.g)<3?' · faltam '+Math.ceil((stage(q.g)+1)*25-q.g)+' p/ '+STAGES[stage(q.g)+1]:' · estágio máximo'}\n`+(o?`${names[1-me]}: ${n(Math.hypot(o.x-p.x,o.z-p.z))} m · vida ${n(o.h)}`:'Aguardando jogador…')+
-`\n${map.name(biome)} · X ${n(p.x)} Z ${n(p.z)}\n${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${WEATHER[W.wx].n}`+
-`\n`+(solo?'':`Sala ${code} · `)+(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':solo?'Modo solo':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Aberta'):Date.now()-got>3000?'Reconectando…':'Conectado')+(modelProblems()?'\n'+modelProblems():'')+(!host&&net.q.length>=MAXQ?'\nFila de ações cheia: aguarde a conexão.':'')+(water?'\nÁgua ao alcance: toque em Comer/Beber.':'')+(q.h<=0?'\nVocê morreu. Toque em Comer/Beber para renascer.':'');
-$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a'],['folego','Fôlego',q.e,'#a5d66d'],['cresc','Crescimento p/ '+STAGES[Math.min(3,stage(q.g)+1)],stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(([ic,l,v,c])=>`<div title="${l} ${n(v)}%">${icon(ic)}<i><b style="width:${n(Math.max(0,Math.min(100,v)))}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
+// painel resumido (item 5): título, progresso+companheiro, lugar/hora/clima;
+// sala/status só no multiplayer ou quando há problema; coordenadas ficam no mapa
+const prog=stg<3?'faltam '+Math.ceil((stg+1)*25-q.g)+' p/ '+STAGES[stg+1]:'estágio máximo';
+const comp=o?esc(names[1-me])+' '+n(Math.hypot(o.x-p.x,o.z-p.z))+' m · vida '+n(o.h):'Aguardando jogador…';
+const status=solo?'':(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Sala aberta'):Date.now()-got>3000?'Reconectando…':'Conectado');
+const alertas=[modelProblems(),!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
+ water?'Água ao alcance: toque em Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
+$('st').innerHTML=`<div class="st-title">${esc(SP[q.k].n)} · ${age} ${n(q.g)}%</div>`+
+`<div>${prog} · ${comp}</div><div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`+
+(solo?'':`<div class="st-status">Sala ${esc(code)} · ${status}</div>`)+
+alertas.map(a=>`<div class="st-alert">${esc(a)}</div>`).join('');
+const pct=v=>n(Math.max(0,Math.min(100,v)));
+const bar=([ic,l,v,c])=>`<div class="bar" title="${l} ${pct(v)}%">${icon(ic)}<span>${l}</span><i><b style="width:${pct(v)}%;background:${v<20?'#ff5a3c':c}"></b></i><em>${pct(v)}%</em></div>`;
+const mini=([ic,l,v,c])=>`<div title="${l} ${pct(v)}%"><label>${icon(ic)}${l}</label><i><b style="width:${pct(v)}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`;
+const al=alerts(q);
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a']].map(bar).join('')+
+`<div class="mini">${[['folego','Fôlego',q.e,'#a5d66d'],['cresc',stg<3?'p/ '+STAGES[stg+1]:'Crescido',stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(mini).join('')}</div>`+
+(al.length?`<em class="alerts">${esc(al.join(' · '))}</em>`:'');
 $('found').textContent=foundT>0?found:'';
 const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
 const ev=eventInfo(W),qq=q.q;
-$('quest').innerHTML=(qq?'Objetivo: '+(qq.kind=='explore'?'Explore: ':'')+qq.text+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'')+
-(ev?`<small>Evento: ${ev.n} — ${ev.txt} · ${wayTo(ev)} · ${Math.ceil(ev.t/60)} min</small>`:'')}
+// cadeia de missões (item 7): passo atual no resumo; T-Rex/ninho com
+// direção, distância e estado (ovos) sempre visíveis numa linha
+const qTxt=qq?(qq.chain?'Missão '+((q.qs||0)+1)+'/7: ':'Objetivo: ')+(qq.kind=='explore'?'Explore: ':'')+objectiveText(qq)+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'';
+const eTxt=!ev?'':ev.k=='trex'?'⚠ T-Rex se aproximando · '+wayTo(ev)+' · fuja ou se prepare':
+ev.k=='ninho'?'Ninho em perigo: ovos '+(ev.eggs??3)+'/3 · '+wayTo(ev)+' · '+Math.ceil(ev.t)+' s':
+'Evento: '+ev.n+' — '+ev.txt+' · '+wayTo(ev)+' · '+Math.ceil(ev.t/60)+' min';
+$('quest').classList.toggle('danger',ev?.k=='trex');
+const html=(qTxt?`<span class="q-main">${esc(qTxt)}</span>`:'')+(eTxt?`<small>${esc(eTxt)}</small>`:'')+
+ ((qTxt||eTxt)?'<span class="q-more" aria-hidden="true">⌄</span>':'');
+// só reescreve quando muda (direção/distância mudam andando): mede se cortou
+// para mostrar a setinha; texto completo fica no title/aria-label e ao tocar
+if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
+ const full=[qTxt,eTxt].filter(Boolean).join('. ');
+ el.title=full;el.setAttribute('aria-label',full?full+'. Toque para expandir ou recolher.':'Objetivo');
+ el.classList.toggle('trunc',[...el.querySelectorAll('.q-main,small')].some(x=>x.scrollHeight>x.clientHeight+1))}}
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
 const p=host?W.p[0]:mine,view=QUALITY[quality].view;
@@ -175,15 +212,27 @@ W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.al
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
 {const qq=W.p[me],ev=eventInfo(W);
-if(qq){if(lastQc===null)lastQc=qq.qc||0;else if((qq.qc||0)>lastQc){lastQc=qq.qc;
+if(qq){if(lastEvo===null)lastEvo=qq.evo||0;
+else if((qq.evo||0)>lastEvo){lastEvo=qq.evo;lastQc=qq.qc||0; // crescer: celebração maior
+found=qq.qmsg||'Você cresceu!';foundT=7;uiSound('evo');voice(qq.k,'chamada',p,p,.5);
+navigator.vibrate?.([60,50,60,50,120]);
+const sc=Math.max(1.2,SP[qq.k].len*.3);
+particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',sc,64);
+particles.burst(p.x,H(p.x,p.z)+2.2,p.z,'spark',sc*.8,40);
+particles.burst(p.x,H(p.x,p.z)+.4,p.z,'leaf',sc,22)}
+else if(lastQc===null)lastQc=qq.qc||0;else if((qq.qc||0)>lastQc){lastQc=qq.qc;
 found=qq.qmsg||'Objetivo cumprido!';foundT=5;uiSound('win');navigator.vibrate?.([40,60,40]);
 particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',Math.max(1,SP[qq.k].len*.22),42)}}
 if(lastEv===null)lastEv=W.ev?.id||0;else if(ev&&ev.id>lastEv){lastEv=ev.id;
-found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
-sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,bolt:W.bolt,meId:'p'+me});
+if(ev.k=='trex'){found='⚠ Rugido distante… um T-Rex vem nesta direção!';foundT=7;
+uiSound('alarm');voice(3,'longa',{x:ev.x,z:ev.z},p,.85);navigator.vibrate?.([90,60,90])}
+else if(ev.k=='ninho'){found='Ninho em perigo! Predadores rondam os ovos — defenda o ninho.';foundT=7;
+uiSound('ok');navigator.vibrate?.([50,50,50])}
+else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
+sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
-foundT-=dt;const f=map.explore(p.x,p.z);if(f){found='Descoberto: '+f;foundT=4}if(o&&!o.off)map.explore(o.x,o.z);
+foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off) // descoberta nao atropela banner frescomap.explore(o.x,o.z);
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);
 // resolução adaptativa

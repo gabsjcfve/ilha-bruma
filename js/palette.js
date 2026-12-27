@@ -4,15 +4,31 @@ export const TERRAIN={sea:0x9db38a,beach:0xf2d492,swamp:0x5d7a3a,river:0x5da24a,
 rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,trail:0xc2a06b};
 export const FOLIAGE={bark:0x7a5a3e,bark2:0x8f7050,dark:0x5d4630,leaf:0x58a83c,leaf2:0x3e8a3a,
 leaf3:0x86c93f,dry:0xb39a55,stone:0x9a958c,moss:0x5da244};
-// tint multiplicativo + brilho próprio por espécie (índice = pose.js SPECIES):
-// Velociraptor, Parasaurolophus, Triceratops, Trex, Stegosaurus, Apatosaurus
+// Pintura forte por espécie (índice = pose.js SPECIES): Velociraptor,
+// Parasaurolophus, Triceratops, Trex, Stegosaurus, Apatosaurus.
+// Os FBX Quaternius (CC0) têm materiais chapados por nome (Brown, LightBrown,
+// Black, Red, Purple, DarkBrown…): pintamos por papel, sem textura externa.
+// rim = luz de borda barata no shader (models.js); mark = faixas/manchas
+// procedurais no dorso; emissive baixo só para não apagar na sombra.
 export const SPECIES_STYLE=[
-{tint:[1.6,1.25,.85],emissive:0x40200a}, // raptor quente, destaca do verde
-{tint:[.8,1.15,1.55],emissive:0x0a2c40},  // para azul-céu
-{tint:[1.55,1.2,.7],emissive:0x402a06},  // trike âmbar
-{tint:[1.65,.9,.7],emissive:0x421206},  // trex ferrugem
-{tint:[.95,1.35,.85],emissive:0x123a16},  // stego verde-vivo
-{tint:[.88,1.05,1.55],emissive:0x102244}]; // apato azul-ardósia
+{body:0xd96a26,light:0xf2d49b,dark:0x7a3b16,accent:0xc93b2e,rim:0xffd9a0,mark:0x5f2d12,emissive:0x1c0d03,rimStrength:.75,markStrength:.42,markFreq:26,markKind:0}, // raptor laranja, faixas
+{body:0x3577c8,light:0xbfe3f2,dark:0x1d4e79,accent:0xff7a45,rim:0xbfe6ff,mark:0x173f66,emissive:0x04101e,rimStrength:.7,markStrength:.34,markFreq:20,markKind:0}, // para azul, crista coral
+{body:0x9350b8,light:0xf2dfae,dark:0x5b3578,accent:0xc98a2d,rim:0xe6c8ff,mark:0x4a2a66,emissive:0x12081e,rimStrength:.7,markStrength:.3,markFreq:15,markKind:1,roles:{purple:'body',brown:'accent'}}, // trike roxo (Purple é o corpo), chifres ocre, manchas
+{body:0xb34a2e,light:0xe8b07a,dark:0x6e2a18,accent:0xd92b2b,rim:0xffc49a,mark:0x571f10,emissive:0x1c0703,rimStrength:.72,markStrength:.38,markFreq:17,markKind:0}, // trex ferrugem, faixas
+{body:0x4da653,light:0xd8e6a3,dark:0x2c6e3e,accent:0xe07b2a,rim:0xd8ffb0,mark:0x245c31,emissive:0x061806,rimStrength:.68,markStrength:.3,markFreq:13,markKind:1,roles:{darkbrown:'body',brown:'accent'}}, // stego verde (DarkBrown é o corpo), placas laranja (Brown)
+{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.66,markStrength:.28,markFreq:11,markKind:1}]; // apato azul-ardósia, manchas
+// papel do material do FBX pelo nome (puro, testável): olhos/garras pretos,
+// boca/crista/gola no destaque, barriga clara, resto corpo.
+export function materialRole(style,name=''){
+ const n=String(name).toLowerCase().replace(/[^a-z]/g,'');
+ if(style?.roles?.[n])return style.roles[n];
+ if(n.includes('black'))return'black';
+ if(n.includes('red')||n.includes('purple'))return'accent';
+ if(n.includes('dark'))return'dark';
+ if(n.includes('light')||n=='material')return'light';
+ return'body'}
+export const speciesPaint=(k,name)=>{const st=SPECIES_STYLE[k],role=materialRole(st,name);
+ return{role,color:role=='black'?0x17110c:st[role]}};
 // céu por horário: noite legível, amanhecer rosado, meio-dia azul vivo, pôr do sol laranja/roxo
 export const SKY={
 night:{zen:0x14264d,hor:0x2c4066},dawn:{zen:0x5a6fb8,hor:0xffb37a},
@@ -27,3 +43,53 @@ return{zen:mixHex(SKY[a].zen,SKY[b].zen,k),hor:mixHex(SKY[a].hor,SKY[b].hor,k)}}
 return{zen:SKY.night.zen,hor:SKY.night.hor}}
 export const saturation=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
 return mx? (mx-mn)/mx:0};
+// Vegetação baixa modelada (melhorias-2 item 2): teto de altura local por
+// tipo (antes da escala .65–1,4 de world.plants) e encolhimento perto do
+// jogador, para nunca tapar o dinossauro — nem o filhote (olho ~0,9 m).
+// shrink = fração da altura mantida colado no jogador (1 = não encolhe);
+// o shader em scenery.js interpola com smoothstep(1,4 → 6 m), igual aqui.
+export const PLANT_SCALE_MAX=1.4;
+export const VEG={
+grass:{maxH:.58,shrink:.45,blades:12},
+flower:{maxH:.72,shrink:.5,petals:6,heads:5},
+fern:{maxH:.68,shrink:.55,fronds:15},
+bush:{maxH:.88,shrink:.55,layers:5},
+broad:{maxH:.82,shrink:.6,leaves:7},
+reeds:{maxH:1.9,shrink:.55},
+shore:{maxH:.5,shrink:.6},
+food:{maxH:1.15,shrink:.7,layers:5},
+lily:{maxH:.22,shrink:1},roots:{maxH:.5,shrink:1},litter:{maxH:.08,shrink:1},
+twigs:{maxH:.25,shrink:1},pebbles:{maxH:.3,shrink:1}};
+export const FLOWER_COLORS=[0xff5f9e,0xffd23e,0xa855f7,0xff7a45,0xffffff];
+export const GRASS_COLORS=[0x7fbf3a,0x9ccf4a,0x5da83e,0xb5d95e,0x6cb84a];
+export function vegNearFactor(kind,d){const m=VEG[kind];if(!m||m.shrink>=1)return 1;
+const t=Math.min(1,Math.max(0,(d-1.4)/4.6)),s=t*t*(3-2*t);
+return m.shrink+(1-m.shrink)*s}
+export const vegWorldHeight=(kind,scale=PLANT_SCALE_MAX,d=1e9)=>
+VEG[kind].maxH*scale*vegNearFactor(kind,d);
+// Mundo modelado (melhorias-2 item 3): variantes de silhueta por tipo de
+// sólido (geometrias em js/flora.js), cor/escala por bioma e água.
+// Tudo puro e determinístico: a variante sai do tint já gerado pela seed,
+// sem mudar posição, colisão nem distribuição dos sólidos existentes.
+export const SOLID_VARIANTS={tall:3,tall2:3,ancient:1,small:3,palm:2,araucaria:2,
+swamp:2,dead:2,fallen:2,cycad:2,rock:3,rock2:2,spire:2,bones:2,nest:2};
+export const variantOf=(kind,tint=0)=>{const n=SOLID_VARIANTS[kind]||1;
+return Math.min(n-1,Math.floor(((tint%1)+1)%1*n))};
+// multiplicador RGB da instância: mata escura/azulada, planície dourada,
+// pântano musgoso, serra fria, praia clara; pedra ganha tom quente/frio.
+const BIOME_TINT={jungle:[.82,1.02,.8],forest:[.95,1.05,.88],clearing:[1.08,1.1,.82],
+plain:[1.18,1.08,.72],river:[.92,1.08,.95],swamp:[.78,.95,.68],mountain:[.88,.98,1.08],
+rocky:[1.12,1,.85],beach:[1.2,1.12,.9],cave:[.8,.82,.9],sea:[1,1,1]};
+export function solidTint(kind,biome,tint=0){const b=BIOME_TINT[biome]||[1,1,1];
+const v=((tint*7)%1),w=((tint*13)%1),rock=kind=='rock'||kind=='rock2'||kind=='spire';
+const base=kind=='bones'||kind=='nest'?[.96+v*.1,.93+tint*.08,.86+w*.1]
+:rock?[.82+v*.45,.8+tint*.32,.78+w*.36]:[.74+v*.5,.86+tint*.34,.68+w*.42];
+return[base[0]*b[0],base[1]*b[1],base[2]*b[2]]}
+// escala não uniforme + inclinação leve: mesma árvore, silhuetas distintas.
+// Pedra/tronco caído/osso/ninho não inclinam (ficariam enterrados/flutuando).
+export function solidShape(kind,tint=0){const a=((tint*5)%1),b=((tint*11)%1);
+const flat=kind=='fallen'||kind=='bones'||kind=='nest';
+return{w:.82+a*.42,h:.84+b*.48,lean:flat?0:(a-.5)*.07}}
+// água: raso turquesa translúcido, fundo azul, pântano turvo, espuma branca
+export const WATER={shallow:0x2fd4c4,mid:0x1595b8,deep:0x0b4f86,swamp:0x4a6428,
+foam:0xffffff,alphaShallow:.5,alphaDeep:.94};
