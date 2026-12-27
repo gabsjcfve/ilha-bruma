@@ -9,7 +9,9 @@ import {createAtmosphere} from './atmosphere.js';
 import {createMap} from './map.js';
 import {WEATHER} from './weather.js';
 import {Host,Guest,fresh,MAXQ} from './net.js';
-import {cfg,initUI,toggleCfg} from './ui.js';
+import {cfg,initUI,toggleCfg,initSpeciesMenu} from './ui.js';
+import {icon} from './icons.js';
+import {createPreview} from './preview.js';
 import {initAudio,sfx,volume,uiSound} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
@@ -71,7 +73,7 @@ $('cod').value=new URLSearchParams(location.search).get('sala')||'';
 // controles
 let ax=0,ay=0,rawX=0,rawY=0,run=0,jid,au;const keys={};
 const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5)});let yaw=0,pitch=.35;
-function start(){if(on)return;on=true;say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake()}
+function start(){if(on)return;on=true;preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake()}
 const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catch(()=>{});document.addEventListener('visibilitychange',awake);
 R.domElement.addEventListener('webglcontextlost',()=>save());
 // chamada vocal: disparada pelo contador sincronizado p.call dentro de audio.sfx (sem duplicar)
@@ -97,7 +99,7 @@ onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'ca
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
 function faro(){const p=host?W.p[0]:mine,near=l=>l.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0];
-const way=t=>t?'⬆↖⬅↙⬇↘➡↗'[((Math.round((Math.atan2(t[0]-p.x,t[1]-p.z)-yaw)/.785)%8)+8)%8]+' '+Math.round(Math.hypot(t[0]-p.x,t[1]-p.z))+' m':'longe';
+const way=t=>t?['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t[0]-p.x,t[1]-p.z)-yaw)/.785)%8)+8)%8]+' '+Math.round(Math.hypot(t[0]-p.x,t[1]-p.z))+' m':'longe';
 const water=[];for(let r=4;r<200&&!water.length;r+=6)for(let a=0;a<6.28;a+=.3){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(env_.drink({...p,x,z}))water.push([x,z])}
 const food=SP[p.k].meat?W.a.filter(a=>a.h<=0?a.m>0:SP[a.k].len<=SP[p.k].len*1.7).map(a=>[a.x,a.z]):world.bushes.filter((b,i)=>W.b[i]>0);
 found=`Água ${way(water[0])} · Comida ${way(near(food))}`;foundT=6}
@@ -106,6 +108,10 @@ $('map').onpointerdown=toggleMap;
 // iPhone só libera o som depois de um toque
 addEventListener('pointerdown',()=>au?.resume());
 $('q').onchange=()=>setQuality($('q').value);setQuality(quality);initUI(()=>quality,setQuality,volume);
+// menu: preview 3D da espécie (só no menu; para ao jogar) com fallback elegante
+const preview=createPreview($('preview'),st=>{const m=$('preview-msg');
+m.textContent=st=='ok'?'':st=='erro'?'Prévia 3D indisponível neste aparelho — a escolha continua valendo.':'Carregando dinossauro…'});
+initSpeciesMenu(k=>preview.show(k));preview.show(+$('sp').value||0);
 function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;if(!host)mine.jump=Math.max(0,(mine.jump||0)-dt);
 ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
 let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
@@ -152,7 +158,7 @@ const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
 $('st').textContent=`${SP[q.k].n} · ${age} ${n(q.g)}%\n`+(o?`${names[1-me]}: ${n(Math.hypot(o.x-p.x,o.z-p.z))} m · vida ${n(o.h)}`:'Aguardando jogador…')+
 `\n${map.name(biome)} · X ${n(p.x)} Z ${n(p.z)}\n${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${WEATHER[W.wx].n}`+
 `\n`+(solo?'':`Sala ${code} · `)+(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':solo?'Modo solo':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Aberta'):Date.now()-got>3000?'Reconectando…':'Conectado')+(modelProblems()?'\n'+modelProblems():'')+(!host&&net.q.length>=MAXQ?'\nFila de ações cheia: aguarde a conexão.':'')+(water?'\nÁgua ao alcance: toque em Comer/Beber.':'')+(q.h<=0?'\nVocê morreu. Toque em Comer/Beber para renascer.':'');
-$('bars').innerHTML=[['Vida',q.h],['Fome',q.f],['Sede',q.w],['Energia',q.en??100],['Fôlego',q.e],['Cresc.',q.g],['Corpo',100-Math.max(0,...Object.values(q.inj||{}))]].map(([l,v])=>`<div>${l}<i><b style="width:${n(v)}%;background:${v<20&&l!='Cresc.'?'#e0604a':'#a9c27f'}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a'],['folego','Fôlego',q.e,'#a5d66d'],['cresc','Crescimento',q.g,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(([ic,l,v,c])=>`<div title="${l} ${n(v)}%">${icon(ic)}<i><b style="width:${n(Math.max(0,Math.min(100,v)))}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`).join('')+`<em>${alerts(q).join(' · ')}</em>`;
 $('found').textContent=foundT>0?found:''}
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
@@ -171,7 +177,7 @@ if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o
 R.render(S,C);
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,particles,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,particles,preview,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

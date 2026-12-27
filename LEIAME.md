@@ -112,3 +112,14 @@ escalado por qualidade), reações de dano (recuo + flash), comer, beber e
 descansar com ritmos próprios. Clipe Jump aproveitado: botão Pular ou Espaço
 (custa fôlego), arco visual sincronizado pelo estado no multiplayer; animais
 pulam de susto ao entrar em fuga. Teste: node testes/test-anim.mjs.
+
+## Melhorias Fase 4 — interface (branch melhorias)
+Ícones próprios em SVG inline (js/icons.js) no lugar dos emojis, em HUD, menu
+e ajustes. HUD menor e organizado: barras com ícone e cor por atributo,
+bússola arredondada, botões de polegar com rótulo, áreas seguras (notch),
+retrato e paisagem. Menu inicial novo com a identidade da paleta da Fase 2 e
+escolha de dinossauro em 3D: preview girando do modelo real da espécie
+(js/preview.js, um modelo por vez, para e libera ao jogar; fallback se o
+modelo falhar), nome, dieta, descrição e atributos. Ajustes e mapa com a
+mesma identidade; volumes, gráficos, código de sala e saves preservados.
+Teste: node testes/test-ui.mjs.

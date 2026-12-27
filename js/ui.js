@@ -1,10 +1,43 @@
+// Interface: ícones próprios (js/icons.js), menu de espécies e ajustes.
+// Fase 4: sem emojis; volumes/gráficos da 1.2 preservados.
+import {icon,SPECIES_INFO} from './icons.js';
 const $=i=>document.getElementById(i);
 export const cfg={dist:1,sens:1,size:1,dead:.1,vol:.8,volAmb:.8,volDino:.9,volFx:.9,volUi:.7};
 try{Object.assign(cfg,JSON.parse(localStorage['bruma-cfg']))}catch{}
 const apply=()=>document.documentElement.style.setProperty('--s',cfg.size);
+const label=(id,ic,text)=>{const b=$(id);if(b)b.innerHTML=icon(ic)+`<span>${text}</span>`};
+// menu: cartões de espécie sincronizados com o <select id=sp> (fonte do jogo)
+export function initSpeciesMenu(onPick){
+const sel=$('sp'),cards=$('sp-cards');if(!sel||!cards)return;
+cards.innerHTML=SPECIES_INFO.map((s,i)=>
+`<button type="button" class="sp-card" role="option" data-k="${i}" aria-label="${s.n}, ${s.dieta}">${s.n}<small>${s.dieta}</small></button>`).join('');
+const stat=(n,v)=>`<div><b>${n}</b><i><em style="width:${v*20}%"></em></i></div>`;
+function pick(k,fire=true){k=((k%6)+6)%6;sel.value=String(k);const s=SPECIES_INFO[k];
+$('sp-name').textContent=s.n;$('sp-tag').textContent=s.tag;$('sp-desc').textContent=s.desc;
+const chip=$('sp-dieta');chip.textContent=s.dieta;chip.classList.toggle('herb',s.dieta=='Herbívoro');
+$('sp-stats').innerHTML=stat('Velocidade',s.vel)+stat('Força',s.forca)+stat('Vida',s.vida);
+for(const c of cards.children){const on=+c.dataset.k==k;c.classList.toggle('sel',on);c.setAttribute('aria-selected',on)}
+if(fire)onPick?.(k)}
+cards.onclick=e=>{const c=e.target.closest('.sp-card');if(c)pick(+c.dataset.k)};
+$('sp-prev').onclick=()=>pick(+sel.value-1);
+$('sp-next').onclick=()=>pick(+sel.value+1);
+pick(+sel.value||0,false);
+return pick}
 export function initUI(quality,setQuality,volume){
-for(const b of document.querySelectorAll('#bt button')){const i={sair:'🚪',share:'✉️',call:'📣',map:'🗺️',cfg:'⚙️',rest:'💤',use:'🍖',run:'🏃',atk:'🦷',faro:'👃',jump:'⬆️'}[b.dataset.a];b.innerHTML=`<span>${i}</span>${b.textContent}`}
-const p=$('cfg');p.innerHTML=[['vol','Volume geral (0 desliga)',0,1],['volAmb','Ambiente',0,1],['volDino','Dinossauros',0,1],['volFx','Efeitos',0,1],['volUi','Interface',0,1],['dist','Distância da câmera',.7,1.6],['sens','Sensibilidade da câmera',.4,2],['size','Tamanho dos controles',.85,1.15],['dead','Zona morta do joystick',0,.3]].map(([k,n,a,b])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${cfg[k]}"></label>`).join('')+'<label>Gráficos<select id="q2"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label><button id="fs">⛶ Tela cheia</button> <button id="ok">Fechar</button>';
+for(const b of document.querySelectorAll('#bt button'))
+ b.innerHTML=icon(b.dataset.a)+`<span class="lbl">${b.textContent}</span>`;
+label('solo','solo','Jogar sozinho (com bots)');
+label('criar','criar','Criar sala');
+label('entrar','entrar','Entrar na sala');
+label('retomar','retomar','Retomar minha sala (salva neste aparelho, 6 h)');
+label('inst','inst','Instalar app');
+const tela=$('tela');if(tela)tela.innerHTML=icon('full');
+const p=$('cfg');p.innerHTML=`<h2>${icon('cfg')}Ajustes</h2>`+
+[['vol','Volume geral (0 desliga)',0,1],['volAmb','Ambiente',0,1],['volDino','Dinossauros',0,1],['volFx','Efeitos',0,1],['volUi','Interface',0,1],['dist','Distância da câmera',.7,1.6],['sens','Sensibilidade da câmera',.4,2],['size','Tamanho dos controles',.85,1.15],['dead','Zona morta do joystick',0,.3]].map(([k,n,a,b])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${cfg[k]}"></label>`).join('')+
+`<label>Gráficos<select id="q2"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label><div class="cfg-foot"><button id="fs">${icon('full')}Tela cheia</button><button id="ok">${icon('fechar')}Fechar</button></div>`;
 p.oninput=e=>{const k=e.target.dataset.k;if(!k)return;cfg[k]=+e.target.value;apply();volume();try{localStorage['bruma-cfg']=JSON.stringify(cfg)}catch{}};
-$('q2').value=quality();$('q2').onchange=e=>setQuality(e.target.value);$('fs').hidden=!document.documentElement.requestFullscreen;$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();$('ok').onclick=()=>p.style.display='none';apply()}
+$('q2').value=quality();$('q2').onchange=e=>setQuality(e.target.value);
+$('fs').hidden=!document.documentElement.requestFullscreen;
+$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('ok').onclick=()=>p.style.display='none';apply()}
 export const toggleCfg=()=>{const s=$('cfg').style;s.display=s.display=='block'?'none':'block'};
