@@ -248,6 +248,12 @@ export function voice(k,kind,pos=null,me=null,peak=.5){
 export const call=(k,pos,me)=>voice(k,'chamada',pos,me,.55);
 export function uiSound(kind='click'){if(!au)return;
 if(kind=='win'){[587.33,739.99,880,1174.66].forEach((f,i)=>tone({f0:f,f1:f,dur:.34,peak:.12,type:'triangle',busName:'ui',delay:i*.11}));return}
+if(kind=='evo'){ // fanfarra de crescimento: sobe, segura e resolve com colchão
+[392,523.25,659.25,783.99,1046.5].forEach((f,i)=>tone({f0:f,f1:f,dur:.55,peak:.13,type:'triangle',busName:'ui',delay:i*.13}));
+tone({f0:130.81,f1:130.81,dur:1.1,peak:.07,type:'sine',busName:'ui'});
+tone({f0:1567.98,f1:1567.98,dur:.7,peak:.05,type:'sine',busName:'ui',delay:.52});return}
+if(kind=='alarm'){ // pulso grave de aviso (chegada do T-Rex), sem estridência
+[0,.42].forEach(d=>tone({f0:98,f1:65.4,dur:.38,peak:.16,type:'sine',busName:'ui',delay:d,attack:.015}));return}
  tone({f0:kind=='ok'?880:620,f1:kind=='ok'?1170:520,dur:.09,peak:.1,type:'triangle',busName:'ui'})}
 function thunder(near=1){if(!au)return;const delay=.3+rnd(1.2),muffle=1-near;
  // estalo só de perto; de longe (ou na caverna) sobra o ronco grave

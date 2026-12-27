@@ -287,3 +287,26 @@ dor/ameaça/alerta/chamada, volumes suaves sem estalo. Medição offline
 pico, pior caso (6 chamadas + mordida + chuva + trovão) -3 dB, sem
 clipar. Cache do PWA: bruma-1.3.1-item6. Teste:
 node testes/test-audio.mjs (73 verificações).
+
+## Melhorias-2 Item 7 — diversão (branch melhorias-2)
+Chegada do T-Rex: evento de tensão com rugido distante posicional, pulso
+grave de aviso, banner e linha vermelha no HUD com direção/distância ao
+vivo. Usa um T-Rex existente longe dos jogadores (ou um morto renascendo
+longe, em chão válido) e conduz a aproximação na simulação — investiga de
+longe, espreita no meio, caça normal de perto; se todos os T-Rex já estão
+perto, o evento não entra (sem spawn injusto). Ninho em perigo: usa os
+ninhos do mundo (item 3) perto o bastante para alcançar; 2 raptores rumam
+aos ovos (3), segunda onda leve depois, jogador guardando pausa o ataque,
+predador que apanha foge, sucesso recompensa com conquista "Guardião do
+ninho" e falha não pune. Eventos antigos evoluem: sem repetir o mesmo em
+seguida, lua cheia revigora quem descansa, derrubar o alfa (ou o T-Rex do
+evento) recompensa; migração/frutas/lago seguem com efeito real. Missões
+em cadeia de 7 passos por capítulo (explorar → beber → comer/caçar →
+crescer → companheiro → defender → sobreviver à noite), um de cada vez no
+HUD resumido ("Missão 3/7"), necessidade urgente interrompe sem avançar a
+cadeia, capítulo completo dá bônus e conquista. Crescer de estágio celebra
+maior: banner, fanfarra própria, chamada da espécie, três rajadas de
+partículas e vibração, registrado em conquista. Tudo no estado oficial do
+anfitrião (iguais nos dois aparelhos); snapshot enxugado (a IA interna não
+viaja: ~5,1 KB no teste do mundo), save antigo sem os campos novos válido,
+bot fora das missões. Teste: node testes/test-fun.mjs (13 verificações).

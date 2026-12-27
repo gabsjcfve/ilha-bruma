@@ -3,7 +3,7 @@ import {makeDino,animate,modelProblems} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
-import {eventInfo} from './quests.js';
+import {eventInfo,objectiveText} from './quests.js';
 import {newW,sim,env,maxSpeed,LIMIT,VERSION} from './sim.js';
 import {createScenery,QUALITY} from './scenery.js';
 import {createAtmosphere} from './atmosphere.js';
@@ -13,7 +13,7 @@ import {Host,Guest,fresh,MAXQ} from './net.js';
 import {cfg,initUI,toggleCfg,initSpeciesMenu} from './ui.js';
 import {icon} from './icons.js';
 import {createPreview} from './preview.js';
-import {initAudio,sfx,volume,uiSound} from './audio.js';
+import {initAudio,sfx,volume,uiSound,voice} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
@@ -122,7 +122,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -187,8 +187,13 @@ $('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d']
 $('found').textContent=foundT>0?found:'';
 const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
 const ev=eventInfo(W),qq=q.q;
-const qTxt=qq?'Objetivo: '+(qq.kind=='explore'?'Explore: ':'')+qq.text+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'';
-const eTxt=ev?'Evento: '+ev.n+' — '+ev.txt+' · '+wayTo(ev)+' · '+Math.ceil(ev.t/60)+' min':'';
+// cadeia de missões (item 7): passo atual no resumo; T-Rex/ninho com
+// direção, distância e estado (ovos) sempre visíveis numa linha
+const qTxt=qq?(qq.chain?'Missão '+((q.qs||0)+1)+'/7: ':'Objetivo: ')+(qq.kind=='explore'?'Explore: ':'')+objectiveText(qq)+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'';
+const eTxt=!ev?'':ev.k=='trex'?'⚠ T-Rex se aproximando · '+wayTo(ev)+' · fuja ou se prepare':
+ev.k=='ninho'?'Ninho em perigo: ovos '+(ev.eggs??3)+'/3 · '+wayTo(ev)+' · '+Math.ceil(ev.t)+' s':
+'Evento: '+ev.n+' — '+ev.txt+' · '+wayTo(ev)+' · '+Math.ceil(ev.t/60)+' min';
+$('quest').classList.toggle('danger',ev?.k=='trex');
 const html=(qTxt?`<span class="q-main">${esc(qTxt)}</span>`:'')+(eTxt?`<small>${esc(eTxt)}</small>`:'')+
  ((qTxt||eTxt)?'<span class="q-more" aria-hidden="true">⌄</span>':'');
 // só reescreve quando muda (direção/distância mudam andando): mede se cortou
@@ -207,15 +212,27 @@ W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.al
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
 {const qq=W.p[me],ev=eventInfo(W);
-if(qq){if(lastQc===null)lastQc=qq.qc||0;else if((qq.qc||0)>lastQc){lastQc=qq.qc;
+if(qq){if(lastEvo===null)lastEvo=qq.evo||0;
+else if((qq.evo||0)>lastEvo){lastEvo=qq.evo;lastQc=qq.qc||0; // crescer: celebração maior
+found=qq.qmsg||'Você cresceu!';foundT=7;uiSound('evo');voice(qq.k,'chamada',p,p,.5);
+navigator.vibrate?.([60,50,60,50,120]);
+const sc=Math.max(1.2,SP[qq.k].len*.3);
+particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',sc,64);
+particles.burst(p.x,H(p.x,p.z)+2.2,p.z,'spark',sc*.8,40);
+particles.burst(p.x,H(p.x,p.z)+.4,p.z,'leaf',sc,22)}
+else if(lastQc===null)lastQc=qq.qc||0;else if((qq.qc||0)>lastQc){lastQc=qq.qc;
 found=qq.qmsg||'Objetivo cumprido!';foundT=5;uiSound('win');navigator.vibrate?.([40,60,40]);
 particles.burst(p.x,H(p.x,p.z)+1,p.z,'spark',Math.max(1,SP[qq.k].len*.22),42)}}
 if(lastEv===null)lastEv=W.ev?.id||0;else if(ev&&ev.id>lastEv){lastEv=ev.id;
-found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
+if(ev.k=='trex'){found='⚠ Rugido distante… um T-Rex vem nesta direção!';foundT=7;
+uiSound('alarm');voice(3,'longa',{x:ev.x,z:ev.z},p,.85);navigator.vibrate?.([90,60,90])}
+else if(ev.k=='ninho'){found='Ninho em perigo! Predadores rondam os ovos — defenda o ninho.';foundT=7;
+uiSound('ok');navigator.vibrate?.([50,50,50])}
+else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
-foundT-=dt;const f=map.explore(p.x,p.z);if(f){found='Descoberto: '+f;foundT=4}if(o&&!o.off)map.explore(o.x,o.z);
+foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4} // nao atropela banner fresco (evento/crescimento)if(o&&!o.off)map.explore(o.x,o.z);
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);
 // resolução adaptativa

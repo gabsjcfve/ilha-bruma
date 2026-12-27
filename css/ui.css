@@ -166,6 +166,8 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 #quest .q-more{display:none;color:var(--amber);font-size:11px;line-height:1}
 #quest.trunc .q-more{display:block}
 #quest.open .q-more{transform:rotate(180deg)}
+#quest.danger{border-color:#ff5a3ccc;background:#3a1410e6}
+#quest.danger small{color:#ffb59d}
 #map{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
  border:2px solid var(--amber);border-radius:16px;box-shadow:0 16px 48px #000a}
 #fx{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #0007;transition:box-shadow .2s}

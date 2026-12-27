@@ -6,7 +6,7 @@ export const reach=t=>2+SP[t.k].len*.3;
 // alcance de quem come + meia largura aproximada do corpo da carcaça
 export const carcass=(W,p)=>W.a.find(t=>t.h<=0&&t.m>0&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.15);
 export const P=k=>({k,x:k*4,z:-20,r:0,h:100,f:80,w:80,e:100,g:0,act:0,rest:0,call:0,tp:0,cd:0,off:false,en:100,tc:37,inj:{leg:0,body:0,head:0},bl:0,ec:0,dc:0,kind:'',ac:0,hurt:0,jump:0,jc:0,q:null,qn:0,qc:0});
-export function action(W,p,a,{drink,bush,clear}){const s=SP[p.k];if(p.h<=0){if(a=='use')Object.assign(p,P(p.k),{call:p.call,tp:p.tp+1,qn:p.qn||0,ach:p.ach||[],visited:p.visited||[]});return}
+export function action(W,p,a,{drink,bush,clear}){const s=SP[p.k];if(p.h<=0){if(a=='use')Object.assign(p,P(p.k),{call:p.call,tp:p.tp+1,qn:p.qn||0,qc:p.qc||0,qs:p.qs||0,qch:p.qch||0,evo:p.evo||0,ach:p.ach||[],visited:p.visited||[]});return}
 if(a=='rest')p.rest^=1;if(a=='call'){p.call++;p.loud=2}
 // pulo: arco visual sincronizado pelo estado (posição no chão segue a simulação)
 if(a=='jump'&&!(p.jump>0)&&p.e>5){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e-=6;p.rest=0}

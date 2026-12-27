@@ -35,6 +35,14 @@ const c=TRAITS[a.k],low=a.h<SP[a.k].hp*.45,set=(s,t,dir)=>{a.s=s;a.to=t?{x:t.x,z
 const near=live.filter(t=>t!==a&&t.id!==a.id&&t.h>0&&dist(a,t)<150).sort((p,q)=>dist(a,p)-dist(a,q));
 const mates=near.filter(t=>t.k===a.k&&t.g===undefined&&dist(a,t)<30),pack=c.pack?mates.length:0;
 const noticed=near.filter(t=>sees(world,W,a,t)||hears(a,t));
+// eventos conduzidos (item 7): T-Rex aproxima de verdade (investiga de
+// longe, espreita no meio, caça normal de perto); predador do ninho ruma
+// aos ovos e só desvia p/ brigar com quem chegar perto dele
+const preyP=live.filter(t=>t.g!==undefined&&t.h>0&&!t.off).sort((x,y)=>dist(a,x)-dist(a,y));
+if(a.trexEv&&preyP.length&&a.h>SP[a.k].hp*.25){const t=preyP[0],d=dist(a,t);
+if(d>55)return set('Investigating',t);if(d>26)return set('Stalking',t);a.hu=Math.max(a.hu||0,75)}
+if(a.nestEv&&W.ev?.k=='ninho'){const nest={x:W.ev.x,z:W.ev.z};
+if(!preyP.length||dist(a,preyP[0])>14)return set(dist(a,nest)>8?'Investigating':'Alert',nest)}
 const threat=noticed.find(t=>t.k!==a.k&&(c.meat?size(t)>size(a)*1.4:TRAITS[t.k].meat));
 if(threat){const d=dist(a,threat),brave=!c.meat&&!low&&c.power>=10&&size(threat)<size(a)*(1.2+(c.herd?mates.length*.2:0));
 if(c.alarm&&!(a.cry>0)){a.loud=2;a.cry=8}
