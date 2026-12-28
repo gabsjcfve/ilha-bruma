@@ -61,7 +61,7 @@ const B={
 // tronco/galho: lista de pontos e raios
 tube(pts,radii,sides,color,sway=0,tile='bark'){const rings=[];for(let i=0;i<pts.length;i++){const d=new T.Vector3().subVectors(pts[Math.min(i+1,pts.length-1)],pts[Math.max(i-1,0)]).normalize(),a=new T.Vector3(1,0,0);if(Math.abs(d.x)>.9)a.set(0,0,1);const x=a.cross(d).normalize(),z=new T.Vector3().crossVectors(d,x);const ring=[];
 for(let s=0;s<=sides;s++){const t=s/sides*6.283,n=x.clone().multiplyScalar(Math.cos(t)).addScaledVector(z,Math.sin(t)),wob=1+(hash(i,s%sides,5)-.5)*.25;
-ring.push(vert(pts[i].clone().addScaledVector(n,radii[i]*wob),n,tile=='solid'?SOLID:[UV.bark[0]+.01+.31*s/sides,UV.bark[1]+.02+.46*(i%2)],color,sway*i/pts.length))}rings.push(ring)}
+ring.push(vert(pts[i].clone().addScaledVector(n,radii[i]*wob),n,tile=='solid'?[SOLID[0]+(s/sides-.5)*.08,SOLID[1]+(i%2-.5)*.08]:[UV.bark[0]+.01+.31*s/sides,UV.bark[1]+.02+.46*(i%2)],color,sway*i/pts.length))}rings.push(ring)}
 for(let i=1;i<rings.length;i++)for(let s=0;s<sides;s++){const a=rings[i-1][s],b=rings[i-1][s+1],c=rings[i][s],d=rings[i][s+1];I.push(a,c,b,b,c,d)}},
 // placa texturizada: base, vetor largura, vetor altura
 card(base,right,up,tile,color,sway,normal,baseSway=sway){const[u,w]=UV[tile],n=normal||new T.Vector3().crossVectors(right,up).normalize();
@@ -84,8 +84,8 @@ for(let k=0;k<3;k++)I.push(vert(verts[i+k],n,[u+.02+.28*(k==1),w+.05+.4*(k==2)],
 ribbon(x,y,z,a,rows,color,sway){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x),
 n=new T.Vector3(-dir.x*.35,1,-dir.z*.35).normalize();let prev;
 rows.forEach(([d,h,w],i)=>{const t=i/(rows.length-1),c=new T.Vector3(x,y+h,z).addScaledVector(dir,d);
-const a0=vert(v.copy(c).addScaledVector(side,-w),n,[5/6,.02+t*.46],color,sway*t),
-a1=vert(v.copy(c).addScaledVector(side,w),n,[5/6,.02+t*.46],color,sway*t);
+const a0=vert(v.copy(c).addScaledVector(side,-w),n,[5/6-.035,.02+t*.46],color,sway*t),
+a1=vert(v.copy(c).addScaledVector(side,w),n,[5/6+.035,.02+t*.46],color,sway*t);
 if(prev)I.push(prev[0],prev[1],a1,prev[0],a1,a0);prev=[a0,a1]})},
 // lâmina de capim: base larga, ponta fina e caída para fora
 blade(x,z,a,h,w,lean,color,sway=.4,y0=-.04){B.ribbon(x,y0,z,a,
@@ -97,19 +97,19 @@ leafBlade(x,z,a,len,h,w,color,sway=.3){B.ribbon(x,-.03,z,a,
 petal(cx,cy,cz,a,r,color,lift=.04,sway=.3){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x),
 n=new T.Vector3(-dir.x*.3,1,-dir.z*.3).normalize(),c=new T.Vector3(cx,cy,cz);
 const b=vert(c,n,SOLID,color,sway),
-l=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,r*.44).add(new T.Vector3(0,lift*.45,0)),n,SOLID,color,sway),
-t=vert(v.copy(c).addScaledVector(dir,r).add(new T.Vector3(0,lift,0)),n,SOLID,color,sway),
-rr=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,-r*.44).add(new T.Vector3(0,lift*.45,0)),n,SOLID,color,sway);
+l=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,r*.44).add(new T.Vector3(0,lift*.45,0)),n,[SOLID[0]-.035,SOLID[1]+.02],color,sway),
+t=vert(v.copy(c).addScaledVector(dir,r).add(new T.Vector3(0,lift,0)),n,[SOLID[0],SOLID[1]+.045],color,sway),
+rr=vert(v.copy(c).addScaledVector(dir,r*.55).addScaledVector(side,-r*.44).add(new T.Vector3(0,lift*.45,0)),n,[SOLID[0]+.035,SOLID[1]+.02],color,sway);
 I.push(b,l,t,b,t,rr)},
 // disco com cúpula: centro da flor, folha de vitória-régia
 disc(cx,cy,cz,r,color,dome=.03,n=6,sway=.25){const up=new T.Vector3(0,1,0),c=vert(new T.Vector3(cx,cy+dome,cz),up,SOLID,color,sway),ring=[];
-for(let i=0;i<n;i++){const a=i/n*6.283;ring.push(vert(new T.Vector3(cx+Math.cos(a)*r,cy,cz+Math.sin(a)*r),up,SOLID,color,sway))}
+for(let i=0;i<n;i++){const a=i/n*6.283;ring.push(vert(new T.Vector3(cx+Math.cos(a)*r,cy,cz+Math.sin(a)*r),up,[SOLID[0]+Math.cos(a)*.04,SOLID[1]+Math.sin(a)*.04],color,sway))}
 for(let i=0;i<n;i++)I.push(c,ring[i],ring[(i+1)%n])},
 // baga/botão octaédrico facetado
 berry(x,y,z,rx,ry,rz,color,sway=.25){const pts=[[0,ry,0],[rx,0,0],[0,0,rz],[-rx,0,0],[0,0,-rz],[0,-ry,0]].map(q=>new T.Vector3(x+q[0],y+q[1],z+q[2]));
 for(const f of[[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]]){
 const n=new T.Vector3().subVectors(pts[f[1]],pts[f[0]]).cross(new T.Vector3().subVectors(pts[f[2]],pts[f[0]])).normalize();
-for(const k of f)I.push(vert(pts[k],n,SOLID,color,sway))}},
+for(const k of f)I.push(vert(pts[k],n,[SOLID[0]+(pts[k].x-x)*.12,SOLID[1]+(pts[k].z-z)*.12],color,sway))}},
 // caule fino modelado (flor, taboa)
 stem(x,z,h,lean,color,y0=-.04){B.tube([new T.Vector3(x,y0,z),new T.Vector3(x+lean*.4,y0+h*.55,z+lean*.2),
 new T.Vector3(x+lean,y0+h,z+lean*.3)],[.034,.027,.019],3,color,.3,'solid')},

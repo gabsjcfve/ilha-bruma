@@ -1,7 +1,7 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
-import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha,gradeAt} from './palette.js';
+import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha,gradeAt,twilightAt} from './palette.js';
 
 const C=h=>new T.Color(h);
 
@@ -136,21 +136,29 @@ zenith.value.set(env.zen);mid.value.set(env.mid);
 horizon.value.set(env.hor);groundC.value.set(env.ground);
 paintEnv(W.time,cl,rn,dir,env);
 // névoa por região
-const local=biome=='swamp'?.6:biome=='jungle'?.22:biome=='river'?.25:biome=='mountain'?.18:0,dawn=clamp(1-Math.abs(W.time-.27)/.09)*.55;
-const thick=clamp(Math.max(fg,local,dawn));uni.haze.value=Math.max(fg,cl*.5,cave);
+// tarefa 6: bruma da manha reforcada — pico mais alto e janela mais larga
+// em volta do amanhecer (antes .55 em .27+-.09, invisivel na clareira);
+// fog.near continua longe o bastante p/ o caminho perto ler limpo
+const local=biome=='swamp'?.6:biome=='jungle'?.22:biome=='river'?.25:biome=='mountain'?.18:0,dawn=clamp(1-Math.abs(W.time-.285)/.115)*.72;
+const thick=clamp(Math.max(fg,local,dawn));uni.haze.value=Math.max(fg,cl*.5,dawn*.55,cave);
 const fog=scene.fog;fog.color.copy(horizon.value).lerp(C(env.sun),env.golden*.16);if(biome=='swamp')fog.color.lerp(C(0x7d9a5e),.3*day);if(biome=='jungle')fog.color.lerp(C(0x5d8a68),.28*day);
+// bruma da manha clara (nao escurece o chao: compensa o fechamento da nevoa)
+fog.color.lerp(C(0xe8f2e4),dawn*.3);
 fog.color.lerp(C(0x020304),cave);
-fog.far=q.view*(1-thick*.68)*(1-rn*.3)*(.55+.45*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
+fog.far=q.view*(1-thick*.68)*(1-rn*.22)*(.68+.32*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
 uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;uni.sky.value.copy(horizon.value).lerp(mid.value,.45);
 const open=1-cave*.93,canopy=biome=='jungle'?.82:biome=='forest'?.92:1;
 const moon=env.moon;sun.color.set(env.sun);
 const grade=gradeAt({time:W.time,cloud:cl,rain:rn,quality:beamName,cave});
-sun.intensity=(moon?.5*smooth(-elev*3):2.9*day)*(1-cl*.7)*open*canopy*(1+grade.warm*.14);
+const twi=twilightAt(W.time);
+// sol rasante nao ilumina o chao pelo difuso: no crepusculo o ambiente
+// (hemisferio + rebote quente) carrega a legibilidade; lua mais presente
+sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(1+grade.warm*.14);
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
-// intensidade um pouco menor porque o envMap procedural soma ambiente
-hemi.intensity=(.72+.5*day)*(1-rn*.3)*(1-cave*.82)*(1-.07*day*(1-grade.warm))+flash*4;
+// piso alto no crepusculo/noite (tarefa 1: chao nao pode virar preto)
+hemi.intensity=(.82+.38*day+twi*.95+dawn*.35+(moon?.22:0))*(1-rn*.12)*(1-cave*.82)+flash*4;
 hemi.color.set(env.hemiSky);hemi.groundColor.set(env.ground);
-uni.light.value=(.1+.8*day*(1-cl*.4))*open;
+uni.light.value=(.26+.68*day*(1-cl*.4))*open;
 uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:Math.max(env.sunI,env.dusk*.55*(1-cl*.8)));
 const sdir=moon?dir.clone().negate():dir;sdir.y=Math.max(sdir.y,.22);
 // sombra acompanha o jogador, presa a grade de texels no espaco da luz
@@ -163,7 +171,8 @@ _sc.addScaledVector(_sr,Math.round(_sc.dot(_sr)/texel)*texel-_sc.dot(_sr));
 _sc.addScaledVector(_su,Math.round(_sc.dot(_su)/texel)*texel-_sc.dot(_su));
 sun.target.position.copy(_sc)}else sun.target.position.set(p.x,y,p.z);
 sun.position.copy(sun.target.position).addScaledVector(sdir,95);
-lamp.intensity=cave*14+(1-day)*(1-cave)*3;lamp.position.set(p.x,y+4,p.z);
+lamp.intensity=cave*14+(1-day)*(1-cave)*(moon?9:14);
+lamp.color.set(cave>.5?0xffc890:moon?0x9db8e8:0xffc890);lamp.position.set(p.x,y+4,p.z);
 const cx=camera.position.x,cz=camera.position.z,cy=camera.position.y;
 // chuva
 const drops=Math.min(MAXD,Math.round(q.drops*rn))*(cave>.5?0:1),a=rg.attributes.position.array,lx=wind*2.4;rain.visible=drops>0;rg.setDrawRange(0,drops*2);
@@ -176,7 +185,9 @@ const wooded=biome=='jungle'||biome=='forest'||biome=='swamp';
 fill(leaves,wooded?Math.round(q.motes*(.35+wind)):0,i=>{const x=wrap(hash(i,5,2)*40+T0*wind*5+Math.sin(T0+i)*1.5,cx,40),z=wrap(hash(i,6,2)*40+T0*wind*1.5,cz,40);return[x,world.H(x,z)+((hash(i,7,2)*12-T0*(.6+wind))%12+12)%12,z]});
 fill(flies,!moon||rn>.1||!(wooded||biome=='river')?0:Math.round(q.motes*.6),i=>{const x=wrap(hash(i,8,2)*34+Math.sin(T0*.4+i)*3,cx,34),z=wrap(hash(i,9,2)*34+Math.cos(T0*.3+i*2)*3,cz,34);return[x,world.H(x,z)+.6+hash(i,1,4)*2+Math.sin(T0+i)*.4,z]});
 mist.material.color.copy(fog.color).lerp(C(0xffffff),.18*day);
-fill(mist,cave>.5?0:Math.round((biome=='swamp'?70:dawn>.1||fg>.3?45:biome=='river'?24:0)*(q.motes>50?1:.5)),i=>{const x=wrap(hash(i,2,6)*150+T0*(.5+wind),cx,150),z=wrap(hash(i,3,6)*150,cz,150);return[x,Math.max(world.H(x,z),world.level(x,z))+1.4+hash(i,4,6)*2,z]});
+// camadas baixas de bruma acompanham o pico do amanhecer (tarefa 6)
+mist.material.opacity=.09+dawn*.09;
+fill(mist,cave>.5?0:Math.round((biome=='swamp'||dawn>.25?70:dawn>.1||fg>.3?45:biome=='river'?24:0)*(q.motes>50?1:.5)),i=>{const x=wrap(hash(i,2,6)*150+T0*(.5+wind),cx,150),z=wrap(hash(i,3,6)*150,cz,150);return[x,Math.max(world.H(x,z),world.level(x,z))+1.4+hash(i,4,6)*2,z]});
 fill(spray,Math.hypot(p.x+140,p.z+120)<200?60:0,i=>{const t=(T0*(.5+hash(i,1,8))+hash(i,2,8))%1,an=hash(i,3,8)*6.28;return[-139+Math.cos(an)*t*6,17.5+Math.sin(t*3.14)*4*hash(i,4,8),-119+Math.sin(an)*t*6]});
 // feixes volumetricos falsos (item 10): forca por horario/clima/bioma
 const beamS=beamStrength({time:W.time,cloud:cl,rain:rn,biome,quality:beamName,cave});

@@ -1,5 +1,5 @@
 // Melhorias-2 item 2: vegetação modelada sem tapar o dinossauro (lógica pura).
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';import fs from 'node:fs';
 import {VEG,FLOWER_COLORS,GRASS_COLORS,PLANT_SCALE_MAX,vegNearFactor,vegWorldHeight,saturation} from '../js/palette.js';
 import {eyeHeight} from '../js/camera.js';
 import {createWorld,PLANT_KINDS} from '../js/world.js';
@@ -41,4 +41,20 @@ for(const[cx,cz]of[[0,-1],[2,2],[-4,3],[5,-4],[-2,-6],[7,7]]){
 assert.ok(total>200&&vistos.has('grass')&&vistos.has('fern'),'amostra com vegetação de verdade ('+total+')');
 assert.equal(w.fingerprint(),w2.fingerprint(),'mundo/saves intactos');
 ok('distribuição determinística, escala sob o teto e mundo intacto');
+// tarefa 3: folha de costas nao pode sair preta (normal forcada p/ cima
+// apos o normalMap, casca/osso fora) e UV de lamina/petala com largura
+// (u constante degenera o quadro tangente do normalMap)
+const scenery=fs.readFileSync(new URL('../js/scenery.js',import.meta.url),'utf8');
+const flora=fs.readFileSync(new URL('../js/flora.js',import.meta.url),'utf8');
+assert.ok(scenery.includes("normal_fragment_maps")&&scenery.includes("mix(normal,upV"),'shader devolve a normal da folha p/ cima');
+assert.ok(flora.includes('5/6-.035')&&flora.includes('5/6+.035'),'lamina com UV em largura');
+assert.ok((flora.match(/,SOLID,color/g)||[]).length<=2,"UV solido so no centro da petala/disco");
+ok('folha de costas legivel e UV sem degeneracao');
+// tarefa 4: polen/vaga-lume com sprite radial (sem quadrado) e flor do
+// chao com caule/petalas/centro instanciados (sem icosaedro solto)
+const life=fs.readFileSync(new URL('../js/life.js',import.meta.url),'utf8');
+assert.ok(life.includes('createRadialGradient')&&life.includes('map:spriteRadial()'),'sprite redondo e suave nos pontos');
+assert.ok(!life.includes('IcosahedronGeometry'),'sem pedra flutuando');
+assert.ok(life.includes('geoCaule')&&life.includes('geoPetalas')&&life.includes('geoCentro'),'flor com caule, petalas e centro');
+ok('particulas redondas e flor com caule');
 console.log('flora ok —',n,'verificações');

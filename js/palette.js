@@ -1,7 +1,11 @@
 // Direção de arte da Ilha Bruma: paleta viva low-poly (dados puros, testáveis no Node).
 // Fase 2 (visual): cores chapadas e legíveis no celular, sem realismo.
 export const TERRAIN={sea:0x9db38a,beach:0xf2d492,swamp:0x5d7a3a,river:0x5da24a,mountain:0x8d8fa3,
-rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,trail:0xc2a06b};
+rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,
+// Legibilidade tarefa 2: trilha era laranja saturada (sat .45) e engolia o
+// raptor/T-Rex quentes; vira terra batida clara e dessaturada (sat .24,
+// mesmo brilho) — o dinossauro quente passa a ser a coisa saturada da cena.
+trail:0xb8a58c};
 export const FOLIAGE={bark:0x7a5a3e,bark2:0x8f7050,dark:0x5d4630,leaf:0x58a83c,leaf2:0x3e8a3a,
 leaf3:0x86c93f,dry:0xb39a55,stone:0x9a958c,moss:0x5da244};
 // Pintura forte por espécie (índice = pose.js SPECIES): Velociraptor,
@@ -11,12 +15,12 @@ leaf3:0x86c93f,dry:0xb39a55,stone:0x9a958c,moss:0x5da244};
 // rim = luz de borda barata no shader (models.js); mark = faixas/manchas
 // procedurais no dorso; emissive baixo só para não apagar na sombra.
 export const SPECIES_STYLE=[
-{body:0xd96a26,light:0xf2d49b,dark:0x7a3b16,accent:0xc93b2e,rim:0xffd9a0,mark:0x5f2d12,emissive:0x1c0d03,rimStrength:.75,markStrength:.42,markFreq:26,markKind:0}, // raptor laranja, faixas
-{body:0x3577c8,light:0xbfe3f2,dark:0x1d4e79,accent:0xff7a45,rim:0xbfe6ff,mark:0x173f66,emissive:0x04101e,rimStrength:.7,markStrength:.34,markFreq:20,markKind:0}, // para azul, crista coral
-{body:0x9350b8,light:0xf2dfae,dark:0x5b3578,accent:0xc98a2d,rim:0xe6c8ff,mark:0x4a2a66,emissive:0x12081e,rimStrength:.7,markStrength:.3,markFreq:15,markKind:1,roles:{purple:'body',brown:'accent'}}, // trike roxo (Purple é o corpo), chifres ocre, manchas
-{body:0xb34a2e,light:0xe8b07a,dark:0x6e2a18,accent:0xd92b2b,rim:0xffc49a,mark:0x571f10,emissive:0x1c0703,rimStrength:.72,markStrength:.38,markFreq:17,markKind:0}, // trex ferrugem, faixas
-{body:0x4da653,light:0xd8e6a3,dark:0x2c6e3e,accent:0xe07b2a,rim:0xd8ffb0,mark:0x245c31,emissive:0x061806,rimStrength:.68,markStrength:.3,markFreq:13,markKind:1,roles:{darkbrown:'body',brown:'accent'}}, // stego verde (DarkBrown é o corpo), placas laranja (Brown)
-{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.66,markStrength:.28,markFreq:11,markKind:1}]; // apato azul-ardósia, manchas
+{body:0xd96a26,light:0xf2d49b,dark:0x7a3b16,accent:0xc93b2e,rim:0xffe9c4,mark:0x5f2d12,emissive:0x1c0d03,rimStrength:.85,markStrength:.42,markFreq:26,markKind:0}, // raptor laranja, faixas
+{body:0x3577c8,light:0xbfe3f2,dark:0x1d4e79,accent:0xff7a45,rim:0xbfe6ff,mark:0x173f66,emissive:0x04101e,rimStrength:.82,markStrength:.34,markFreq:20,markKind:0}, // para azul, crista coral
+{body:0x9350b8,light:0xf2dfae,dark:0x5b3578,accent:0xc98a2d,rim:0xe6c8ff,mark:0x4a2a66,emissive:0x12081e,rimStrength:.82,markStrength:.3,markFreq:15,markKind:1,roles:{purple:'body',brown:'accent'}}, // trike roxo (Purple é o corpo), chifres ocre, manchas
+{body:0xb34a2e,light:0xe8b07a,dark:0x6e2a18,accent:0xd92b2b,rim:0xffdcc0,mark:0x571f10,emissive:0x1c0703,rimStrength:.84,markStrength:.38,markFreq:17,markKind:0}, // trex ferrugem, faixas
+{body:0x4da653,light:0xd8e6a3,dark:0x2c6e3e,accent:0xe07b2a,rim:0xd8ffb0,mark:0x245c31,emissive:0x061806,rimStrength:.82,markStrength:.3,markFreq:13,markKind:1,roles:{darkbrown:'body',brown:'accent'}}, // stego verde (DarkBrown é o corpo), placas laranja (Brown)
+{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.8,markStrength:.28,markFreq:11,markKind:1}]; // apato azul-ardósia, manchas
 // papel do material do FBX pelo nome (puro, testável): olhos/garras pretos,
 // boca/crista/gola no destaque, barriga clara, resto corpo.
 export function materialRole(style,name=''){
@@ -30,11 +34,15 @@ export function materialRole(style,name=''){
 export const speciesPaint=(k,name)=>{const st=SPECIES_STYLE[k],role=materialRole(st,name);
  return{role,color:role=='black'?0x17110c:st[role]}};
 // céu por horário: noite legível, amanhecer rosado, meio-dia azul vivo, pôr do sol laranja/roxo
+// Legibilidade tarefa 1: noite/entardecer medidos em captura estavam com
+// 88%/49% de pixels quase pretos no chão — o céu (que também é a cor do
+// hemisfério e do envMap) sobe de luminância mantendo o matiz: noite
+// continua azulada, entardecer continua laranja/roxo.
 export const SKY={
-night:{zen:0x14264d,mid:0x1d3260,hor:0x2c4066,ground:0x16241a},
-dawn:{zen:0x5a6fb8,mid:0xd98a8a,hor:0xffb37a,ground:0x5a4a34},
+night:{zen:0x1a3060,mid:0x264072,hor:0x3a5284,ground:0x263c2c},
+dawn:{zen:0x5a6fb8,mid:0xd98a8a,hor:0xffb37a,ground:0x6f5838},
 day:{zen:0x2f7fd0,mid:0x6fb6e8,hor:0xbfe6f2,ground:0x4a6a34},
-dusk:{zen:0x4a4a96,mid:0xc65a7a,hor:0xffa347,ground:0x5a4630}};
+dusk:{zen:0x5c5cae,mid:0xda6f8c,hor:0xffab52,ground:0x7d5f3a}};
 export function mixHex(a,b,t){const m=(s)=>(a>>s&255)+(((b>>s&255)-(a>>s&255))*t);
 return (Math.round(m(16))<<16)|(Math.round(m(8))<<8)|Math.round(m(0))}
 // time: 0..1 (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol)
@@ -101,8 +109,10 @@ foam:0xffffff,alphaShallow:.5,alphaDeep:.94};
 // e trilha; o shader em scenery.js mistura as cores com ruído em canvas
 // (manchas grandes + grão fino), sem arquivo externo e sem ruído sujo:
 // os pesos são tetos, o ruído decide onde cada material aparece.
-export const GROUND={mud:0x5d4630,mudDark:0x42301f,moss:0x4c8a3e,
-stone:0x8d8a80,stoneWarm:0xa08a72,wetSand:0xb08d58};
+// Tarefa 2: lama/areia molhada dessaturadas (sat .48/.53/.50 -> .36/.33/.31)
+// com o mesmo brilho — terra nao compete mais em laranja com o jogador.
+export const GROUND={mud:0x5c4a3a,mudDark:0x41362c,moss:0x4c8a3e,
+stone:0x8d8a80,stoneWarm:0xa08a72,wetSand:0xa89478};
 const clamp01=v=>v<0?0:v>1?1:v;
 // nearWater: 0 longe, 1 na margem/submerso; ny: normal.y (1 = plano);
 // noise: 0..1 determinístico do lugar (manchas), trail: 0/1
@@ -220,14 +230,14 @@ export function skyEnv(time,cloud=0,rain=0){
 const t=((time%1)+1)%1,elev=Math.sin((t-.25)*6.2832);
 const day=clamp01((elev+.08)/.35),dayS=day*day*(3-2*day);
 const dusk=clamp01(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
-const c=skyAt(t),grey=0x8a97a3,dark=1-rain*.4;
+const c=skyAt(t),grey=0x9aa8b4,dark=1-rain*.22;
 const adj=(hex,k)=>{const m=mixHex(hex,grey,cloud*k*dayS);
 const r=Math.round((m>>16&255)*dark),g=Math.round((m>>8&255)*dark),b=Math.round((m&255)*dark);
 return(r<<16)|(g<<8)|b};
 const moon=elev<-.05;
 return{zen:adj(c.zen,.65),mid:adj(c.mid,.68),hor:adj(c.hor,.7),
 ground:adj(c.ground,.35),
-sun:moon?0x8fa8d8:mixHex(0xfff0d0,0xff8a38,Math.max(dusk*.85,goldenAt(t)*.55)),
+sun:moon?0x8fa8d8:mixHex(0xfff0d0,0xf59a52,Math.max(dusk*.85,goldenAt(t)*.55)),
 sunI:moon?.3*clamp01(-elev*3):dayS*(1-cloud*.8),
 hemiSky:mixHex(adj(c.zen,.65),adj(c.hor,.7),.4),
 golden:goldenAt(t)*(1-cloud*.75),day:dayS,dusk,moon}}
@@ -385,11 +395,17 @@ export const speedVignette=m=>.34*clamp01(m);
 // calor extra no sol/hemisferio na hora de ouro (atmosphere.js).
 export const GRADE={low:{sat:1,con:1},med:{sat:1.07,con:1.02},
 high:{sat:1.11,con:1.04}};
+// crepúsculo: sol rasante (elevação perto de 0) quase não ilumina o chão
+// pelo difuso — é o momento mais escuro do jogo, mais que a noite com lua.
+// twilightAt mede esse vale p/ exposição/hemisfério compensarem (tarefa 1).
+export function twilightAt(time){
+const elev=Math.sin((((time%1)+1)%1-.25)*6.2832);
+return elev<=-.08?0:clamp01((.2-elev)/.25)}
 export function gradeAt({time=.5,cloud=0,rain=0,quality='med',cave=0}={}){
 const env=skyEnv(time,cloud,rain),q=GRADE[quality]||GRADE.med;
 const night=env.moon?clamp01(-Math.sin((time-.25)*6.2832)*2.2):0;
-let exposure=1.06+env.golden*.06+env.dusk*.04+night*.22
-+clamp01(cloud)*.03+clamp01(rain)*.02;
+let exposure=1.04+env.golden*.05+env.dusk*.05+twilightAt(time)*.3+night*.28
++clamp01(cloud)*.09+clamp01(rain)*.11;
 if(cave>.5)exposure=1.14;
 const saturation=quality=='low'?1:q.sat*(1+env.golden*.045-night*.05-clamp01(rain)*.04);
 const contrast=q.con*(1-night*.03);

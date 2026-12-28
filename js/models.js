@@ -95,7 +95,9 @@ function dressMaterial(m,k,box){
      diffuseColor.rgb=mix(diffuseColor.rgb,uMarkColor,pat*dorsal*uMarkStrength);}`)
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     {vec3 viewDir=normalize(vViewPosition);
-     float rim=pow(1.-max(dot(normal,viewDir),0.),3.);
+     // tarefa 2: rim mais largo (expoente 3 -> 2.1) p/ o contorno ler
+     // mesmo em tons de cinza, sem virar halo
+     float rim=pow(1.-max(dot(normal,viewDir),0.),2.1);
      totalEmissiveRadiance+=uRimColor*rim*uRimStrength;
      // cinema item 8: SSS falso — crista/placa/garganta acendem no
      // contraluz; topo do destaque (crista/placas) transluz mais
