@@ -24,6 +24,36 @@ g.fillStyle=gr;g.fillRect(512,256,256,256);
 const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t}
 const UV={bark:[0,.5],leaf:[1/3,.5],frond:[0,0],grass:[1/3,0]},SOLID=[5/6,.75],TW=1/3;
 
+// Cinema item 2: mapa de normais procedural a partir de um desenho de
+// altura em canvas (Sobel), sem arquivo externo. draw(g,w,h) pinta cinzas
+// (claro = alto) sobre fundo médio; as bordas fecham (tile sem emenda).
+export function heightNormal(w,h,draw,strength=2){
+const c=document.createElement('canvas');c.width=w;c.height=h;
+const g=c.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,w,h);draw(g,w,h);
+const src=g.getImageData(0,0,w,h).data,out=g.createImageData(w,h);
+const H=(x,y)=>src[(((y+h)%h)*w+((x+w)%w))*4]/255;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;
+const dx=(H(x-1,y)-H(x+1,y))*strength,dy=(H(x,y+1)-H(x,y-1))*strength;
+const inv=1/Math.sqrt(dx*dx+dy*dy+1);
+out.data[i]=255*(dx*inv*.5+.5);out.data[i+1]=255*(dy*inv*.5+.5);
+out.data[i+2]=255*inv;out.data[i+3]=255}
+g.putImageData(out,0,0);
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
+// normais do atlas da vegetação, no mesmo layout do atlas de cor:
+// casca com sulcos/fendas (serve p/ tronco e pedra, que usam o tile da
+// casca), folha com relevo leve, fronde/capim quase planos, sólido plano.
+export function atlasNormal(){let n=0;const r=()=>hash(n++,11,5);
+return heightNormal(768,512,g=>{
+for(let i=0;i<260;i++){const v=40+r()*180|0;g.fillStyle=`rgb(${v},${v},${v})`;
+g.fillRect(r()*256,r()*80-20,2+r()*7,180+r()*160)}
+for(let i=0;i<70;i++){const v=30+r()*60|0;g.fillStyle=`rgb(${v},${v},${v})`;
+g.fillRect(r()*256,r()*256,1.5+r()*3,30+r()*90)}
+for(let i=0;i<160;i++){const a=r()*6.283,d=Math.sqrt(r())*95,v=105+r()*45|0;
+g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();
+g.ellipse(384+Math.cos(a)*d,128+Math.sin(a)*d,10+r()*14,4+r()*5,a,0,7);g.fill()}
+for(let i=0;i<90;i++){const v=118+r()*22|0;g.fillStyle=`rgb(${v},${v},${v})`;
+g.fillRect(r()*512,256+r()*256,2+r()*4,20+r()*60)}},2.2)}
+
 // shrink: fração da altura mantida colado no jogador (shader em scenery.js); 1 = sólido/árvore
 function builder(shrink=1){const P=[],Nn=[],U=[],C=[],W=[],S=[],I=[],col=new T.Color(),v=new T.Vector3();
 const vert=(p,n,u,c,w)=>{P.push(p.x,p.y,p.z);Nn.push(n.x,n.y,n.z);U.push(u[0],u[1]);col.set(c);C.push(col.r,col.g,col.b);W.push(w);S.push(shrink);return P.length/3-1};

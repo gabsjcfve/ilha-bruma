@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeDino,animate,modelProblems} from './models.js';
+import {makeDino,animate,modelProblems,setDinoQuality} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
@@ -32,7 +32,7 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
 let world,scenery,atmo,map,env_,life,solo=false,hp=100;const particles=createParticles(S);
-function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R);particles.setQuality(n);$('q').value=n}
+function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
@@ -150,7 +150,12 @@ function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
 d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
 const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
-if(type=='land')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+const printSize=Math.max(.22,SP[k].len*.085*(ent.g?(.5+ent.g/100):1));
+const nearCam=Math.hypot(x-C.position.x,z-C.position.z)<75;
+if((type=='step'||type=='run')&&nearCam){u.printSide=(u.printSide||1)*-1;
+scenery?.stamp(x,z,ent.r,printSize,u.printSide,type=='run'?1.15:1)}
+if(type=='land'){particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+if(nearCam){scenery?.stamp(x,z,ent.r,printSize*1.15,1,1.3);scenery?.stamp(x,z,ent.r,printSize*1.15,-1,1.3)}}
 else if(type=='takeoff')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
 else if(type=='skid')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.3,14,fx*1.6,fz*1.6);
 else if(type=='death')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.8,20);
@@ -231,7 +236,7 @@ uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
-scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
+scenery.update(p.x,p.z,yaw,W.b,dt);atmoDay=atmo.update(W,p,biome,dt).day;
 foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off) // descoberta nao atropela banner frescomap.explore(o.x,o.z);
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);

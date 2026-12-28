@@ -2,8 +2,43 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
-import {SPECIES_STYLE,speciesPaint} from './palette.js';
+import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE} from './palette.js';
+import {heightNormal} from './flora.js';
+import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
+// Cinema item 2: pele com escamas/rugas — mapa de normais procedural em
+// canvas. Os FBX Quaternius nao tem UV, entao geramos UV cilindrico em
+// volta do eixo do corpo (costura na barriga) uma vez por especie; a
+// padronagem gruda na pele e acompanha a animacao (pose de ligacao).
+let skinTex=null;
+function skinNormal(){return skinTex??=heightNormal(256,256,g=>{
+for(let row=0;row<15;row++)for(let col=-1;col<9;col++){
+const x=col*32+(row%2)*16,y=row*18,v=150+hash(row,col+3,51)*60|0;
+g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();
+g.ellipse(x,y,17,12,0,0,7);g.fill();
+g.strokeStyle='rgba(40,40,40,.85)';g.lineWidth=2.4;g.beginPath();
+g.ellipse(x,y,17,12,0,.15*Math.PI,.85*Math.PI);g.stroke()}
+for(let i=0;i<26;i++){const y=hash(i,1,52)*256;g.strokeStyle='rgba(52,52,52,.5)';
+g.lineWidth=1.4;g.beginPath();g.moveTo(0,y);
+for(let x=0;x<=256;x+=32)g.lineTo(x,y+Math.sin(x*.09+i)*3);g.stroke()}},1.9)}
+function genUV(f){f.traverse(o=>{if(!o.isMesh||o.geometry.attributes.uv)return;
+const pos=o.geometry.attributes.position;if(!pos)return;
+o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,
+size=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());
+const axisZ=size.z>=size.x,maxDim=Math.max(size.x,size.y,size.z)||1;
+const uv=new Float32Array(pos.count*2);
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+const perp=axisZ?x-c.x:z-c.z,along=axisZ?z-bb.min.z:x-bb.min.x;
+// theta=0 no dorso, +-pi na barriga (costura escondida embaixo)
+const th=Math.atan2(perp,y-c.y);
+uv[i*2]=(th/6.2832+.5)*5;uv[i*2+1]=along/maxDim*7}
+o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))})}
+// registro p/ escalar a normal por qualidade (Baixo nem amostra)
+const dressedMats=new Set();let dinoNormalK=NORMAL_SCALE.med;
+export function setDinoQuality(name){dinoNormalK=NORMAL_SCALE[name]??1;
+for(const e of dressedMats){const want=dinoNormalK>0?skinNormal():null;
+if(e.m.normalMap!==want){e.m.normalMap=want;e.m.needsUpdate=true}
+e.m.normalScale?.setScalar(e.base*dinoNormalK)}}
 export const modelProblems=()=>[...problems.values()].join('\n');
 // o FBXLoader converte sRGB→linear cores que o Blender já exportou em linear: desfaz uma vez
 function fixColors(f){const done=new Set();f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);m.color.convertLinearToSRGB()}});return f}
@@ -13,7 +48,7 @@ const load=k=>cache[k]??=loader.loadAsync(`models/${SPECIES[k]}.fbx`).then(f=>{f
 const st=SPECIES_STYLE[k],done=new Set();
 f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);
 if(m.color)m.color.set(speciesPaint(k,m.name).color);
-if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});return f})
+if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});genUV(f);return f})
 .catch(e=>{delete cache[k];throw e});
 // limites reais da geometria já deformada pelos ossos (precise=true)
 export function measure(f){f.updateMatrixWorld(true);f.traverse(o=>o.isSkinnedMesh&&o.skeleton.update());return new T.Box3().setFromObject(f,true)}
@@ -30,6 +65,10 @@ function dressMaterial(m,k,box){
   m.shininess=black?95:12; // olho/garra com brilho; corpo fosco, sem estourar faceta
   m.specular?.set(black?0xffffff:0x2a2a2a)}
  const rimK=role=='black'?.12:role=='light'?.55:role=='accent'?.8:1;
+ if(role!='black'&&'normalMap'in m){const base=role=='accent'?.55:.95;
+  m.normalMap=dinoNormalK>0?skinNormal():null;
+  m.normalScale=new T.Vector2(base*dinoNormalK,base*dinoNormalK);
+  dressedMats.add({m,base})}
  const uni={uRimColor:{value:new T.Color(st.rim)},uRimStrength:{value:st.rimStrength*rimK},
   uMarkColor:{value:new T.Color(st.mark)},uMarkStrength:{value:role=='body'?st.markStrength:0},
   uMarkFreq:{value:st.markFreq},uMarkKind:{value:st.markKind},

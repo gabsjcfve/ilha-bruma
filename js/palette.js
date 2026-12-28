@@ -131,3 +131,22 @@ export function groundMix(biome,{h=5,ny=1,nearWater=0,trail=0,noise=.5}={}){
  // trilha é terra batida: terra cheia, um pouco de lama p/ molhar na chuva
  if(trail){dirt=1;mud=Math.max(mud,.3);moss*=.15;stone*=.3}
  return[clamp01(mud),clamp01(moss),clamp01(dirt),clamp01(stone)]}
+// Cinema item 2 — normais procedurais e pegadas. Escala do mapa de normais
+// por qualidade (0 no Baixo: nem amostra) e pool de pegadas (capacidade e
+// vida em segundos): barato no celular, some com o tempo.
+export const NORMAL_SCALE={low:0,med:.55,high:.9};
+export const PRINT={cap:{low:70,med:130,high:200},life:{low:8,med:12,high:16}};
+// força da pegada 0..1: lama/areia molhada marca forte, grama seca quase
+// nada, pedra seca nada, água funda não mostra pegada.
+export function printStrength(biome,{depth=0,wet=0,trail=0}={}){
+ if(depth>=.5)return 0;
+ let s=0;
+ if(biome=='swamp')s=.95;
+ else if(biome=='river')s=.8;
+ else if(biome=='beach')s=.75;
+ else if(biome=='jungle'||biome=='forest')s=.3+wet*.45;
+ else if(biome=='plain'||biome=='clearing')s=.18+wet*.55;
+ else if(biome=='mountain'||biome=='rocky')s=wet*.25;
+ if(trail)s=Math.max(s,.5+wet*.4);
+ if(depth>.02)s=Math.max(s,.9); // lama rasa / areia submersa
+ return clamp01(s)}

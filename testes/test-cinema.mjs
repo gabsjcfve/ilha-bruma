@@ -2,7 +2,7 @@
 // pegadas e rugosidade — lógica pura (palette.js), sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -33,4 +33,18 @@ assert.ok(b[1]>a[1]&&b[2]>a[2]&&a[1]>0,'ruído do lugar modula musgo/terra');
 assert.ok(Object.values(GROUND).every(c=>Number.isInteger(c)&&c>=0&&c<=0xffffff),
  'cores do chão válidas');
 ok('chão procedural: lama/musgo/terra/pedra por bioma, água, altura e trilha');
+// item 2: pegadas só onde o chão marca; normais escalam por qualidade
+assert.ok(printStrength('swamp',{depth:.2})>.9,'lama do pântano marca forte');
+assert.ok(printStrength('beach',{depth:.1})>.85,'areia molhada submersa marca');
+assert.ok(printStrength('beach',{})>.6,'areia da praia marca');
+assert.ok(printStrength('plain',{})<.3,'grama seca quase não marca');
+assert.ok(printStrength('plain',{wet:1})>printStrength('plain',{}),'chuva faz a planície marcar');
+assert.equal(printStrength('mountain',{}),0,'pedra seca não marca');
+assert.equal(printStrength('river',{depth:.8}),0,'água funda não mostra pegada');
+assert.ok(printStrength('forest',{trail:1})>.45,'terra batida da trilha marca');
+assert.equal(NORMAL_SCALE.low,0,'Baixo não amostra mapa de normais');
+assert.ok(NORMAL_SCALE.med>0&&NORMAL_SCALE.high>NORMAL_SCALE.med,'normal cresce com a qualidade');
+assert.ok(PRINT.cap.low<PRINT.cap.med&&PRINT.cap.med<PRINT.cap.high,'pool de pegadas escala');
+assert.ok(PRINT.life.low<PRINT.life.high,'pegada vive mais no Alto');
+ok('pegadas na lama/areia molhada + normais por qualidade');
 console.log('cinema ok —',n,'verificações');

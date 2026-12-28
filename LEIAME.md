@@ -343,3 +343,20 @@ encosta expõe pedra, topo perde lama/musgo, trilha é terra batida que
 escurece mais na chuva; poças existentes mantidas. Sem arquivo externo,
 sem triângulo/draw call novo (só atributo por vértice + 2 amostras).
 Teste: node testes/test-cinema.mjs.
+
+## Cinema item 2 — normais procedurais e pegadas (branch visual-cinema)
+Mapas de normais gerados em canvas por altura+Sobel (js/flora.js
+heightNormal), sem arquivo externo: pele do dinossauro com escamas/rugas
+(js/models.js — os FBX não têm UV, então um UV cilíndrico em volta do
+corpo é gerado uma vez por espécie, costura na barriga; placas/crista
+mais suaves, olho/garra sem normal), casca de árvore e pedra pelo atlas
+da vegetação no mesmo layout do atlas de cor (sulcos/fendas no tile da
+casca, folha com relevo leve), chão e parede de caverna com normal de
+terra/rocha repetida em espaço do mundo. Pegadas: pool instanciado
+(1 draw call, 70/130/200 por qualidade) de decalque escuro com normal
+própria onde jogador/bot/animais pisam em lama, areia molhada, margem e
+trilha (js/palette.js printStrength; grama seca quase não marca, pedra
+seca e água funda não marcam), carimbadas no passo/corrida/pouso
+existentes, inclinadas pelo relevo e sumindo em 8–16 s. Normal escala
+por qualidade: Baixo nem amostra (normalMap sai do material).
+Teste: node testes/test-cinema.mjs.
