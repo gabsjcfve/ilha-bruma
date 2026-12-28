@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -114,7 +114,7 @@ gCol=mix(gCol,mix(uMud,uMudDark,gn2.g)*(.8+.35*gn2.r),clamp(mudK,0.,1.)*.94);
 gCol*=1.-uWet*(.16+.3*clamp(vSurf.x+vSurf.z*.6,0.,1.));
 float pud=sin(vW.x*.41+sin(vW.z*.23)*2.)*sin(vW.z*.37+sin(vW.x*.19)*2.);
 pud=smoothstep(.55,.8,pud)*smoothstep(.975,.995,vUp)*uWet;
-gCol=mix(gCol,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);
+gCol=mix(gCol,uSky*(.62+.05*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.88);
 gCol*=1.-smoothstep(.7,.95,gn2.r)*.2;
 gCol*=1.+smoothstep(.78,.97,gn2.g)*.12;
 diffuseColor.rgb=gCol;
@@ -127,7 +127,8 @@ float ndh=max(dot(normalize(vNw),hDir),0.);
 float spec=pow(ndh,mix(6.,150.,1.-gRough))*(1.-gRough)*(1.-gRough)*1.5;
 totalEmissiveRadiance+=uSunCol*spec*uLight;
 float fres=pow(1.-max(dot(normalize(vNw),vDirW),0.),3.);
-totalEmissiveRadiance+=uSky*fres*gWetF*.15*uLight;}`)};
+totalEmissiveRadiance+=uSky*fres*gWetF*.15*uLight;
+totalEmissiveRadiance+=uSunCol*pow(ndh,90.)*pud*.9*uLight;}`)};
 const PAL=TERRAIN;
 // pesos [lama,musgo,terra,pedra] do último colorAt (cinema item 1)
 const surfTmp=[0,0,0,0];
@@ -159,10 +160,11 @@ g.setAttribute('aSurf',new T.Float32BufferAttribute(Sf,4));
 g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeBoundingSphere();return g}
 
 // ---------- água ----------
-const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:uni.time,uSky:uni.sky,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,uRain:uni.rain},
+const reflU={value:REFLECT.med.env};
+const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:uni.time,uSky:uni.sky,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,uRain:uni.rain,uEnv:{value:uni.env?.value||null},uRefl:reflU},
 vertexShader:`attribute float depth,turb,flow;varying float vD,vT,vF;varying vec3 vW;uniform float uTime;
 void main(){vD=depth;vT=turb;vF=flow;vec3 p=position;p.y+=(sin(p.x*.21+uTime*1.3)+sin(p.z*.27+uTime*1.7)+.6*sin((p.x+p.z)*.13-uTime*.9))*.045*clamp(depth,0.,1.);vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-fragmentShader:`uniform float uTime,uNear,uFar,uRain,uLight;uniform vec3 uSky,uSun,uSunCol,uFog;varying float vD,vT,vF;varying vec3 vW;
+fragmentShader:`uniform float uTime,uNear,uFar,uRain,uLight,uRefl;uniform vec3 uSky,uSun,uSunCol,uFog;uniform sampler2D uEnv;varying float vD,vT,vF;varying vec3 vW;
 vec2 wave(vec2 p,float t){return vec2(cos(p.x*.9+t*1.6+sin(p.y*.53))+.6*cos((p.x+p.y)*1.9-t*2.3),cos(p.y*1.1+t*1.4+sin(p.x*.61))+.6*cos((p.y-p.x)*2.3+t*2.7));}
 float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 void main(){if(vD<0.02)discard;
@@ -175,8 +177,17 @@ body=mix(body,vec3(0.043,0.310,0.525),smoothstep(.4,1.,d));
 body=mix(body,vec3(0.290,0.392,0.157),vT);body*=.14+uLight;
 float caust=pow(.5+.5*sin(vW.x*2.6+uTime*1.7+sin(vW.z*2.1-uTime*1.3))*sin(vW.z*2.9-uTime*1.5+sin(vW.x*1.8+uTime)),3.);
 body+=vec3(.35,.5,.45)*caust*shallow*(1.-vT)*uLight;
-vec3 col=mix(body,uSky,clamp(fres*(1.-vT*.65),0.,.58));
-col+=uSunCol*pow(max(dot(reflect(-v,n),uSun),0.),110.)*(1.-vT*.7)*1.2;
+// cinema item 7: reflexo real do ceu procedural (envMap do item 5)
+// amostrado na direcao refletida e distorcido pela ondulacao; fresnel
+// forte no rasante. Silhuetas da margem sao borroes instanciados
+// (abaixo), nao reflexo geometrico — sem render da cena 2x.
+vec3 rDir=reflect(-v,n);rDir.y=abs(rDir.y)+.02;
+vec2 eUv=vec2(atan(rDir.z,rDir.x)/6.2832+.5,.5+asin(clamp(normalize(rDir).y,-1.,1.))/3.1416);
+vec3 envCol=texture2D(uEnv,eUv).rgb;
+float reflK=clamp(fres*uRefl*(.3+.7*smoothstep(.05,.85,vD))*(1.-vT*.72),0.,.72);
+vec3 col=mix(body,mix(uSky,envCol,.82)*(.35+.65*uLight),reflK);
+float sunDot=max(dot(rDir,uSun),0.);
+col+=uSunCol*(pow(sunDot,240.)*1.4+pow(sunDot,36.)*.16)*(1.-vT*.7)*(0.35+uRefl*.65);
 vec2 cell=floor(vW.xz*2.6);float tw=h21(cell);
 float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw);
 col+=uSunCol*spark*.35*(1.-vT)*uLight;
@@ -186,7 +197,7 @@ float foam=(smoothstep(.85,0.,vD)*.45+smoothstep(.34,0.,vD)*(.35+.65*lace))*(1.-
 float fall=smoothstep(.1,.55,vF)*(.5+.5*sin(vW.x*2.2+vW.z*2.6+vW.y*3.4+uTime*12.));
 float streak=smoothstep(.05,.3,vF)*pow(.5+.5*sin((vW.x+vW.z)*4.5-uTime*7.),4.)*.5;
 col=mix(col,vec3(1.000,1.000,1.000)*(.22+uLight),clamp(foam*.55+fall+streak+ring,0.,.92));
-float a=clamp(mix(0.5,0.94,d)+vT*.4+fres*.28+fall+foam*.35,0.,.97);
+float a=clamp(mix(0.5,0.94,d)+vT*.4+reflK*.3+fall+foam*.35,0.,.97);
 a*=smoothstep(0.,.16,vD);
 float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
 gl_FragColor=vec4(mix(col,uFog,f),mix(a,1.,f*.6));
@@ -416,6 +427,71 @@ const n=Math.min(aoQ.cap,list.length);
 for(let i=0;i<n;i++){const[,x,z,yaw,r,rz,st,y]=list[i];putAO(i,x,z,yaw,r,rz,st,y)}
 aoMesh.count=n;aoMesh.instanceMatrix.needsUpdate=true;aoFade.needsUpdate=true}
 
+
+// ---------- reflexo falso de silhuetas (cinema item 7) ----------
+// 1 draw call de borroes instanciados na superficie da agua sob arvores,
+// pedras e marcos da margem: faixa escura alongada p/ dentro do lago,
+// borda tremendo com a ondulacao (listras no shader). Nao e reflexo
+// geometrico (isso custaria renderizar a cena de novo); e a silhueta
+// borrada que o olho le como reflexo em agua ondulada. Baixo: desligado.
+const streakGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5);
+const streakFade=new T.InstancedBufferAttribute(new Float32Array(REFLECT.high.streaks),1);
+const streakCol=new T.InstancedBufferAttribute(new Float32Array(REFLECT.high.streaks*3),3);
+streakGeo.setAttribute('aFade',streakFade);
+streakGeo.setAttribute('aCol',streakCol);
+const streakMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+polygonOffset:true,polygonOffsetFactor:-1,
+uniforms:{uTime:uni.time,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,
+uFar:uni.fogFar,uStrength:{value:REFLECT.med.strength}},
+vertexShader:`attribute float aFade;attribute vec3 aCol;
+varying vec2 vUv;varying float vFade;varying vec3 vW;varying vec3 vCol;
+void main(){vUv=uv;vFade=aFade;vCol=aCol;
+vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vW=wp.xyz;
+gl_Position=projectionMatrix*viewMatrix*wp;}`,
+fragmentShader:`uniform float uTime,uLight,uNear,uFar,uStrength;
+uniform vec3 uFog;varying vec2 vUv;varying float vFade;varying vec3 vW;varying vec3 vCol;
+void main(){
+float edge=pow(sin(3.1416*vUv.x),1.4);
+float along=pow(1.-vUv.y,1.5)*smoothstep(0.,.08,vUv.y);
+float wob=.72+.28*sin(vW.x*2.3+uTime*1.9+sin(vW.z*1.7-uTime*1.3)*2.2+vUv.y*14.);
+float stripes=.8+.2*sin(vUv.y*46.-uTime*2.4+sin(vW.x+vW.z)*3.);
+float a=edge*along*wob*stripes*vFade*uStrength*(.25+.75*uLight);
+if(a<.008)discard;
+float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
+gl_FragColor=vec4(mix(vCol*(.3+uLight),uFog,f),a*(1.-f*.8));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const streakMesh=new T.InstancedMesh(streakGeo,streakMat,REFLECT.high.streaks);
+streakMesh.frustumCulled=false;streakMesh.count=0;streakMesh.renderOrder=2;
+root.add(streakMesh);
+let reflQ=REFLECT.med;
+// marcos fixos da margem do Lago Espelho (cristais + guardioes do item 3)
+const STREAK_MARKS=[[66,42,'crystal',1.4],[38,38,'spire',.9],[44,30,'spire',.75]];
+const _sq=new T.Quaternion(),_sy=new T.Vector3(0,1,0);
+function fillStreaks(list){list.sort((a,b)=>a[0]-b[0]);
+const n=Math.min(reflQ.streaks,list.length);
+for(let i=0;i<n;i++){const[,x,y,z,yaw,len,wid,st,hex]=list[i];
+_sq.setFromAxisAngle(_sy,yaw);
+D.position.set(x,y,z);D.quaternion.copy(_sq);D.scale.set(wid,1,len);
+D.updateMatrix();streakMesh.setMatrixAt(i,D.matrix);
+streakFade.setX(i,st);col.set(hex);
+streakCol.setXYZ(i,col.r,col.g,col.b)}
+streakMesh.count=n;streakMesh.instanceMatrix.needsUpdate=true;
+streakFade.needsUpdate=true;streakCol.needsUpdate=true}
+// acha agua perto do solido e devolve o borrao esticado p/ dentro dela
+function streakCandidate(list,d,o){
+let best=null;
+for(let a=0;a<8;a++){const ca=Math.cos(a*.7854),sa=Math.sin(a*.7854);
+for(const r of[2.5,4.5,7,10]){const x=o.x+ca*r,z=o.z+sa*r;
+if(world.depth(x,z)>.18&&world.level(x,z)>-50){
+if(!best||r<best[0])best=[r,x,z,ca,sa];break}}}
+if(!best)return;
+const[,x,z,ca,sa]=best,st=streakFor(o.kind,o.s||1);
+// comeca na margem (um pouco antes da agua) e some lago adentro
+list.push([d,x-ca*1.2,world.level(x,z)+.045,z-sa*1.2,
+Math.atan2(ca,sa),st.len,st.wid,st.strength,st.col])}
+
 let last={x:1e9,z:1e9,yaw:9},q=QUALITY.med,pending=[];
 // normais escalam por qualidade: Baixo nem amostra (normalMap sai)
 const setNormal=(mat,tex,base,k)=>{const want=k>0?tex:null;
@@ -427,11 +503,13 @@ setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
 setNormal(rockMat,groundNormal,.85,k);
 printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
 aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
+reflQ=REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
+streakMat.uniforms.uStrength.value=reflQ.strength;
 for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
 printHead%=printCap;
 for(let i=printCap;i<PRINT.cap.high;i++)printFade.setX(i,0);
 printFade.needsUpdate=true}
-function refill(px,pz,yaw){const aoList=[];
+function refill(px,pz,yaw){const aoList=[],streakList=[];
 const fx=Math.sin(yaw),fz=Math.cos(yaw);
 // corta o que está atrás da câmera (com folga)
 const seen=(x,z,d,r)=>d<r||((x-px)*fx+(z-pz)*fz)/d>.2;
@@ -439,10 +517,12 @@ for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k
 for(const c of chunks){if(Math.abs(c.x-px)>q.far+CS||Math.abs(c.z-pz)>q.far+CS)continue;
 for(const o of c.solids){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,38))continue;
 putSolid(d<q.lod?near:farM,o,o.y-(o.kind=='fallen'?.15:.05));
-if(d<aoQ.reach){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}}
+if(d<aoQ.reach){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}
+if(reflQ.streaks&&d<reflQ.reach)streakCandidate(streakList,d,o)}
 for(const o of c.props){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,o.landmark?90:38))continue;
 putSolid(d<q.lod||o.landmark?near:farM,o,o.y-.08);
-if(d<aoQ.reach&&!o.hidden){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}}}
+if(d<aoQ.reach&&!o.hidden){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}
+if(reflQ.streaks&&d<reflQ.reach&&!o.hidden)streakCandidate(streakList,d,o)}}
 for(const o of caveRocks)if(Math.hypot(o.x-px,o.z-pz)<q.far)putSolid(near,o,o.y,1.9);
 for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k]])flush(m)
 for(const k of PLANT_KINDS)plantM[k].count=0;
@@ -459,11 +539,16 @@ const yaw=Math.atan2(-c.dz,c.dx);
 for(const[sd,st]of[[-3,.5],[1.5,.62],[6,.7],[11,.66]]){
 const x=c.x+c.dx*sd,z=c.z+c.dz*sd,dd=Math.hypot(x-px,z-pz);
 if(dd<aoQ.reach)aoList.push([dd,x,z,yaw,c.w+2.6,.72,st,sd>0?c.floor+.03:null])}}
+if(reflQ.streaks)for(const[mx,mz,kind,ms]of STREAK_MARKS){
+const d=Math.hypot(mx-px,mz-pz);
+if(d<reflQ.reach)streakCandidate(streakList,d,{x:mx,z:mz,kind,s:ms})}
+fillStreaks(streakList);
 fillAO(aoList)}
 for(const k of PLANT_KINDS)flush(plantM[k]);
 if(patches.size>90)for(const[k,p]of patches)if(Math.hypot(p.x-px,p.z-pz)>R+PATCH*3)patches.delete(k)}
 
 function update(px,pz,yaw,bushState,dt=0){playerU.value.set(px,pz);updatePrints(dt);
+if(uni.env?.value&&water.uniforms.uEnv.value!==uni.env.value)water.uniforms.uEnv.value=uni.env.value;
 // carregamento progressivo: poucos blocos novos por quadro
 let budget=last.x>1e8?400:2;
 const sorted=chunks.map(c=>[Math.hypot(c.x-px,c.z-pz),c]).sort((a,b)=>a[0]-b[0]);
@@ -478,4 +563,4 @@ const moved=Math.hypot(px-last.x,pz-last.z)>5||Math.abs(Math.atan2(Math.sin(yaw-
 if(pending.length){const first=last.x>1e8;for(let n=first?99:1;n&&pending.length;n--){const[i,j]=pending.shift();patch(i,j,q.step)}if(!pending.length)last.x=1e9}
 if(moved||last.x>1e8){last={x:px,z:pz,yaw};refill(px,pz,yaw)}
 food.count=0;world.bushes.forEach(([x,z],i)=>{const n=bushState[i]??100;if(n>0&&Math.hypot(x-px,z-pz)<q.far){const s=.35+n/150;put(food,x,H(x,z),z,i,s,s,(i*.37)%1)}});flush(food)}
-return{update,setQuality,stamp,prints:()=>({cap:printCap,alive:prints.filter(p=>p&&p.age<=p.life).length}),stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0),ao:aoMesh.count})}}
+return{update,setQuality,stamp,prints:()=>({cap:printCap,alive:prints.filter(p=>p&&p.age<=p.life).length}),stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0),ao:aoMesh.count,streaks:streakMesh.count})}}

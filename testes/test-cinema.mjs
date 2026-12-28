@@ -1,8 +1,8 @@
-// Cinema itens 1-6 (branch visual-cinema): chão, normais/pegadas,
+// Cinema itens 1-7 (branch visual-cinema): chão, normais/pegadas,
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -122,4 +122,21 @@ assert.ok(SHADOW.med.normalBias<.1&&SHADOW.high.normalBias<SHADOW.med.normalBias
  'normalBias curto: sombra encostada no pe, sem flutuar');
 assert.ok(SHADOW.med.bias<0&&SHADOW.med.bias>-.001,'bias pequeno contra acne');
 ok('sombras: PCFSoft calibrado, texel/bias por qualidade');
+// item 7: reflexo planar barato — ceu real (envMap) + silhueta falsa
+assert.ok(waterFresnel(0)>.95&&waterFresnel(1)<.06,'fresnel: rasante espelha, de cima ve o fundo');
+assert.ok(waterFresnel(.3)>waterFresnel(.7),'fresnel cai com o angulo de visao');
+assert.ok(reflectMix(.08,3,0,'high')>.6,'lago fundo no rasante reflete forte');
+assert.ok(reflectMix(.95,3,0,'high')<.1,'olhando de cima o reflexo some');
+assert.ok(reflectMix(.08,.12,0,'high')<reflectMix(.08,3,0,'high'),'raso mostra a areia, reflete menos');
+assert.ok(reflectMix(.08,3,.9,'high')<reflectMix(.08,3,0,'high')*.5,'pantano turvo abafa o reflexo');
+assert.equal(REFLECT.low.streaks,0,'Baixo sem borroes de silhueta (so agua melhorada)');
+assert.ok(REFLECT.low.env>0&&REFLECT.low.env<REFLECT.med.env&&REFLECT.med.env<=REFLECT.high.env,
+ 'reflexo do ceu escala por qualidade');
+assert.ok(REFLECT.med.streaks<REFLECT.high.streaks&&REFLECT.med.reach<REFLECT.high.reach,
+ 'borroes escalam por qualidade');
+assert.ok(streakFor('ancient',1.4).len>streakFor('small').len,'arvore grande, borrao maior');
+assert.ok(streakFor('tall').strength>streakFor('dead').strength,'copa cheia reflete mais que tronco seco');
+for(const k in STREAK_KIND){const a=streakFor(k,1.2);
+ assert.ok(a.len>2&&a.wid>0&&a.strength>0&&a.strength<.7,k+' borrao valido')}
+ok('reflexo: envMap do ceu + fresnel + borrao de silhueta, escala por qualidade');
 console.log('cinema ok —',n,'verificações');

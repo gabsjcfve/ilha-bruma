@@ -161,10 +161,29 @@ w[n]+=Math.max(-step,Math.min(step,target-w[n]));eff[n]=w[n]*w[n]*(3-2*w[n]);sum
 for(const n in w){const a=A[n];a.enabled=w[n]>0;a.setEffectiveWeight(sum?eff[n]/sum:0)}d.mixer.update(dt);
 for(const n in w)if(eff[n]){const x=A[n].time/A[n].getClip().duration*12,i=Math.min(11,x|0);up+=(L[n][i]+(L[n][i+1]-L[n][i])*(x-i))*eff[n]/sum}
 return up*d.scale}};return c}
+let _reflTex=null,_reflGeo=null;
+function reflTex(){if(!_reflTex){const c=document.createElement('canvas');
+c.width=64;c.height=128;const g=c.getContext('2d');
+const gr=g.createLinearGradient(0,0,0,128);
+gr.addColorStop(0,'rgba(10,16,12,.85)');gr.addColorStop(.55,'rgba(10,16,12,.4)');
+gr.addColorStop(1,'rgba(10,16,12,0)');g.fillStyle=gr;g.fillRect(0,0,64,128);
+g.globalCompositeOperation='destination-in';
+const side=g.createLinearGradient(0,0,64,0);
+side.addColorStop(0,'rgba(0,0,0,0)');side.addColorStop(.3,'rgba(0,0,0,1)');
+side.addColorStop(.7,'rgba(0,0,0,1)');side.addColorStop(1,'rgba(0,0,0,0)');
+g.fillStyle=side;g.fillRect(0,0,64,128);
+_reflTex=new T.CanvasTexture(c)}return _reflTex}
+function reflGeo(){return _reflGeo??=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5)}
 export function makeDino(scene,k,len){const o=new T.Group(),u=o.userData={t:0,v:0,bow:0,lie:0,sh:0,k,len,first:true,roll:0,ang:0,prevR:null,stepAcc:0,wasJump:0,flash:0,gait:'Walk',hitstop:0,recoil:0,landT:0,wasHurt:0,wasDead:false,atkHit:false,fxT:0,lean:0,acc:0};scene.add(o);
 // marcador visível enquanto o modelo não carrega
 const mark=new T.Mesh(new T.BoxGeometry(len*.2,len*.3,len*.8).translate(0,len*.15,0),new T.MeshBasicMaterial({color:0xff40c0,wireframe:true}));o.add(mark);
 const blob=contactShadow(len);u.blob=blob;o.add(blob);
+// cinema item 7: borrao de reflexo do proprio dino na agua (falso, sem
+// render extra): faixa escura da cor do corpo esticada p/ a camera,
+// tremendo via opacidade; game.js posiciona na superficie da agua
+const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
+color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
+refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
 const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});

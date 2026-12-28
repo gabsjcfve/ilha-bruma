@@ -247,3 +247,39 @@ export const SHADOW={low:{map:0,extent:0,bias:0,normalBias:0},
 med:{map:1024,extent:30,bias:-.0002,normalBias:.06},
 high:{map:2048,extent:44,bias:-.00015,normalBias:.045}};
 export const shadowTexel=q=>q&&q.map?2*q.extent/q.map:0;
+// Cinema item 7 — reflexo planar BARATO e honesto (sem Reflector: o
+// exemplo do three nao esta no CDN core e um plano de reflexao proprio
+// renderizaria a cena 2x — inviavel a 30 fps no celular, mesmo no Alto
+// em resolucao baixa). O que entra: (1) reflexo REAL do ceu procedural
+// (envMap do item 5 amostrado na direcao refletida, distorcido pela
+// ondulacao) com fresnel forte; (2) reflexo FALSO de silhuetas: borroes
+// verticais escuros instanciados na agua sob arvores/pedras/marcos da
+// margem, esticados p/ dentro do lago e tremendo com a ondulacao;
+// (3) borrao do proprio dinossauro quando ele esta na agua, esticado
+// p/ a camera. Poca da chuva ganha o mesmo ceu + brilho do sol.
+// Baixo: so (1) mais fraco, sem borroes (agua atual melhorada).
+export const REFLECT={low:{env:.55,streaks:0,reach:0,strength:.7},
+med:{env:.85,streaks:140,reach:95,strength:1},
+high:{env:1,streaks:260,reach:135,strength:1.12}};
+// fresnel da agua (espelho do shader): rasante reflete, de cima ve o fundo
+export function waterFresnel(viewDot){const d=clamp01(viewDot);
+return .04+.96*Math.pow(1-d,5)}
+// quanto do reflexo entra: fundo/pantano/turbidez abafam, raso mostra areia
+export function reflectMix(viewDot,depth=2,turb=0,quality='med'){
+const q=REFLECT[quality]||REFLECT.med;
+const deep=.3+.7*clamp01(depth/.8);
+return clamp01(waterFresnel(viewDot)*q.env*deep*(1-clamp01(turb)*.72))}
+// borrao de silhueta por tipo de solido da margem (comprimento/largura
+// em metros x escala, forca e cor base escura da copa/pedra/cristal)
+export const STREAK_KIND={tall:{len:13,wid:3.4,s:.5,col:0x1d4020},
+tall2:{len:12,wid:3.2,s:.5,col:0x1d4020},ancient:{len:17,wid:5,s:.55,col:0x24401e},
+small:{len:8,wid:2.6,s:.44,col:0x2a4a22},palm:{len:10,wid:2.2,s:.4,col:0x2a5526},
+araucaria:{len:12,wid:2.8,s:.46,col:0x1e4028},swamp:{len:10,wid:3,s:.5,col:0x24381c},
+dead:{len:7,wid:1.4,s:.34,col:0x3a2c1e},fallen:{len:6,wid:2,s:.36,col:0x33261a},
+cycad:{len:5,wid:2.2,s:.4,col:0x2a5526},rock:{len:7,wid:3,s:.42,col:0x3c3a34},
+rock2:{len:5,wid:2.2,s:.38,col:0x3c3a34},spire:{len:11,wid:2.4,s:.44,col:0x4a463c},
+bones:{len:6,wid:2.6,s:.34,col:0x554a38},nest:{len:5,wid:2.4,s:.32,col:0x3a301e},
+crystal:{len:9,wid:2,s:.4,col:0x1e5a58}};
+export function streakFor(kind,scale=1){const a=STREAK_KIND[kind]||STREAK_KIND.small;
+return{len:a.len*Math.min(1.6,Math.max(.5,scale)),wid:a.wid*Math.min(1.6,Math.max(.5,scale)),
+strength:a.s,col:a.col}}

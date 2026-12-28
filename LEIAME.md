@@ -445,3 +445,23 @@ Aproximação honesta: sombra de copa continua sendo a silhueta recortada
 das placas de folha (alphaTest no depth material), não sombra volumétrica
 de folhagem; e fora do alcance (±30/±44 m) quem ancora é o AO do item 4.
 Teste: node testes/test-cinema.mjs.
+
+## Cinema item 7 — reflexo planar barato (branch visual-cinema)
+Sem Reflector de propósito: o exemplo do three não está no CDN core e um
+plano de reflexão próprio renderizaria a cena 2× — inviável a 30 fps no
+celular, mesmo no Alto em resolução baixa. O que entra, honesto:
+(1) reflexo REAL do céu procedural — o envMap do item 5 é amostrado na
+direção refletida, distorcido pela ondulação, com fresnel forte no
+rasante (de cima continua vendo o fundo/areia; pântano turvo abafa) e
+caminho de brilho do sol em dois lóbulos; (2) reflexo FALSO de
+silhuetas — borrões escuros instanciados (1 draw call, 0/140/260 por
+qualidade) na superfície sob árvores, pedras, cristais e guardiões da
+margem, esticados para dentro do lago e tremendo/listando com a
+ondulação no shader; (3) borrão do próprio dinossauro na água, da cor
+do corpo, esticado para a câmera (Médio/Alto). Poça da chuva no chão
+ganha o mesmo céu mais forte + brilho do sol. Baixo mantém a água atual
+melhorada (reflexo do céu mais fraco, sem borrões). Limitação: o borrão
+da margem é estático (aponta para dentro do lago, não segue a câmera) e
+não há reflexo geométrico de copa/dino — em água ondulada o olho lê o
+borrão como reflexo, mas de perto ele não tem forma. Teste:
+node testes/test-cinema.mjs.
