@@ -1,0 +1,36 @@
+// Cinema itens 1-3 (branch visual-cinema): chão procedural, normais/
+// pegadas e rugosidade — lógica pura (palette.js), sem DOM.
+// Da raiz: node testes/test-cinema.mjs
+import assert from 'node:assert/strict';
+import {GROUND,groundMix} from '../js/palette.js';
+let n=0;const ok=m=>console.log('ok',++n,m);
+
+// item 1: pesos do chão por bioma/umidade/altura/trilha
+const swamp=groundMix('swamp',{h:1,ny:1,nearWater:.8});
+const plain=groundMix('plain',{h:6,ny:1,nearWater:0});
+const beachDry=groundMix('beach',{h:2.5,ny:1,nearWater:0});
+const beachWet=groundMix('beach',{h:.4,ny:1,nearWater:1});
+const jungle=groundMix('jungle',{h:8,ny:1,nearWater:0});
+const cliff=groundMix('mountain',{h:60,ny:.45,nearWater:0});
+const peak=groundMix('mountain',{h:105,ny:.9,nearWater:0});
+const trail=groundMix('forest',{h:6,ny:1,nearWater:0,trail:1});
+for(const s of[swamp,plain,beachDry,beachWet,jungle,cliff,peak,trail])
+ for(const v of s)assert.ok(v>=0&&v<=1,'peso no intervalo 0..1');
+assert.ok(swamp[0]>.75,'pântano é lama');
+assert.ok(plain[2]>.4&&plain[0]<.1,'planície seca é terra/grama seca, sem lama');
+assert.ok(beachWet[0]>beachDry[0]+.3,'areia molhada na margem escurece (lama leve)');
+assert.ok(beachWet[0]<swamp[0],'areia molhada não vira lama de pântano');
+assert.ok(jungle[1]>.35,'mata tem musgo no chão');
+assert.ok(cliff[3]>.8,'encosta íngreme expõe pedra');
+assert.ok(peak[0]<.05&&peak[1]<.15,'topo alto sem lama/musgo');
+assert.equal(trail[2],1,'trilha é terra batida cheia');
+assert.ok(trail[1]<groundMix('forest',{h:6,ny:1})[1],'trilha perde o musgo');
+// margem de rio/lago vira lama mesmo em bioma seco
+assert.ok(groundMix('plain',{h:4,ny:1,nearWater:1})[0]>.8,'margem molhada vira lama');
+// manchas modulam sem apagar a identidade
+const a=groundMix('forest',{h:6,ny:1,noise:0}),b=groundMix('forest',{h:6,ny:1,noise:1});
+assert.ok(b[1]>a[1]&&b[2]>a[2]&&a[1]>0,'ruído do lugar modula musgo/terra');
+assert.ok(Object.values(GROUND).every(c=>Number.isInteger(c)&&c>=0&&c<=0xffffff),
+ 'cores do chão válidas');
+ok('chão procedural: lama/musgo/terra/pedra por bioma, água, altura e trilha');
+console.log('cinema ok —',n,'verificações');

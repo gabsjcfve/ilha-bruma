@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -36,20 +36,70 @@ const vegMat=wind(new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest
 const depthMat=wind(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.45,side:T.DoubleSide}));
 
 // ---------- terreno ----------
+// detalhe cinza das paredes da caverna (rockMat, abaixo)
 const detail=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#ececec';g.fillRect(0,0,256,256);
 for(let i=0;i<5200;i++){const v=195+hash(i,1,9)*60|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.ellipse(hash(i,2,9)*256,hash(i,3,9)*256,1+hash(i,4,9)*3.5,1+hash(i,5,9)*2,hash(i,6,9)*3,0,7);g.fill()}
 const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t})();
-const ground=new T.MeshLambertMaterial({map:detail,vertexColors:true});
-ground.onBeforeCompile=s=>{s.uniforms.uWet=uni.wet;s.uniforms.uSky=uni.sky;s.uniforms.uTime=uni.time;
-s.vertexShader='varying vec3 vW;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vUp=normal.y;');
-s.fragmentShader='uniform float uWet,uTime;uniform vec3 uSky;varying vec3 vW;varying float vUp;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-diffuseColor.rgb*=texture2D(map,vW.xz*.19).rgb*texture2D(map,vW.xz*.023).rgb*1.38;
+// Cinema item 1: máscara procedural do chão em canvas (sem arquivo externo).
+// R = grão fino, G = manchas (musgo/terra/pedra), B = borrões largos (lama).
+// Ruído de valor com lattice que fecha nas bordas (tile sem emenda).
+const groundTex=(()=>{const S=512,c=document.createElement('canvas');c.width=c.height=S;
+const g=c.getContext('2d'),img=g.createImageData(S,S);
+const lat=(x,y,p,s)=>hash(((x%p)+p)%p,((y%p)+p)%p,s);
+const vn=(u,v,p,s)=>{const x=u*p,y=v*p,ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,
+sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),a=lat(ix,iy,p,s),b=lat(ix+1,iy,p,s),
+cc=lat(ix,iy+1,p,s),d=lat(ix+1,iy+1,p,s);
+return a+(b-a)*sx+(cc-a)*sy+(a-b-cc+d)*sx*sy};
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=x/S,v=y/S,i=(y*S+x)*4;
+const patch=vn(u,v,6,21)*.55+vn(u,v,13,22)*.3+vn(u,v,29,23)*.15;
+const blotch=vn(u,v,3,24)*.6+vn(u,v,7,25)*.4;
+const grain=vn(u,v,56,26)*.55+vn(u,v,112,27)*.45;
+img.data[i]=255*Math.min(1,grain*.82+hash(x,y,28)*.34);
+img.data[i+1]=255*patch;img.data[i+2]=255*blotch;img.data[i+3]=255}
+g.putImageData(img,0,0);
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t})();
+// ruído de manchas determinístico no mundo (pesos por vértice)
+const vnoise=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,
+sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz,31),b=hash(ix+1,iz,31),
+c=hash(ix,iz+1,31),d=hash(ix+1,iz+1,31);
+return a+(b-a)*sx+(c-a)*sz+(a-b-c+d)*sx*sz};
+const ground=new T.MeshLambertMaterial({map:groundTex,vertexColors:true});
+ground.onBeforeCompile=s=>{Object.assign(s.uniforms,{uWet:uni.wet,uSky:uni.sky,uTime:uni.time,
+uMud:{value:new T.Color(GROUND.mud)},uMudDark:{value:new T.Color(GROUND.mudDark)},
+uMoss:{value:new T.Color(GROUND.moss)},uStone:{value:new T.Color(GROUND.stone)}});
+s.vertexShader='attribute vec4 aSurf;varying vec3 vW;varying float vUp;varying vec4 vSurf;\n'+
+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vUp=normal.y;vSurf=aSurf;');
+s.fragmentShader=('uniform float uWet,uTime;uniform vec3 uSky,uMud,uMudDark,uMoss,uStone;'+
+'varying vec3 vW;varying float vUp;varying vec4 vSurf;\n')+s.fragmentShader
+.replace('#include <map_fragment>','// cinema: mascara amostrada em espaco do mundo (abaixo)')
+.replace('#include <color_fragment>',`#include <color_fragment>
+vec3 gn1=texture2D(map,vW.xz*.045).rgb;
+vec3 gn2=texture2D(map,vW.xz*.17).rgb;
+float gPatch=gn1.g*.62+gn2.g*.38;
+vec3 gCol=diffuseColor.rgb;
+gCol*=.84+.32*gn1.b;
+gCol*=.84+.32*gn2.r;
+vec3 dirtCol=gCol*vec3(1.48,1.06,.44)+vec3(.05,.022,0.);
+gCol=mix(gCol,dirtCol,vSurf.z*smoothstep(.26,.72,gPatch)*.95);
+gCol=mix(gCol,uMoss*(.55+.55*gn2.r),vSurf.y*smoothstep(.24,.68,gPatch*.7+gn2.g*.3)*.92);
+vec3 stoneCol=uStone*(.78+.4*gn2.r)*(.92+.16*sin(vW.y*1.7+gn1.b*4.));
+gCol=mix(gCol,stoneCol,vSurf.w*smoothstep(.16,.6,gPatch)*.95);
+float mudK=vSurf.x*smoothstep(.1,.55,gn1.b*.65+gPatch*.35);
+gCol=mix(gCol,mix(uMud,uMudDark,gn2.g)*(.8+.35*gn2.r),clamp(mudK,0.,1.)*.94);
+gCol*=1.-uWet*(.16+.3*clamp(vSurf.x+vSurf.z*.6,0.,1.));
 float pud=sin(vW.x*.41+sin(vW.z*.23)*2.)*sin(vW.z*.37+sin(vW.x*.19)*2.);
 pud=smoothstep(.55,.8,pud)*smoothstep(.975,.995,vUp)*uWet;
-diffuseColor.rgb*=1.-uWet*.28;
-diffuseColor.rgb=mix(diffuseColor.rgb,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);`)};
+gCol=mix(gCol,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);
+gCol*=1.-smoothstep(.7,.95,gn2.r)*.2;
+gCol*=1.+smoothstep(.78,.97,gn2.g)*.12;
+diffuseColor.rgb=gCol;`)};
 const PAL=TERRAIN;
+// pesos [lama,musgo,terra,pedra] do último colorAt (cinema item 1)
+const surfTmp=[0,0,0,0];
 const colorAt=(()=>{const c=new T.Color(),d=new T.Color();return(i,j,x,z,h,ny)=>{const k=j*N+i,b=world.biome(x,z);c.set(PAL[b]);
+const wl0=WL[k],nw=wl0>-50?clamp(1-(h-wl0)/1.8):0;
+const sv=groundMix(b,{h,ny,nearWater:nw,trail:TRAIL[k],noise:vnoise(x/26,z/26)});
+surfTmp[0]=sv[0];surfTmp[1]=sv[1];surfTmp[2]=sv[2];surfTmp[3]=sv[3];
 const n=hash(i>>3,j>>3,4),n2=hash(i,j,5);
 if(b=='jungle'||b=='forest')c.lerp(d.set(0x6a5636),n*.28);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
 if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
@@ -59,16 +109,17 @@ if(h>78)c.lerp(d.set(0xc9ccd6),smooth((h-78)/30));
 const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl-h)/1.2));else if(wl>-50&&h<wl+.7)c.multiplyScalar(.72);
 if(TRAIL[k])c.set(PAL.trail);
 return c.offsetHSL(0,0,(n2-.5)*.035)}})();
-function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],I=[];
+function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],Sf=[],I=[];
 const h=(i,j)=>H0[clamp(j,0,N-1)*N+clamp(i,0,N-1)];
 const push=(i,j,drop=0)=>{const x=i*CELL-HALF,z=j*CELL-HALF,y=h(i,j),nx=h(i-1,j)-h(i+1,j),nz=h(i,j-1)-h(i,j+1),l=Math.sqrt(nx*nx+16+nz*nz),c=colorAt(i,j,x,z,y,4/l);
-P.push(x,y-drop,z);Nn.push(nx/l,4/l,nz/l);C.push(c.r,c.g,c.b);return P.length/3-1};
+P.push(x,y-drop,z);Nn.push(nx/l,4/l,nz/l);C.push(c.r,c.g,c.b);Sf.push(...surfTmp);return P.length/3-1};
 for(let b=0;b<=n;b++)for(let a=0;a<=n;a++)push(ci*CH+a*step,cj*CH+b*step);
 for(let b=0;b<n;b++)for(let a=0;a<n;a++){const k=b*(n+1)+a;I.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2)}
 // saias: escondem frestas entre níveis de detalhe
 const edge=[];for(let a=0;a<n;a++)edge.push([a,0],[a+1,0]);for(let a=0;a<n;a++)edge.push([n,a],[n,a+1]);for(let a=n;a>0;a--)edge.push([a,n],[a-1,n]);for(let a=n;a>0;a--)edge.push([0,a],[0,a-1]);
 for(let e=0;e<edge.length;e+=2){const[a,b]=edge[e],[c,d]=edge[e+1],t0=b*(n+1)+a,t1=d*(n+1)+c,l0=push(ci*CH+a*step,cj*CH+b*step,step*3),l1=push(ci*CH+c*step,cj*CH+d*step,step*3);I.push(t0,t1,l0,t1,l1,l0)}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(Nn,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));
+g.setAttribute('aSurf',new T.Float32BufferAttribute(Sf,4));
 g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeBoundingSphere();return g}
 
 // ---------- água ----------

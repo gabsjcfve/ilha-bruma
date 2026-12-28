@@ -93,3 +93,41 @@ return{w:.82+a*.42,h:.84+b*.48,lean:flat?0:(a-.5)*.07}}
 // água: raso turquesa translúcido, fundo azul, pântano turvo, espuma branca
 export const WATER={shallow:0x2fd4c4,mid:0x1595b8,deep:0x0b4f86,swamp:0x4a6428,
 foam:0xffffff,alphaShallow:.5,alphaDeep:.94};
+// Cinema item 1 — chão procedural: o terreno deixa de ser cor chapada.
+// Cada vértice carrega pesos [lama, musgo, terra seca, pedra] calculados
+// aqui (puro/testável) por bioma, altura, inclinação, proximidade da água
+// e trilha; o shader em scenery.js mistura as cores com ruído em canvas
+// (manchas grandes + grão fino), sem arquivo externo e sem ruído sujo:
+// os pesos são tetos, o ruído decide onde cada material aparece.
+export const GROUND={mud:0x5d4630,mudDark:0x42301f,moss:0x4c8a3e,
+stone:0x8d8a80,stoneWarm:0xa08a72,wetSand:0xb08d58};
+const clamp01=v=>v<0?0:v>1?1:v;
+// nearWater: 0 longe, 1 na margem/submerso; ny: normal.y (1 = plano);
+// noise: 0..1 determinístico do lugar (manchas), trail: 0/1
+export function groundMix(biome,{h=5,ny=1,nearWater=0,trail=0,noise=.5}={}){
+ let mud=0,moss=0,dirt=0,stone=0;const nw=clamp01(nearWater);
+ if(biome=='swamp'){mud=.82;moss=.42;dirt=.12}
+ else if(biome=='river'){mud=.22+nw*.72;moss=.4;dirt=.32}
+ else if(biome=='jungle'){mud=.1+nw*.6;moss=.52;dirt=.34}
+ else if(biome=='forest'){mud=nw*.55;moss=.48;dirt=.48}
+ else if(biome=='clearing'){mud=nw*.5;moss=.22;dirt=.46}
+ else if(biome=='plain'){mud=nw*.5;moss=.2;dirt=.68}
+ else if(biome=='beach'){mud=nw*.55;dirt=.3;stone=.08}
+ else if(biome=='mountain'){moss=.4;dirt=.24;stone=.42}
+ else if(biome=='rocky'){moss=.14;dirt=.42;stone=.5}
+ else if(biome=='cave'){mud=.22;dirt=.3;stone=.85}
+ else if(biome=='sea'){mud=.7;moss=.2}
+ // margem molhada sempre vira lama/areia molhada, mesmo fora do bioma rio
+ mud=Math.max(mud,nw*nw*(biome=='beach'?.5:.9));
+ // encosta expõe pedra e perde musgo/terra (musgo fica em degrau da serra)
+ const slope=clamp01((.86-ny)/.34);
+ stone=Math.max(stone,slope*.92);
+ moss*=1-slope*.55;dirt*=1-slope*.6;mud*=1-slope*.75;
+ if(biome=='mountain'&&ny>.5&&ny<.88)moss=Math.max(moss,.5*(1-slope*.4));
+ // neve/pedra clara do topo: sem lama nem musgo
+ if(h>78){const t=clamp01((h-78)/26);mud*=1-t;moss*=1-t;dirt*=1-t;stone=Math.max(stone,t*.7)}
+ // manchas do lugar modulam sem apagar a identidade do bioma
+ const m=.72+noise*.5;moss*=m;dirt*=m;
+ // trilha é terra batida: terra cheia, um pouco de lama p/ molhar na chuva
+ if(trail){dirt=1;mud=Math.max(mud,.3);moss*=.15;stone*=.3}
+ return[clamp01(mud),clamp01(moss),clamp01(dirt),clamp01(stone)]}

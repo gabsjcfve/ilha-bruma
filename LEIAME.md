@@ -329,3 +329,17 @@ repetir com recompensas, cadeia de 7 missões por capítulo e celebração ao
 crescer. Cache do PWA: bruma-1.4.0. Publicar = merge da branch melhorias-2
 na main (GitHub Pages), com autorização do Gabriel — os dois aparelhos
 precisam atualizar para a mesma versão. Ver FINAL_TEST_REPORT.md.
+
+## Cinema item 1 — chão procedural (branch visual-cinema)
+O terreno deixa de ser cor chapada: cada vértice carrega pesos
+[lama, musgo, terra seca, pedra] (js/palette.js groundMix, puro/testável)
+por bioma, altura, inclinação, proximidade da água e trilha; o shader do
+terreno (js/scenery.js) mistura lama/marrom escuro, musgo, terra
+seca/serapilheira (desloca o tom da base), pedra com estratos e grão fino
+com uma máscara procedural em canvas (R grão, G manchas, B borrões de
+lama, tile sem emenda), amostrada em espaço do mundo em duas escalas.
+Margem de lago/rio vira lama, areia molhada escurece sem virar pântano,
+encosta expõe pedra, topo perde lama/musgo, trilha é terra batida que
+escurece mais na chuva; poças existentes mantidas. Sem arquivo externo,
+sem triângulo/draw call novo (só atributo por vértice + 2 amostras).
+Teste: node testes/test-cinema.mjs.
