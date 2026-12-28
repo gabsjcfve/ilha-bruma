@@ -216,7 +216,7 @@ const STEPS=[1,2,5];
 
 // ---------- instâncias ----------
 const D=new T.Object3D(),col=new T.Color();
-const pool=(geo,cap,shadow)=>{const m=new T.InstancedMesh(geo,vegMat,cap);m.frustumCulled=false;m.count=0;m.customDepthMaterial=depthMat;m.castShadow=shadow;m.receiveShadow=false;
+const pool=(geo,cap,shadow)=>{const m=new T.InstancedMesh(geo,vegMat,cap);m.frustumCulled=false;m.count=0;m.customDepthMaterial=depthMat;m.castShadow=shadow;m.receiveShadow=shadow;
 m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);root.add(m);return m};
 const near={},farM={},plantM={};
 const poolSet=(k,capN,capF)=>{near[k]=[];farM[k]=[];const nv=SOLID_VARIANTS[k]||1;
@@ -240,7 +240,7 @@ const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=tr
 // pontos de referência procedurais (1 draw call): arco, cristais, círculo
 // da Árvore Anciã e silhuetas de pico/penhasco/praia/pântano legíveis de longe
 {const geo=solidGeometry('spire',false,0),lm=new T.InstancedMesh(geo,vegMat,96);
-lm.frustumCulled=false;lm.castShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
+lm.frustumCulled=false;lm.castShadow=true;lm.receiveShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
 let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=96)return;D.position.set(x,H(x,z)-.4,z);
 D.rotation.set(rx,rot,rz);D.scale.set(sx,sy,sx);D.updateMatrix();lm.setMatrixAt(li,D.matrix);lm.setColorAt(li,col.setRGB(tint[0],tint[1],tint[2]));li++};
 // Arco de Pedra sobre a trilha ao sul da Clareira do Ninho (pilares colidem: world.props)

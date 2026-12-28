@@ -421,3 +421,27 @@ gradiente com mancha de sol, não um HDRI capturado — não há reflexo de
 árvores/montanhas no ambiente, e o dinossauro não recebe envMap (pele
 segue com sol + hemisfério + rim, para não virar espelho do céu).
 Teste: node testes/test-cinema.mjs.
+
+## Cinema item 6 — sombras suaves (branch visual-cinema)
+PCFSoft já existia (o shadow.radius do three não atua no PCFSoft — a
+borda suave vem do kernel dele + texel pequeno, então o ajuste foi de
+calibração, js/palette.js SHADOW): Médio mapa 1024 com alcance ±30 m
+(texel 5,9 cm; antes ±34 m/6,6 cm), Alto 2048 com ±44 m (4,3 cm; antes
+±48 m/4,7 cm), Baixo segue sem shadow map (contato do item 4 ancora).
+Bias/normalBias curtos (-0,0002/0,06 Médio, -0,00015/0,045 Alto; antes
+-0,0004/0,16, que descolava a sombra do pé do tronco) com a faixa de
+profundidade da câmera de sombra apertada (sol a 95 m do alvo, near/far
+15/185; antes 120 m e 1/260) para não voltar a acne. A sombra acompanha
+o jogador presa à grade de texels no espaço da luz (antes grade de 2 m
+no mundo: a sombra pulava ao andar; agora desliza sem tremer). A copa
+passa a projetar também sobre tronco/sub-bosque (pools de perto e marcos
+recebem sombra; longe/plantas baixas não, por custo) e sobre o
+dinossauro (receiveShadow nos modelos, com auto-sombra). Custo: mesmo
+mapa de antes, nenhum draw call novo; o passe de sombra desenha os
+sólidos de perto dentro do alcance (frustum culling do three) e o
+fragmento da vegetação de perto amostra o mapa — medido no QA em
+triângulos/draw calls, sem fps de aparelho real (headless é software).
+Aproximação honesta: sombra de copa continua sendo a silhueta recortada
+das placas de folha (alphaTest no depth material), não sombra volumétrica
+de folhagem; e fora do alcance (±30/±44 m) quem ancora é o AO do item 4.
+Teste: node testes/test-cinema.mjs.

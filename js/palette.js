@@ -235,3 +235,15 @@ golden:goldenAt(t)*(1-cloud*.75),day:dayS,dusk,moon}}
 // 1 chão) p/ pintar o canvas do envMap — mesma paleta do céu visível
 export function envStops(time,cloud=0,rain=0){const e=skyEnv(time,cloud,rain);
 return[[0,e.zen],[.3,e.mid],[.47,e.hor],[.53,e.ground],[1,e.ground]]}
+// Cinema item 6 — sombras suaves calibradas (PCFSoft já existia; o raio
+// de blur do three não atua no PCFSoft, a borda suave vem do kernel dele
+// + texel pequeno). Mapa/alcance/bias por qualidade: alcance menor que o
+// antigo (±34/±48 m) = texel menor = borda menos serrilhada sem mapa
+// maior; normalBias menor que os 0,16 antigos = sombra encostada no pé
+// do tronco/dino (sem "flutuar"), com a faixa de profundidade apertada
+// na atmosphere.js p/ não voltar a acne. Baixo segue sem shadow map
+// (o contato do item 4 ancora a cena lá).
+export const SHADOW={low:{map:0,extent:0,bias:0,normalBias:0},
+med:{map:1024,extent:30,bias:-.0002,normalBias:.06},
+high:{map:2048,extent:44,bias:-.00015,normalBias:.045}};
+export const shadowTexel=q=>q&&q.map?2*q.extent/q.map:0;

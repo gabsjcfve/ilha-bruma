@@ -2,7 +2,7 @@
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -109,4 +109,17 @@ assert.ok(ENV_INTENSITY.low<ENV_INTENSITY.med&&ENV_INTENSITY.med<ENV_INTENSITY.h
  'envMap escala por qualidade');
 assert.ok(skyAt(.5).mid&&skyAt(.5).ground,'ceu tem faixa media e chao');
 ok('ceu procedural: gradiente dourado + envMap, ciclo/clima respeitados');
+
+// item 6: sombras suaves calibradas por qualidade
+assert.equal(SHADOW.low.map,0,'Baixo sem shadow map (contato do item 4 ancora)');
+assert.ok(SHADOW.med.map===1024&&SHADOW.high.map===2048,'mapa medio/alto');
+assert.ok(shadowTexel(SHADOW.med)<.065&&shadowTexel(SHADOW.high)<.05,
+ 'texel pequeno: borda suave sem serrilhado');
+assert.ok(shadowTexel(SHADOW.high)<shadowTexel(SHADOW.med),'Alto mais fino que Medio');
+assert.ok(SHADOW.med.extent>=26&&SHADOW.high.extent>=40,
+ 'alcance cobre a copa ao redor do jogador');
+assert.ok(SHADOW.med.normalBias<.1&&SHADOW.high.normalBias<SHADOW.med.normalBias,
+ 'normalBias curto: sombra encostada no pe, sem flutuar');
+assert.ok(SHADOW.med.bias<0&&SHADOW.med.bias>-.001,'bias pequeno contra acne');
+ok('sombras: PCFSoft calibrado, texel/bias por qualidade');
 console.log('cinema ok —',n,'verificações');

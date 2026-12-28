@@ -1,7 +1,7 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
-import {skyEnv,envStops} from './palette.js';
+import {skyEnv,envStops,SHADOW,shadowTexel} from './palette.js';
 
 const C=h=>new T.Color(h);
 
@@ -74,8 +74,17 @@ g.fillStyle=rg;for(const du of[-128,0,128]){g.save();g.translate(du,0);
 g.fillRect(u-r,vv-r,r*2,r*2);g.restore()}}
 envTex.needsUpdate=true}
 let q={drops:800,motes:90,shadow:1024,rays:true,view:270},lastBolt=null,cave=0,T0=0;
-function setQuality(quality,renderer){q=quality;sun.castShadow=!!q.shadow;renderer.shadowMap.enabled=!!q.shadow;
-if(q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);const s=q.shadow>1500?48:34;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0004;sun.shadow.normalBias=.16;sun.shadow.radius=3}
+const _sc=new T.Vector3(),_sr=new T.Vector3(),_su=new T.Vector3(),_sy=new T.Vector3(0,1,0),_sz=new T.Vector3(0,0,1);
+let shadowCfg=SHADOW.med;
+function setQuality(quality,renderer,name='med'){q=quality;shadowCfg=SHADOW[name]||SHADOW.med;
+sun.castShadow=!!shadowCfg.map;renderer.shadowMap.enabled=!!shadowCfg.map;
+if(shadowCfg.map){sun.shadow.mapSize.set(shadowCfg.map,shadowCfg.map);
+const s=shadowCfg.extent;
+// faixa de profundidade apertada (sol a 95 m do alvo): menos acne sem
+// precisar de bias grande que descola a sombra do pe do objeto
+Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:15,far:185});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias=shadowCfg.bias;sun.shadow.normalBias=shadowCfg.normalBias}
 sun.shadow.map?.dispose();sun.shadow.map=null;camera.far=1400;camera.updateProjectionMatrix();scene.traverse(o=>{if(o.material)for(const m of[o.material].flat())m.needsUpdate=true})}
 
 // Som: ver js/audio.js (sistema central). Aqui só imagem.
@@ -109,9 +118,16 @@ hemi.color.set(env.hemiSky);hemi.groundColor.set(env.ground);
 uni.light.value=(.1+.8*day*(1-cl*.4))*open;
 uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:Math.max(env.sunI,env.dusk*.55*(1-cl*.8)));
 const sdir=moon?dir.clone().negate():dir;sdir.y=Math.max(sdir.y,.22);
-// sombra acompanha o jogador, presa a uma grade para não tremer
-const sx=Math.round(p.x/2)*2,sz=Math.round(p.z/2)*2,y=world.H(p.x,p.z);
-sun.target.position.set(sx,y,sz);sun.position.set(sx,y,sz).addScaledVector(sdir,120);
+// sombra acompanha o jogador, presa a grade de texels no espaco da luz
+// (antes: grade de 2 m no mundo, a sombra pulava de 2 em 2 m ao andar)
+const y=world.H(p.x,p.z),texel=shadowTexel(shadowCfg);
+if(texel){_sc.set(p.x,y,p.z);
+_sr.crossVectors(Math.abs(sdir.y)>.95?_sz:_sy,sdir).normalize();
+_su.crossVectors(sdir,_sr);
+_sc.addScaledVector(_sr,Math.round(_sc.dot(_sr)/texel)*texel-_sc.dot(_sr));
+_sc.addScaledVector(_su,Math.round(_sc.dot(_su)/texel)*texel-_sc.dot(_su));
+sun.target.position.copy(_sc)}else sun.target.position.set(p.x,y,p.z);
+sun.position.copy(sun.target.position).addScaledVector(sdir,95);
 lamp.intensity=cave*14+(1-day)*(1-cave)*3;lamp.position.set(p.x,y+4,p.z);
 const cx=camera.position.x,cz=camera.position.z,cy=camera.position.y;
 // chuva
