@@ -465,3 +465,20 @@ da margem é estático (aponta para dentro do lago, não segue a câmera) e
 não há reflexo geométrico de copa/dino — em água ondulada o olho lê o
 borrão como reflexo, mas de perto ele não tem forma. Teste:
 node testes/test-cinema.mjs.
+
+## Cinema item 8 — dispersão de luz falsa / SSS (branch visual-cinema)
+Translucidez barata no contraluz, sem passe extra: no shader da
+vegetação, folha/fronda/capim (não casca, pedra nem osso) acendem por
+dentro quando a câmera olha para o sol através da copa — emissivo por
+ângulo vista×sol (pow 3, concentrado no eixo do sol) tingido pela cor
+da própria folha e pelo sol do horário; no fim de tarde a copa vira
+verde-dourado translúcido, de costas para o sol nada muda. No
+dinossauro, o mesmo cálculo entra no material vestido (junto do rim):
+crista do parassauro e placas do estegossauro (destaque fino, topo do
+corpo) transluzem forte, garganta/barriga um pouco, corpo só um
+respiro na borda e olho/garra nada — sem virar lâmpada. Força por
+espécie/papel em js/palette.js (sssFor), escala por qualidade
+(Baixo mantém metade, é só aritmética no fragmento). Aproximação
+honesta: não há espalhamento real nem espessura medida — é ângulo +
+borda fina (fresnel invertido); folha grossa e fina acendem igual se o
+ângulo for o mesmo. Teste: node testes/test-cinema.mjs.

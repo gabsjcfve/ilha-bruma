@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -16,8 +16,9 @@ const tex=atlas();
 // material único da vegetação: vento no vértice, textura com recorte
 // vegetação baixa (atributo shrink<1) encolhe perto do jogador p/ não tapar o dino
 const playerU={value:new T.Vector2(1e6,1e6)};
+const sssU={value:SSS.med.leaf}; // cinema item 8
 const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uPlayer=playerU;
-s.uniforms.uSun=uni.sunDir;s.uniforms.uSunCol=uni.sunCol;s.uniforms.uWet=uni.wet;s.uniforms.uLight=uni.light;
+s.uniforms.uSun=uni.sunDir;s.uniforms.uSunCol=uni.sunCol;s.uniforms.uWet=uni.wet;s.uniforms.uLight=uni.light;s.uniforms.uSss=sssU;
 s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;uniform vec3 uSun;varying vec3 vSunV;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vSunV=normalMatrix*uSun;
 #ifdef USE_INSTANCING
@@ -28,7 +29,7 @@ float g=sin(uTime*(1.1+uWind)+ph)+.4*sin(uTime*3.1+ph*2.7+position.y);
 transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x)*sway*(.05+uWind*.3);
 #endif`);
 // folha iluminada igual dos dois lados; o que encosta na câmera se desfaz para não tapar a visão
-s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight;varying vec3 vSunV;\n')+s.fragmentShader
+s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight,uSss;varying vec3 vSunV;\n')+s.fragmentShader
 .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
 .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 #ifndef DEPTH_PACKING
@@ -47,7 +48,14 @@ rough=mix(rough,mix(.78,.55,uWet),boneM);
 vec3 vDir=normalize(vViewPosition);
 vec3 hDir=normalize(normalize(vSunV)+vDir);
 float spec=pow(max(dot(normal,hDir),0.),mix(6.,120.,1.-rough))*(1.-rough)*(1.-rough);
-totalEmissiveRadiance+=uSunCol*spec*uLight*1.25;}`)};return m};
+totalEmissiveRadiance+=uSunCol*spec*uLight*1.25;
+// cinema item 8: SSS falso da folha — acende por dentro no contraluz
+// (camera olhando p/ o sol atraves da copa); casca/pedra/osso nao.
+float leafM=(1.-barkM)*(1.-boneM);
+float thinM=vMapUv.y<.49?1.:.78; // fronde/capim mais finos que a copa
+float back=pow(max(dot(normalize(vViewPosition),normalize(-vSunV)),0.),3.);
+float sss=back*leafM*thinM*uSss*uLight;
+totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.6+vec3(.16,.10,.03))*sss;}`)};return m};
 const vegNormal=atlasNormal();
 const vegMat=wind(new T.MeshLambertMaterial({map:tex,normalMap:vegNormal,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
 vegMat.normalScale.setScalar(.8);
@@ -504,7 +512,7 @@ setNormal(rockMat,groundNormal,.85,k);
 printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
 aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
 reflQ=REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
-streakMat.uniforms.uStrength.value=reflQ.strength;
+streakMat.uniforms.uStrength.value=reflQ.strength;sssU.value=(SSS[name]||SSS.med).leaf;
 for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
 printHead%=printCap;
 for(let i=printCap;i<PRINT.cap.high;i++)printFade.setX(i,0);

@@ -283,3 +283,22 @@ crystal:{len:9,wid:2,s:.4,col:0x1e5a58}};
 export function streakFor(kind,scale=1){const a=STREAK_KIND[kind]||STREAK_KIND.small;
 return{len:a.len*Math.min(1.6,Math.max(.5,scale)),wid:a.wid*Math.min(1.6,Math.max(.5,scale)),
 strength:a.s,col:a.col}}
+// Cinema item 8 — dispersao de luz falsa (SSS): translucidez barata no
+// contraluz. Folha e parte fina do dino (crista do para, placas do
+// stego) acendem por dentro quando a camera olha p/ o sol atraves
+// delas: emissivo calculado por angulo vista x sol + borda fina
+// (fresnel invertido), sem passe extra nem material novo. Corpo grosso
+// quase nao transluz (nao vira lampada); olho/garra nada.
+export const SSS={low:{leaf:.45,dino:.4},med:{leaf:.85,dino:.8},high:{leaf:1.15,dino:1.05}};
+// forca do destaque (accent) por especie: crista/placas finas transluzem,
+// chifre/garra de destaque nao. Indice = pose.js SPECIES.
+export const SSS_ACCENT=[.45,1,.5,.3,.95,.3];
+export function sssFor(k,role){
+if(role=='black')return 0;
+if(role=='accent')return SSS_ACCENT[k]??0.4;
+if(role=='light')return .32; // barriga/garganta fina
+return .16} // corpo: so um respiro de luz na borda
+// contraluz: cosViewSun = dot(dir p/ camera, -dir do sol); 1 = olhando
+// direto p/ o sol atraves da folha, <=0 = sol atras da camera (sem SSS)
+export function translucency(cosViewSun,thin=1){
+const c=clamp01(cosViewSun);return c*c*c*clamp01(thin)}

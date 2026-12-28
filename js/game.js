@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeDino,animate,modelProblems,setDinoQuality} from './models.js';
+import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
@@ -34,7 +34,7 @@ let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&
 let world,scenery,atmo,map,env_,life,solo=false,hp=100;const particles=createParticles(S);
 function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
-atmo=createAtmosphere(S,C,world,uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
+atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
 const scale=p=>(.42+p.g*.0062);
 const action=(p,a)=>act_(W,p,a,env_);

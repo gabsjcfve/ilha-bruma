@@ -1,8 +1,8 @@
-// Cinema itens 1-7 (branch visual-cinema): chão, normais/pegadas,
+// Cinema itens 1-8 (branch visual-cinema): chão, normais/pegadas,
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -139,4 +139,19 @@ assert.ok(streakFor('tall').strength>streakFor('dead').strength,'copa cheia refl
 for(const k in STREAK_KIND){const a=streakFor(k,1.2);
  assert.ok(a.len>2&&a.wid>0&&a.strength>0&&a.strength<.7,k+' borrao valido')}
 ok('reflexo: envMap do ceu + fresnel + borrao de silhueta, escala por qualidade');
+// item 8: SSS falso — contraluz acende folha e parte fina, corpo nao
+assert.ok(translucency(1,1)===1&&translucency(0,1)===0&&translucency(-.5,1)===0,
+ 'SSS so no contraluz (sol atras da camera nao acende)');
+assert.ok(translucency(.9,1)>translucency(.5,1)*3,'SSS concentra perto do eixo do sol');
+assert.ok(translucency(1,.2)<translucency(1,1),'parte grossa transluz menos');
+assert.ok(sssFor(1,'accent')===1,'crista do para e a que mais transluz');
+assert.ok(sssFor(4,'accent')>.9,'placas do stego transluzem');
+assert.ok(sssFor(2,'accent')<sssFor(1,'accent'),'chifre do trike transluz menos que crista');
+for(let k=0;k<6;k++){assert.equal(sssFor(k,'black'),0,'olho/garra sem SSS');
+ assert.ok(sssFor(k,'body')<.25&&sssFor(k,'body')>0,'corpo so um respiro, sem virar lampada');
+ assert.ok(sssFor(k,'light')>sssFor(k,'body'),'garganta/barriga fina transluz mais que o corpo')}
+assert.ok(SSS_ACCENT.length===6&&SSS_ACCENT.every(v=>v>0&&v<=1),'destaque por especie valido');
+assert.ok(SSS.low.leaf<SSS.med.leaf&&SSS.med.leaf<SSS.high.leaf,'SSS da folha escala por qualidade');
+assert.ok(SSS.low.dino>0&&SSS.low.dino<SSS.high.dino,'SSS do dino presente ate no Baixo, menor');
+ok('SSS: folha/crista/placas no contraluz, corpo contido, escala por qualidade');
 console.log('cinema ok —',n,'verificações');

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
-import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO} from './palette.js';
+import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO,SSS,sssFor} from './palette.js';
 import {heightNormal} from './flora.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
@@ -35,10 +35,17 @@ uv[i*2]=(th/6.2832+.5)*5;uv[i*2+1]=along/maxDim*7}
 o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))})}
 // registro p/ escalar a normal por qualidade (Baixo nem amostra)
 const dressedMats=new Set();let dinoNormalK=NORMAL_SCALE.med;
+// cinema item 8: sol compartilhado p/ o SSS das partes finas; game.js
+// liga nos uniforms oficiais (uni) antes de criar os dinos; a previa
+// do menu usa o padrao (sol alto, SSS discreto)
+const dinoSun={sunDir:{value:new T.Vector3(.5,.8,.3).normalize()},
+sunCol:{value:new T.Color(.55,.48,.38)},sss:{value:SSS.med.dino}};
+export function setDinoSun(uni){if(uni?.sunDir)dinoSun.sunDir=uni.sunDir;
+if(uni?.sunCol)dinoSun.sunCol=uni.sunCol}
 export function setDinoQuality(name){dinoNormalK=NORMAL_SCALE[name]??1;
 for(const e of dressedMats){const want=dinoNormalK>0?skinNormal():null;
 if(e.m.normalMap!==want){e.m.normalMap=want;e.m.needsUpdate=true}
-e.m.normalScale?.setScalar(e.base*dinoNormalK)}}
+e.m.normalScale?.setScalar(e.base*dinoNormalK)}dinoSun.sss.value=(SSS[name]||SSS.med).dino}
 export const modelProblems=()=>[...problems.values()].join('\n');
 // o FBXLoader converte sRGB→linear cores que o Blender já exportou em linear: desfaz uma vez
 function fixColors(f){const done=new Set();f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);m.color.convertLinearToSRGB()}});return f}
@@ -70,14 +77,16 @@ function dressMaterial(m,k,box){
   m.normalScale=new T.Vector2(base*dinoNormalK,base*dinoNormalK);
   dressedMats.add({m,base})}
  const uni={uRimColor:{value:new T.Color(st.rim)},uRimStrength:{value:st.rimStrength*rimK},
+  uSunDir:dinoSun.sunDir,uSunCol:dinoSun.sunCol,uSssQ:dinoSun.sss,
+  uSssK:{value:sssFor(k,role)},uSssTop:{value:role=='accent'?1:0},
   uMarkColor:{value:new T.Color(st.mark)},uMarkStrength:{value:role=='body'?st.markStrength:0},
   uMarkFreq:{value:st.markFreq},uMarkKind:{value:st.markKind},
   uMarkMin:{value:box.min.clone()},uMarkInv:{value:new T.Vector3(1/Math.max(1,box.max.x-box.min.x),1/Math.max(1,box.max.y-box.min.y),1/Math.max(1,box.max.z-box.min.z))}};
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,uni);
-  sh.vertexShader='varying vec3 vBrumaP;uniform vec3 uMarkMin,uMarkInv;\n'+sh.vertexShader.replace(
-   '#include <project_vertex>','#include <project_vertex>\nvBrumaP=(transformed-uMarkMin)*uMarkInv;');
-  sh.fragmentShader=('varying vec3 vBrumaP;uniform vec3 uRimColor,uMarkColor;'+
-   'uniform float uRimStrength,uMarkStrength,uMarkFreq,uMarkKind;\n')+sh.fragmentShader
+  sh.vertexShader='varying vec3 vBrumaP;varying vec3 vSunV;uniform vec3 uMarkMin,uMarkInv,uSunDir;\n'+sh.vertexShader.replace(
+   '#include <project_vertex>','#include <project_vertex>\nvBrumaP=(transformed-uMarkMin)*uMarkInv;vSunV=normalMatrix*uSunDir;');
+  sh.fragmentShader=('varying vec3 vBrumaP;varying vec3 vSunV;uniform vec3 uRimColor,uMarkColor,uSunCol;'+
+   'uniform float uRimStrength,uMarkStrength,uMarkFreq,uMarkKind,uSssK,uSssQ,uSssTop;\n')+sh.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     {float band=sin(vBrumaP.z*uMarkFreq+sin(vBrumaP.y*9.)*.35)*.5+.5;
      float spot=sin(vBrumaP.z*uMarkFreq)*sin(vBrumaP.y*uMarkFreq*.72+1.3)*.5+.5;
@@ -87,8 +96,15 @@ function dressMaterial(m,k,box){
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     {vec3 viewDir=normalize(vViewPosition);
      float rim=pow(1.-max(dot(normal,viewDir),0.),3.);
-     totalEmissiveRadiance+=uRimColor*rim*uRimStrength;}`)};
- m.customProgramCacheKey=()=>'bruma-dino-rim1';
+     totalEmissiveRadiance+=uRimColor*rim*uRimStrength;
+     // cinema item 8: SSS falso — crista/placa/garganta acendem no
+     // contraluz; topo do destaque (crista/placas) transluz mais
+     float back=pow(max(dot(viewDir,normalize(-vSunV)),0.),3.);
+     float edge=pow(1.-abs(dot(normal,viewDir)),1.5);
+     float top=mix(1.,smoothstep(.3,.85,vBrumaP.y)*.85+.3,uSssTop);
+     float sss=back*(.35+.65*edge)*top*uSssK*uSssQ;
+     totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.2+vec3(.13,.07,.02))*sss;}`)};
+ m.customProgramCacheKey=()=>'bruma-dino-sss1';
  return m}
 // Olhos visíveis: esferinhas escuras brilhantes presas ao osso Head (seguem a
 // animação), dimensionadas pelo comprimento da cabeça de cada espécie.
