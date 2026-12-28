@@ -1,8 +1,8 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
-import {atlas,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape} from './palette.js';
+import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -16,8 +16,11 @@ const tex=atlas();
 // material único da vegetação: vento no vértice, textura com recorte
 // vegetação baixa (atributo shrink<1) encolhe perto do jogador p/ não tapar o dino
 const playerU={value:new T.Vector2(1e6,1e6)};
+const sssU={value:SSS.med.leaf}; // cinema item 8
 const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uPlayer=playerU;
-s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+s.uniforms.uSun=uni.sunDir;s.uniforms.uSunCol=uni.sunCol;s.uniforms.uWet=uni.wet;s.uniforms.uLight=uni.light;s.uniforms.uSss=sssU;
+s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;uniform vec3 uSun;varying vec3 vSunV;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vSunV=normalMatrix*uSun;
 #ifdef USE_INSTANCING
 float kf=mix(shrink,1.,smoothstep(1.4,6.,distance(instanceMatrix[3].xz,uPlayer)));
 transformed.y*=kf;transformed.xz*=mix(.85,1.,kf);
@@ -26,30 +29,121 @@ float g=sin(uTime*(1.1+uWind)+ph)+.4*sin(uTime*3.1+ph*2.7+position.y);
 transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x)*sway*(.05+uWind*.3);
 #endif`);
 // folha iluminada igual dos dois lados; o que encosta na câmera se desfaz para não tapar a visão
-s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
+s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight,uSss;varying vec3 vSunV;\n')+s.fragmentShader
+.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
 .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 #ifndef DEPTH_PACKING
 if(length(vViewPosition)<4.5&&fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.0058))))>smoothstep(1.8,4.5,length(vViewPosition)))discard;
-#endif`)};return m};
-const vegMat=wind(new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
+#endif`)
+.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+{float barkM=step(vMapUv.x,.34)*step(.49,vMapUv.y);
+float boneM=step(.66,vMapUv.x)*step(.49,vMapUv.y);
+float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
+float rockM=barkM*(1.-smoothstep(.04,.12,mx-mn));
+float rough=mix(.85,.5,uWet);
+rough=mix(rough,mix(.92,.55,uWet),barkM*(1.-rockM));
+rough=mix(rough,mix(.9,.42,uWet),rockM);
+rough=mix(rough,mix(.78,.55,uWet),boneM);
+vec3 vDir=normalize(vViewPosition);
+vec3 hDir=normalize(normalize(vSunV)+vDir);
+float spec=pow(max(dot(normal,hDir),0.),mix(6.,120.,1.-rough))*(1.-rough)*(1.-rough);
+totalEmissiveRadiance+=uSunCol*spec*uLight*1.25;
+// cinema item 8: SSS falso da folha — acende por dentro no contraluz
+// (camera olhando p/ o sol atraves da copa); casca/pedra/osso nao.
+float leafM=(1.-barkM)*(1.-boneM);
+float thinM=vMapUv.y<.49?1.:.78; // fronde/capim mais finos que a copa
+float back=pow(max(dot(normalize(vViewPosition),normalize(-vSunV)),0.),3.);
+float sss=back*leafM*thinM*uSss*uLight;
+totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.6+vec3(.16,.10,.03))*sss;}`)};return m};
+const vegNormal=atlasNormal();
+const vegMat=wind(new T.MeshLambertMaterial({map:tex,normalMap:vegNormal,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
+vegMat.normalScale.setScalar(.8);
 // sombra recortada pelas folhas: luz atravessa a copa
 const depthMat=wind(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.45,side:T.DoubleSide}));
 
 // ---------- terreno ----------
+// detalhe cinza das paredes da caverna (rockMat, abaixo)
 const detail=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#ececec';g.fillRect(0,0,256,256);
 for(let i=0;i<5200;i++){const v=195+hash(i,1,9)*60|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.ellipse(hash(i,2,9)*256,hash(i,3,9)*256,1+hash(i,4,9)*3.5,1+hash(i,5,9)*2,hash(i,6,9)*3,0,7);g.fill()}
 const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t})();
-const ground=new T.MeshLambertMaterial({map:detail,vertexColors:true});
-ground.onBeforeCompile=s=>{s.uniforms.uWet=uni.wet;s.uniforms.uSky=uni.sky;s.uniforms.uTime=uni.time;
-s.vertexShader='varying vec3 vW;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vUp=normal.y;');
-s.fragmentShader='uniform float uWet,uTime;uniform vec3 uSky;varying vec3 vW;varying float vUp;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-diffuseColor.rgb*=texture2D(map,vW.xz*.19).rgb*texture2D(map,vW.xz*.023).rgb*1.38;
+// Cinema item 1: máscara procedural do chão em canvas (sem arquivo externo).
+// R = grão fino, G = manchas (musgo/terra/pedra), B = borrões largos (lama).
+// Ruído de valor com lattice que fecha nas bordas (tile sem emenda).
+const groundTex=(()=>{const S=512,c=document.createElement('canvas');c.width=c.height=S;
+const g=c.getContext('2d'),img=g.createImageData(S,S);
+const lat=(x,y,p,s)=>hash(((x%p)+p)%p,((y%p)+p)%p,s);
+const vn=(u,v,p,s)=>{const x=u*p,y=v*p,ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,
+sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),a=lat(ix,iy,p,s),b=lat(ix+1,iy,p,s),
+cc=lat(ix,iy+1,p,s),d=lat(ix+1,iy+1,p,s);
+return a+(b-a)*sx+(cc-a)*sy+(a-b-cc+d)*sx*sy};
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=x/S,v=y/S,i=(y*S+x)*4;
+const patch=vn(u,v,6,21)*.55+vn(u,v,13,22)*.3+vn(u,v,29,23)*.15;
+const blotch=vn(u,v,3,24)*.6+vn(u,v,7,25)*.4;
+const grain=vn(u,v,56,26)*.55+vn(u,v,112,27)*.45;
+img.data[i]=255*Math.min(1,grain*.82+hash(x,y,28)*.34);
+img.data[i+1]=255*patch;img.data[i+2]=255*blotch;img.data[i+3]=255}
+g.putImageData(img,0,0);
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t})();
+// ruído de manchas determinístico no mundo (pesos por vértice)
+const vnoise=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,
+sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz,31),b=hash(ix+1,iz,31),
+c=hash(ix,iz+1,31),d=hash(ix+1,iz+1,31);
+return a+(b-a)*sx+(c-a)*sz+(a-b-c+d)*sx*sz};
+const groundNormal=heightNormal(256,256,g=>{for(let i=0;i<900;i++){
+const v=90+hash(i,3,41)*110|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();
+g.ellipse(hash(i,1,41)*256,hash(i,2,41)*256,3+hash(i,4,41)*13,2+hash(i,5,41)*8,hash(i,6,41)*3,0,7);g.fill()}
+for(let i=0;i<2400;i++){const v=70+hash(i,7,41)*130|0;g.fillStyle=`rgb(${v},${v},${v})`;
+g.fillRect(hash(i,8,41)*256,hash(i,9,41)*256,2,2)}},1.7);
+const ground=new T.MeshLambertMaterial({map:groundTex,normalMap:groundNormal,vertexColors:true});
+ground.normalScale.setScalar(.5);
+ground.onBeforeCompile=s=>{Object.assign(s.uniforms,{uWet:uni.wet,uSky:uni.sky,uTime:uni.time,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,
+uMud:{value:new T.Color(GROUND.mud)},uMudDark:{value:new T.Color(GROUND.mudDark)},
+uMoss:{value:new T.Color(GROUND.moss)},uStone:{value:new T.Color(GROUND.stone)}});
+s.vertexShader='attribute vec4 aSurf;varying vec3 vW;varying vec3 vNw;varying float vUp;varying vec4 vSurf;\n'+
+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vNw=normal;vUp=normal.y;vSurf=aSurf;');
+s.fragmentShader=('uniform float uWet,uTime,uLight;uniform vec3 uSky,uMud,uMudDark,uMoss,uStone,uSun,uSunCol;'+
+'varying vec3 vW;varying vec3 vNw;varying float vUp;varying vec4 vSurf;\n')+s.fragmentShader
+.replace('#include <map_fragment>','// cinema: mascara amostrada em espaco do mundo (abaixo)')
+.replace('#include <color_fragment>',`#include <color_fragment>
+vec3 gn1=texture2D(map,vW.xz*.045).rgb;
+vec3 gn2=texture2D(map,vW.xz*.17).rgb;
+float gPatch=gn1.g*.62+gn2.g*.38;
+vec3 gCol=diffuseColor.rgb;
+gCol*=.84+.32*gn1.b;
+gCol*=.84+.32*gn2.r;
+vec3 dirtCol=gCol*vec3(1.48,1.06,.44)+vec3(.05,.022,0.);
+gCol=mix(gCol,dirtCol,vSurf.z*smoothstep(.26,.72,gPatch)*.95);
+gCol=mix(gCol,uMoss*(.55+.55*gn2.r),vSurf.y*smoothstep(.24,.68,gPatch*.7+gn2.g*.3)*.92);
+vec3 stoneCol=uStone*(.78+.4*gn2.r)*(.92+.16*sin(vW.y*1.7+gn1.b*4.));
+gCol=mix(gCol,stoneCol,vSurf.w*smoothstep(.16,.6,gPatch)*.95);
+float mudK=vSurf.x*smoothstep(.1,.55,gn1.b*.65+gPatch*.35);
+gCol=mix(gCol,mix(uMud,uMudDark,gn2.g)*(.8+.35*gn2.r),clamp(mudK,0.,1.)*.94);
+gCol*=1.-uWet*(.16+.3*clamp(vSurf.x+vSurf.z*.6,0.,1.));
 float pud=sin(vW.x*.41+sin(vW.z*.23)*2.)*sin(vW.z*.37+sin(vW.x*.19)*2.);
 pud=smoothstep(.55,.8,pud)*smoothstep(.975,.995,vUp)*uWet;
-diffuseColor.rgb*=1.-uWet*.28;
-diffuseColor.rgb=mix(diffuseColor.rgb,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);`)};
+gCol=mix(gCol,uSky*(.62+.05*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.88);
+gCol*=1.-smoothstep(.7,.95,gn2.r)*.2;
+gCol*=1.+smoothstep(.78,.97,gn2.g)*.12;
+diffuseColor.rgb=gCol;
+float gWetF=clamp(mudK*.95+pud+uWet*(.22+.58*clamp(vSurf.x+vSurf.z*.6,0.,1.)),0.,1.);
+float gRough=mix(.95-vSurf.w*.05,.3,gWetF);`)
+.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+{vec3 vDirW=normalize(cameraPosition-vW);
+vec3 hDir=normalize(normalize(uSun)+vDirW);
+float ndh=max(dot(normalize(vNw),hDir),0.);
+float spec=pow(ndh,mix(6.,150.,1.-gRough))*(1.-gRough)*(1.-gRough)*1.5;
+totalEmissiveRadiance+=uSunCol*spec*uLight;
+float fres=pow(1.-max(dot(normalize(vNw),vDirW),0.),3.);
+totalEmissiveRadiance+=uSky*fres*gWetF*.15*uLight;
+totalEmissiveRadiance+=uSunCol*pow(ndh,90.)*pud*.9*uLight;}`)};
 const PAL=TERRAIN;
+// pesos [lama,musgo,terra,pedra] do último colorAt (cinema item 1)
+const surfTmp=[0,0,0,0];
 const colorAt=(()=>{const c=new T.Color(),d=new T.Color();return(i,j,x,z,h,ny)=>{const k=j*N+i,b=world.biome(x,z);c.set(PAL[b]);
+const wl0=WL[k],nw=wl0>-50?clamp(1-(h-wl0)/1.8):0;
+const sv=groundMix(b,{h,ny,nearWater:nw,trail:TRAIL[k],noise:vnoise(x/26,z/26)});
+surfTmp[0]=sv[0];surfTmp[1]=sv[1];surfTmp[2]=sv[2];surfTmp[3]=sv[3];
 const n=hash(i>>3,j>>3,4),n2=hash(i,j,5);
 if(b=='jungle'||b=='forest')c.lerp(d.set(0x6a5636),n*.28);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
 if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
@@ -59,23 +153,26 @@ if(h>78)c.lerp(d.set(0xc9ccd6),smooth((h-78)/30));
 const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl-h)/1.2));else if(wl>-50&&h<wl+.7)c.multiplyScalar(.72);
 if(TRAIL[k])c.set(PAL.trail);
 return c.offsetHSL(0,0,(n2-.5)*.035)}})();
-function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],I=[];
+function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],Sf=[],U=[],I=[];
 const h=(i,j)=>H0[clamp(j,0,N-1)*N+clamp(i,0,N-1)];
 const push=(i,j,drop=0)=>{const x=i*CELL-HALF,z=j*CELL-HALF,y=h(i,j),nx=h(i-1,j)-h(i+1,j),nz=h(i,j-1)-h(i,j+1),l=Math.sqrt(nx*nx+16+nz*nz),c=colorAt(i,j,x,z,y,4/l);
-P.push(x,y-drop,z);Nn.push(nx/l,4/l,nz/l);C.push(c.r,c.g,c.b);return P.length/3-1};
+const ao=terrainAO(y,(h(i-2,j)+h(i+2,j)+h(i,j-2)+h(i,j+2))/4);
+P.push(x,y-drop,z);Nn.push(nx/l,4/l,nz/l);C.push(c.r*ao,c.g*ao,c.b*ao);Sf.push(...surfTmp);U.push(x*.13,z*.13);return P.length/3-1};
 for(let b=0;b<=n;b++)for(let a=0;a<=n;a++)push(ci*CH+a*step,cj*CH+b*step);
 for(let b=0;b<n;b++)for(let a=0;a<n;a++){const k=b*(n+1)+a;I.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2)}
 // saias: escondem frestas entre níveis de detalhe
 const edge=[];for(let a=0;a<n;a++)edge.push([a,0],[a+1,0]);for(let a=0;a<n;a++)edge.push([n,a],[n,a+1]);for(let a=n;a>0;a--)edge.push([a,n],[a-1,n]);for(let a=n;a>0;a--)edge.push([0,a],[0,a-1]);
 for(let e=0;e<edge.length;e+=2){const[a,b]=edge[e],[c,d]=edge[e+1],t0=b*(n+1)+a,t1=d*(n+1)+c,l0=push(ci*CH+a*step,cj*CH+b*step,step*3),l1=push(ci*CH+c*step,cj*CH+d*step,step*3);I.push(t0,t1,l0,t1,l1,l0)}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(Nn,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));
-g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeBoundingSphere();return g}
+g.setAttribute('aSurf',new T.Float32BufferAttribute(Sf,4));
+g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeBoundingSphere();return g}
 
 // ---------- água ----------
-const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:uni.time,uSky:uni.sky,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,uRain:uni.rain},
+const reflU={value:REFLECT.med.env};
+const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:uni.time,uSky:uni.sky,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,uRain:uni.rain,uEnv:{value:uni.env?.value||null},uRefl:reflU},
 vertexShader:`attribute float depth,turb,flow;varying float vD,vT,vF;varying vec3 vW;uniform float uTime;
 void main(){vD=depth;vT=turb;vF=flow;vec3 p=position;p.y+=(sin(p.x*.21+uTime*1.3)+sin(p.z*.27+uTime*1.7)+.6*sin((p.x+p.z)*.13-uTime*.9))*.045*clamp(depth,0.,1.);vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-fragmentShader:`uniform float uTime,uNear,uFar,uRain,uLight;uniform vec3 uSky,uSun,uSunCol,uFog;varying float vD,vT,vF;varying vec3 vW;
+fragmentShader:`uniform float uTime,uNear,uFar,uRain,uLight,uRefl;uniform vec3 uSky,uSun,uSunCol,uFog;uniform sampler2D uEnv;varying float vD,vT,vF;varying vec3 vW;
 vec2 wave(vec2 p,float t){return vec2(cos(p.x*.9+t*1.6+sin(p.y*.53))+.6*cos((p.x+p.y)*1.9-t*2.3),cos(p.y*1.1+t*1.4+sin(p.x*.61))+.6*cos((p.y-p.x)*2.3+t*2.7));}
 float h21(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 void main(){if(vD<0.02)discard;
@@ -88,8 +185,17 @@ body=mix(body,vec3(0.043,0.310,0.525),smoothstep(.4,1.,d));
 body=mix(body,vec3(0.290,0.392,0.157),vT);body*=.14+uLight;
 float caust=pow(.5+.5*sin(vW.x*2.6+uTime*1.7+sin(vW.z*2.1-uTime*1.3))*sin(vW.z*2.9-uTime*1.5+sin(vW.x*1.8+uTime)),3.);
 body+=vec3(.35,.5,.45)*caust*shallow*(1.-vT)*uLight;
-vec3 col=mix(body,uSky,clamp(fres*(1.-vT*.65),0.,.58));
-col+=uSunCol*pow(max(dot(reflect(-v,n),uSun),0.),110.)*(1.-vT*.7)*1.2;
+// cinema item 7: reflexo real do ceu procedural (envMap do item 5)
+// amostrado na direcao refletida e distorcido pela ondulacao; fresnel
+// forte no rasante. Silhuetas da margem sao borroes instanciados
+// (abaixo), nao reflexo geometrico — sem render da cena 2x.
+vec3 rDir=reflect(-v,n);rDir.y=abs(rDir.y)+.02;
+vec2 eUv=vec2(atan(rDir.z,rDir.x)/6.2832+.5,.5+asin(clamp(normalize(rDir).y,-1.,1.))/3.1416);
+vec3 envCol=texture2D(uEnv,eUv).rgb;
+float reflK=clamp(fres*uRefl*(.3+.7*smoothstep(.05,.85,vD))*(1.-vT*.72),0.,.72);
+vec3 col=mix(body,mix(uSky,envCol,.82)*(.35+.65*uLight),reflK);
+float sunDot=max(dot(rDir,uSun),0.);
+col+=uSunCol*(pow(sunDot,240.)*1.4+pow(sunDot,36.)*.16)*(1.-vT*.7)*(0.35+uRefl*.65);
 vec2 cell=floor(vW.xz*2.6);float tw=h21(cell);
 float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw);
 col+=uSunCol*spark*.35*(1.-vT)*uLight;
@@ -99,7 +205,7 @@ float foam=(smoothstep(.85,0.,vD)*.45+smoothstep(.34,0.,vD)*(.35+.65*lace))*(1.-
 float fall=smoothstep(.1,.55,vF)*(.5+.5*sin(vW.x*2.2+vW.z*2.6+vW.y*3.4+uTime*12.));
 float streak=smoothstep(.05,.3,vF)*pow(.5+.5*sin((vW.x+vW.z)*4.5-uTime*7.),4.)*.5;
 col=mix(col,vec3(1.000,1.000,1.000)*(.22+uLight),clamp(foam*.55+fall+streak+ring,0.,.92));
-float a=clamp(mix(0.5,0.94,d)+vT*.4+fres*.28+fall+foam*.35,0.,.97);
+float a=clamp(mix(0.5,0.94,d)+vT*.4+reflK*.3+fall+foam*.35,0.,.97);
 a*=smoothstep(0.,.16,vD);
 float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
 gl_FragColor=vec4(mix(col,uFog,f),mix(a,1.,f*.6));
@@ -129,7 +235,7 @@ const STEPS=[1,2,5];
 
 // ---------- instâncias ----------
 const D=new T.Object3D(),col=new T.Color();
-const pool=(geo,cap,shadow)=>{const m=new T.InstancedMesh(geo,vegMat,cap);m.frustumCulled=false;m.count=0;m.customDepthMaterial=depthMat;m.castShadow=shadow;m.receiveShadow=false;
+const pool=(geo,cap,shadow)=>{const m=new T.InstancedMesh(geo,vegMat,cap);m.frustumCulled=false;m.count=0;m.customDepthMaterial=depthMat;m.castShadow=shadow;m.receiveShadow=shadow;
 m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);root.add(m);return m};
 const near={},farM={},plantM={};
 const poolSet=(k,capN,capF)=>{near[k]=[];farM[k]=[];const nv=SOLID_VARIANTS[k]||1;
@@ -153,7 +259,7 @@ const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=tr
 // pontos de referência procedurais (1 draw call): arco, cristais, círculo
 // da Árvore Anciã e silhuetas de pico/penhasco/praia/pântano legíveis de longe
 {const geo=solidGeometry('spire',false,0),lm=new T.InstancedMesh(geo,vegMat,96);
-lm.frustumCulled=false;lm.castShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
+lm.frustumCulled=false;lm.castShadow=true;lm.receiveShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
 let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=96)return;D.position.set(x,H(x,z)-.4,z);
 D.rotation.set(rx,rot,rz);D.scale.set(sx,sy,sx);D.updateMatrix();lm.setMatrixAt(li,D.matrix);lm.setColorAt(li,col.setRGB(tint[0],tint[1],tint[2]));li++};
 // Arco de Pedra sobre a trilha ao sul da Clareira do Ninho (pilares colidem: world.props)
@@ -181,28 +287,250 @@ const patches=new Map();
 function patch(i,j,step){const k=i+','+j;let p=patches.get(k);if(!p||p.step!==step){p={step,list:world.plants(i,j,PATCH,step),x:(i+.5)*PATCH,z:(j+.5)*PATCH};patches.set(k,p)}return p}
 
 // ---------- cavernas ----------
-const rockMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail});
+const rockMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail,normalMap:groundNormal});
+rockMat.normalScale.setScalar(.85);
+// envMap procedural do ceu (cinema item 5): ambiente de luz barato no
+// chao/vegetacao/pedra; intensidade por qualidade em setQuality
+const envMats=[[vegMat,.8],[ground,1],[rockMat,.9]];
+if(uni.env?.value)for(const[m,k]of envMats){m.envMap=uni.env.value;m.envMapIntensity=ENV_INTENSITY.med*k}
 for(const c of world.caves){const P=[],C=[],U=[],I=[],A=14,S=Math.ceil(c.len/3),base=new T.Color(0x6a6257),lx=-c.dz,lz=c.dx;
 const ring=(s,scale,lift)=>{const start=P.length/3;for(let a=0;a<=A;a++){const t=a/A*Math.PI,bump=1+(hash(Math.round(s*3),a,17)-.5)*.34,side=Math.cos(t)*(c.w+2.6)*bump*scale,up=Math.sin(t)*9.5*bump*scale-.6+lift;
-P.push(c.x+c.dx*s+lx*side,c.floor+up,c.z+c.dz*s+lz*side);col.copy(base).offsetHSL(0,0,(hash(a,Math.round(s),3)-.5)*.1);C.push(col.r,col.g,col.b);U.push(a/A*5,s/6)}return start};
+P.push(c.x+c.dx*s+lx*side,c.floor+up,c.z+c.dz*s+lz*side);col.copy(base).offsetHSL(0,0,(hash(a,Math.round(s),3)-.5)*.1);
+const cf=(1-.5*Math.min(1,s/c.len))*(.7+.3*Math.sin(t));C.push(col.r*cf,col.g*cf,col.b*cf);U.push(a/A*5,s/6)}return start};
 const rings=[];for(let i=0;i<=S;i++)rings.push(ring(i/S*c.len,1,0));
 rings.push(ring(c.len+1.5,.55,0),ring(c.len+2,0,0));
 for(let i=1;i<rings.length;i++)for(let a=0;a<A;a++){const p=rings[i-1]+a,q=rings[i]+a;I.push(p,q,p+1,p+1,q,q+1)}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
 const m=new T.Mesh(g,rockMat);m.castShadow=true;m.receiveShadow=true;root.add(m)}
 
+// ---------- pegadas na lama/areia molhada (cinema item 2) ----------
+// Pool instanciado barato (1 draw call): decalque escuro temporário com
+// normal própria (borda da pisada pega luz), some com o tempo. Textura
+// procedural em canvas: alfa = máscara da pisada, RGB = normal dela.
+const printTex=(()=>{const S=128,c=document.createElement('canvas');c.width=c.height=S;
+const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,S,S);
+const foot=(scale,alpha)=>{g.save();g.translate(S/2,S/2);g.scale(scale,scale);
+g.fillStyle=`rgba(255,255,255,${alpha})`;
+for(const[dx,dy,rx,ry,rot]of[[-30,-26,13,26,-.5],[0,-38,14,30,0],[30,-26,13,26,.5],
+[-34,-52,7,12,-.7],[0,-66,7,13,0],[34,-52,7,12,.7],[0,26,30,26,0]]){
+g.beginPath();g.ellipse(dx,dy,rx,ry,rot,0,7);g.fill()}g.restore()};
+foot(1.14,.3);foot(1,.55);foot(.86,.85); // degraus = borda suave da pisada
+const src=g.getImageData(0,0,S,S).data,out=g.createImageData(S,S);
+const H=(x,y)=>src[(clamp(y,0,S-1)*S+clamp(x,0,S-1))*4]/255;
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=(y*S+x)*4,h=H(x,y);
+const dx=(H(x+1,y)-H(x-1,y))*1.6,dy=(H(x,y+1)-H(x,y-1))*1.6;
+const inv=1/Math.sqrt(dx*dx+dy*dy+1);
+out.data[i]=255*(dx*inv*.5+.5);out.data[i+1]=255*(dy*inv*.5+.5);
+out.data[i+2]=255*inv;out.data[i+3]=255*Math.min(1,h*1.25)}
+g.putImageData(out,0,0);
+const t=new T.CanvasTexture(c);t.anisotropy=2;return t})();
+const printGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+const printFade=new T.InstancedBufferAttribute(new Float32Array(PRINT.cap.high),1);
+printGeo.setAttribute('aFade',printFade);
+const printMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+polygonOffset:true,polygonOffsetFactor:-2,
+uniforms:{map:{value:printTex},uSun:uni.sunDir,uLight:uni.light,
+uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar},
+vertexShader:`attribute float aFade;varying vec2 vUv;varying float vFade;
+varying vec3 vW,vN,vTan,vBit;
+void main(){vUv=uv;vFade=aFade;
+vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vW=wp.xyz;
+mat3 im=mat3(instanceMatrix);
+vN=normalize(im*normal);vTan=normalize(im*vec3(1.,0.,0.));vBit=normalize(im*vec3(0.,0.,1.));
+gl_Position=projectionMatrix*viewMatrix*wp;}`,
+fragmentShader:`uniform sampler2D map;uniform vec3 uSun,uFog;
+uniform float uLight,uNear,uFar;varying vec2 vUv;varying float vFade;
+varying vec3 vW,vN,vTan,vBit;
+void main(){vec4 t=texture2D(map,vUv);float a=t.a*vFade;
+if(a<.012)discard;
+vec3 tn=t.rgb*2.-1.;
+vec3 n=normalize(vTan*tn.x+vBit*tn.y+vN*tn.z);
+float shade=.5+.5*max(dot(n,normalize(uSun)),0.);
+vec3 col=mix(vec3(.13,.09,.055),vec3(.3,.22,.14),t.a)*(.3+uLight)*(.55+.65*shade);
+float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
+gl_FragColor=vec4(mix(col,uFog,f),a*(1.-f*.7));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const printMesh=new T.InstancedMesh(printGeo,printMat,PRINT.cap.high);
+printMesh.frustumCulled=false;printMesh.count=PRINT.cap.high;root.add(printMesh);
+const prints=new Array(PRINT.cap.high).fill(null);
+let printHead=0,printCap=PRINT.cap.med,printLife=PRINT.life.med;
+{const m=new T.Matrix4().makeScale(0,0,0);
+for(let i=0;i<PRINT.cap.high;i++)printMesh.setMatrixAt(i,m)}
+const _pq=new T.Quaternion(),_pq2=new T.Quaternion(),_pv=new T.Vector3(),_ps=new T.Vector3();
+function stamp(x,z,yaw,size,side=1,strength=1){
+const ti=clamp(Math.round((x+HALF)/CELL),0,N-1),tj=clamp(Math.round((z+HALF)/CELL),0,N-1);
+const s=printStrength(world.biome(x,z),{depth:world.depth(x,z),
+wet:uni.wet.value,trail:TRAIL[tj*N+ti]})*strength;
+if(s<.16)return false;
+const px=x+Math.cos(yaw)*side*size*.34,pz=z-Math.sin(yaw)*side*size*.34;
+const e=Math.max(.3,size*.7);
+_pv.set(-(H(px+e,pz)-H(px-e,pz))/(2*e),1,-(H(px,pz+e)-H(px,pz-e))/(2*e)).normalize();
+_pq.setFromUnitVectors(new T.Vector3(0,1,0),_pv);
+_pq2.setFromAxisAngle(new T.Vector3(0,1,0),yaw+Math.PI);_pq.multiply(_pq2);
+D.position.set(px,H(px,pz)+.035,pz);D.quaternion.copy(_pq);
+D.scale.set(size*.68,1,size*1.08);D.updateMatrix();
+const i=printHead;printHead=(printHead+1)%printCap;
+printMesh.setMatrixAt(i,D.matrix);printMesh.instanceMatrix.needsUpdate=true;
+prints[i]={age:0,life:printLife*(.7+s*.55),s};
+printFade.setX(i,s);printFade.needsUpdate=true;return true}
+function updatePrints(dt){if(!(dt>0))return;let dirty=false;
+for(let i=0;i<printCap;i++){const p=prints[i];if(!p||p.age>p.life)continue;
+p.age+=dt;const t=p.age/p.life;
+printFade.setX(i,p.s*(t<.68?1:Math.max(0,1-(t-.68)/.32)));dirty=true}
+if(dirty)printFade.needsUpdate=true}
+
+// ---------- oclusão de contato (cinema item 4) ----------
+// Um draw call de decalques escuros instanciados sob árvores, pedras,
+// raízes, tronco caído, ossadas, ninhos, arbustos e bocas de caverna,
+// conformados ao relevo. Sem SSAO: contato assado/instanciado custa
+// ~2 triângulos por objeto e nada por quadro (só no refill, como os
+// sólidos). Textura radial com borda irregular p/ não ler como círculo.
+const aoTex=(()=>{const S=128,c=document.createElement('canvas');c.width=c.height=S;
+const g=c.getContext('2d'),img=g.createImageData(S,S);
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=(x-S/2)/(S/2),dy=(y-S/2)/(S/2);
+const d=Math.sqrt(dx*dx+dy*dy),ang=Math.atan2(dy,dx);
+const wob=1+(hash(Math.round((ang+3.15)*9),3,61)-.5)*.22;
+const a=Math.max(0,1-Math.pow(Math.min(1,d*wob),1.7));
+const i=(y*S+x)*4;img.data[i]=8;img.data[i+1]=16;img.data[i+2]=7;
+img.data[i+3]=255*Math.pow(a,1.35)}
+g.putImageData(img,0,0);const t=new T.CanvasTexture(c);t.anisotropy=2;return t})();
+const aoGeo=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+const aoFade=new T.InstancedBufferAttribute(new Float32Array(AO_QUALITY.high.cap),1);
+aoGeo.setAttribute('aFade',aoFade);
+const aoMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+polygonOffset:true,polygonOffsetFactor:-1,
+uniforms:{map:{value:aoTex},uLight:uni.light,uFog:uni.fogColor,
+uNear:uni.fogNear,uFar:uni.fogFar,uStrength:{value:1}},
+vertexShader:`attribute float aFade;varying vec2 vUv;varying float vFade;varying vec3 vW;
+void main(){vUv=uv;vFade=aFade;
+vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vW=wp.xyz;
+gl_Position=projectionMatrix*viewMatrix*wp;}`,
+fragmentShader:`uniform sampler2D map;uniform vec3 uFog;
+uniform float uLight,uNear,uFar,uStrength;varying vec2 vUv;varying float vFade;varying vec3 vW;
+void main(){vec4 t=texture2D(map,vUv);
+float a=t.a*vFade*uStrength*(.4+.6*uLight);
+if(a<.01)discard;
+float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
+gl_FragColor=vec4(mix(t.rgb,uFog,f),a*(1.-f*.75));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const aoMesh=new T.InstancedMesh(aoGeo,aoMat,AO_QUALITY.high.cap);
+aoMesh.frustumCulled=false;aoMesh.count=0;root.add(aoMesh);
+let aoQ=AO_QUALITY.med;
+const _aq=new T.Quaternion(),_aq2=new T.Quaternion(),_av=new T.Vector3();
+function putAO(i,x,z,yaw,r,rz,strength,y=null){
+if(y===null){const e=Math.max(.4,r*.55);
+_av.set(-(H(x+e,z)-H(x-e,z))/(2*e),1,-(H(x,z+e)-H(x,z-e))/(2*e)).normalize();
+_aq.setFromUnitVectors(new T.Vector3(0,1,0),_av)}else _aq.identity();
+_aq2.setFromAxisAngle(new T.Vector3(0,1,0),yaw);_aq.multiply(_aq2);
+D.position.set(x,y===null?H(x,z)+.025:y,z);D.quaternion.copy(_aq);
+D.scale.set(r,1,r*rz);D.updateMatrix();
+aoMesh.setMatrixAt(i,D.matrix);aoFade.setX(i,strength)}
+// lista [distância, x, z, yaw, raio, rz, força] montada no refill
+function fillAO(list){list.sort((a,b)=>a[0]-b[0]);
+const n=Math.min(aoQ.cap,list.length);
+for(let i=0;i<n;i++){const[,x,z,yaw,r,rz,st,y]=list[i];putAO(i,x,z,yaw,r,rz,st,y)}
+aoMesh.count=n;aoMesh.instanceMatrix.needsUpdate=true;aoFade.needsUpdate=true}
+
+
+// ---------- reflexo falso de silhuetas (cinema item 7) ----------
+// 1 draw call de borroes instanciados na superficie da agua sob arvores,
+// pedras e marcos da margem: faixa escura alongada p/ dentro do lago,
+// borda tremendo com a ondulacao (listras no shader). Nao e reflexo
+// geometrico (isso custaria renderizar a cena de novo); e a silhueta
+// borrada que o olho le como reflexo em agua ondulada. Baixo: desligado.
+const streakGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5);
+const streakFade=new T.InstancedBufferAttribute(new Float32Array(REFLECT.high.streaks),1);
+const streakCol=new T.InstancedBufferAttribute(new Float32Array(REFLECT.high.streaks*3),3);
+streakGeo.setAttribute('aFade',streakFade);
+streakGeo.setAttribute('aCol',streakCol);
+const streakMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+polygonOffset:true,polygonOffsetFactor:-1,
+uniforms:{uTime:uni.time,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,
+uFar:uni.fogFar,uStrength:{value:REFLECT.med.strength}},
+vertexShader:`attribute float aFade;attribute vec3 aCol;
+varying vec2 vUv;varying float vFade;varying vec3 vW;varying vec3 vCol;
+void main(){vUv=uv;vFade=aFade;vCol=aCol;
+vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vW=wp.xyz;
+gl_Position=projectionMatrix*viewMatrix*wp;}`,
+fragmentShader:`uniform float uTime,uLight,uNear,uFar,uStrength;
+uniform vec3 uFog;varying vec2 vUv;varying float vFade;varying vec3 vW;varying vec3 vCol;
+void main(){
+float edge=pow(sin(3.1416*vUv.x),1.4);
+float along=pow(1.-vUv.y,1.5)*smoothstep(0.,.08,vUv.y);
+float wob=.72+.28*sin(vW.x*2.3+uTime*1.9+sin(vW.z*1.7-uTime*1.3)*2.2+vUv.y*14.);
+float stripes=.8+.2*sin(vUv.y*46.-uTime*2.4+sin(vW.x+vW.z)*3.);
+float a=edge*along*wob*stripes*vFade*uStrength*(.25+.75*uLight);
+if(a<.008)discard;
+float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
+gl_FragColor=vec4(mix(vCol*(.3+uLight),uFog,f),a*(1.-f*.8));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const streakMesh=new T.InstancedMesh(streakGeo,streakMat,REFLECT.high.streaks);
+streakMesh.frustumCulled=false;streakMesh.count=0;streakMesh.renderOrder=2;
+root.add(streakMesh);
+let reflQ=REFLECT.med;
+// marcos fixos da margem do Lago Espelho (cristais + guardioes do item 3)
+const STREAK_MARKS=[[66,42,'crystal',1.4],[38,38,'spire',.9],[44,30,'spire',.75]];
+const _sq=new T.Quaternion(),_sy=new T.Vector3(0,1,0);
+function fillStreaks(list){list.sort((a,b)=>a[0]-b[0]);
+const n=Math.min(reflQ.streaks,list.length);
+for(let i=0;i<n;i++){const[,x,y,z,yaw,len,wid,st,hex]=list[i];
+_sq.setFromAxisAngle(_sy,yaw);
+D.position.set(x,y,z);D.quaternion.copy(_sq);D.scale.set(wid,1,len);
+D.updateMatrix();streakMesh.setMatrixAt(i,D.matrix);
+streakFade.setX(i,st);col.set(hex);
+streakCol.setXYZ(i,col.r,col.g,col.b)}
+streakMesh.count=n;streakMesh.instanceMatrix.needsUpdate=true;
+streakFade.needsUpdate=true;streakCol.needsUpdate=true}
+// acha agua perto do solido e devolve o borrao esticado p/ dentro dela
+function streakCandidate(list,d,o){
+let best=null;
+for(let a=0;a<8;a++){const ca=Math.cos(a*.7854),sa=Math.sin(a*.7854);
+for(const r of[2.5,4.5,7,10]){const x=o.x+ca*r,z=o.z+sa*r;
+if(world.depth(x,z)>.18&&world.level(x,z)>-50){
+if(!best||r<best[0])best=[r,x,z,ca,sa];break}}}
+if(!best)return;
+const[,x,z,ca,sa]=best,st=streakFor(o.kind,o.s||1);
+// comeca na margem (um pouco antes da agua) e some lago adentro
+list.push([d,x-ca*1.2,world.level(x,z)+.045,z-sa*1.2,
+Math.atan2(ca,sa),st.len,st.wid,st.strength,st.col])}
+
 let last={x:1e9,z:1e9,yaw:9},q=QUALITY.med,pending=[];
-function setQuality(name){q=QUALITY[name];patches.clear();last.x=1e9}
-function refill(px,pz,yaw){
+// normais escalam por qualidade: Baixo nem amostra (normalMap sai)
+const setNormal=(mat,tex,base,k)=>{const want=k>0?tex:null;
+if(mat.normalMap!==want){mat.normalMap=want;mat.needsUpdate=true}
+mat.normalScale.setScalar(base*k)};
+function setQuality(name){q=QUALITY[name];patches.clear();last.x=1e9;
+const k=NORMAL_SCALE[name]??1;
+setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
+setNormal(rockMat,groundNormal,.85,k);
+printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
+aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
+reflQ=REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
+streakMat.uniforms.uStrength.value=reflQ.strength;sssU.value=(SSS[name]||SSS.med).leaf;
+for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
+printHead%=printCap;
+for(let i=printCap;i<PRINT.cap.high;i++)printFade.setX(i,0);
+printFade.needsUpdate=true}
+function refill(px,pz,yaw){const aoList=[],streakList=[];
 const fx=Math.sin(yaw),fz=Math.cos(yaw);
 // corta o que está atrás da câmera (com folga)
 const seen=(x,z,d,r)=>d<r||((x-px)*fx+(z-pz)*fz)/d>.2;
 for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k]])m.count=0
 for(const c of chunks){if(Math.abs(c.x-px)>q.far+CS||Math.abs(c.z-pz)>q.far+CS)continue;
 for(const o of c.solids){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,38))continue;
-putSolid(d<q.lod?near:farM,o,o.y-(o.kind=='fallen'?.15:.05))}
+putSolid(d<q.lod?near:farM,o,o.y-(o.kind=='fallen'?.15:.05));
+if(d<aoQ.reach){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}
+if(reflQ.streaks&&d<reflQ.reach)streakCandidate(streakList,d,o)}
 for(const o of c.props){const d=Math.hypot(o.x-px,o.z-pz);if(d>q.far||!seen(o.x,o.z,d,o.landmark?90:38))continue;
-putSolid(d<q.lod||o.landmark?near:farM,o,o.y-.08)}}
+putSolid(d<q.lod||o.landmark?near:farM,o,o.y-.08);
+if(d<aoQ.reach&&!o.hidden){const a=aoFor(o.kind,o.s);aoList.push([d,o.x,o.z,o.rot,a.r,a.rz,a.strength])}
+if(reflQ.streaks&&d<reflQ.reach&&!o.hidden)streakCandidate(streakList,d,o)}}
 for(const o of caveRocks)if(Math.hypot(o.x-px,o.z-pz)<q.far)putSolid(near,o,o.y,1.9);
 for(const k of[...SOLID_KINDS,...PROP_KINDS])for(const m of[...near[k],...farM[k]])flush(m)
 for(const k of PLANT_KINDS)plantM[k].count=0;
@@ -211,10 +539,24 @@ pending=[];
 for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=i+','+j;if(!patches.has(k)||patches.get(k).step!==q.step){pending.push([i,j]);continue}
 for(const o of patches.get(k).list){const d=Math.hypot(o.x-px,o.z-pz);if(d>R||!seen(o.x,o.z,d,16))continue;
 const fade=Math.min(1,(R-d)/8+.25);put(plantM[o.kind],o.x,o.y,o.z,o.rot,o.s*fade,o.s*fade,o.tint)}}
+{const a=aoFor('bush',1);
+for(const[bx,bz]of world.bushes){const d=Math.hypot(bx-px,bz-pz);
+if(d<aoQ.reach&&seen(bx,bz,d,20))aoList.push([d,bx,bz,0,a.r,1,a.strength])}
+for(const c of world.caves){const d=Math.hypot(c.x-px,c.z-pz);if(d>aoQ.reach+30)continue;
+const yaw=Math.atan2(-c.dz,c.dx);
+for(const[sd,st]of[[-3,.5],[1.5,.62],[6,.7],[11,.66]]){
+const x=c.x+c.dx*sd,z=c.z+c.dz*sd,dd=Math.hypot(x-px,z-pz);
+if(dd<aoQ.reach)aoList.push([dd,x,z,yaw,c.w+2.6,.72,st,sd>0?c.floor+.03:null])}}
+if(reflQ.streaks)for(const[mx,mz,kind,ms]of STREAK_MARKS){
+const d=Math.hypot(mx-px,mz-pz);
+if(d<reflQ.reach)streakCandidate(streakList,d,{x:mx,z:mz,kind,s:ms})}
+fillStreaks(streakList);
+fillAO(aoList)}
 for(const k of PLANT_KINDS)flush(plantM[k]);
 if(patches.size>90)for(const[k,p]of patches)if(Math.hypot(p.x-px,p.z-pz)>R+PATCH*3)patches.delete(k)}
 
-function update(px,pz,yaw,bushState){playerU.value.set(px,pz);
+function update(px,pz,yaw,bushState,dt=0){playerU.value.set(px,pz);updatePrints(dt);
+if(uni.env?.value&&water.uniforms.uEnv.value!==uni.env.value)water.uniforms.uEnv.value=uni.env.value;
 // carregamento progressivo: poucos blocos novos por quadro
 let budget=last.x>1e8?400:2;
 const sorted=chunks.map(c=>[Math.hypot(c.x-px,c.z-pz),c]).sort((a,b)=>a[0]-b[0]);
@@ -229,4 +571,4 @@ const moved=Math.hypot(px-last.x,pz-last.z)>5||Math.abs(Math.atan2(Math.sin(yaw-
 if(pending.length){const first=last.x>1e8;for(let n=first?99:1;n&&pending.length;n--){const[i,j]=pending.shift();patch(i,j,q.step)}if(!pending.length)last.x=1e9}
 if(moved||last.x>1e8){last={x:px,z:pz,yaw};refill(px,pz,yaw)}
 food.count=0;world.bushes.forEach(([x,z],i)=>{const n=bushState[i]??100;if(n>0&&Math.hypot(x-px,z-pz)<q.far){const s=.35+n/150;put(food,x,H(x,z),z,i,s,s,(i*.37)%1)}});flush(food)}
-return{update,setQuality,stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0)})}}
+return{update,setQuality,stamp,prints:()=>({cap:printCap,alive:prints.filter(p=>p&&p.age<=p.life).length}),stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0),ao:aoMesh.count,streaks:streakMesh.count})}}

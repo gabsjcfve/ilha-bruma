@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeDino,animate,modelProblems} from './models.js';
+import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun} from './models.js';
 import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
@@ -19,22 +19,23 @@ import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
+import {stepSurface,stepBurst,motionFactor,fovFor} from './palette.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
 // cena
 const R=new T.WebGLRenderer({antialias:localStorage['bruma-q']!='low',powerPreference:'high-performance'});document.body.prepend(R.domElement);
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.18;R.shadowMap.type=T.PCFSoftShadowMap; // sombra suave (melhorias-2 item 1)
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1; // item 12: exposicao dinamica por horario (gradeAt)R.shadowMap.type=T.PCFSoftShadowMap; // sombra suave (melhorias-2 item 1)
 const S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.5,1400);
-const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{value:0},haze:{value:0},light:{value:1},sky:{value:new T.Color()},sunCol:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},fogColor:{value:new T.Color()},fogNear:{value:30},fogFar:{value:200}};
+const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{value:0},haze:{value:0},light:{value:1},sky:{value:new T.Color()},sunCol:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},fogColor:{value:new T.Color()},fogNear:{value:30},fogFar:{value:200},env:{value:null}};
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
-let world,scenery,atmo,map,env_,life,solo=false,hp=100;const particles=createParticles(S);
-function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R);particles.setQuality(n);$('q').value=n}
+let world,scenery,atmo,map,env_,life,solo=false,hp=100,gradeKey='';const particles=createParticles(S);
+function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');gradeKey='';const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
-atmo=createAtmosphere(S,C,world,uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
+atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
 const scale=p=>(.42+p.g*.0062);
 const action=(p,a)=>act_(W,p,a,env_);
@@ -122,7 +123,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -144,23 +145,65 @@ let cy=Math.max(H(cx,cz)+.75,world.level(cx,cz)+.55,base+rig.dist*Math.sin(pt));
 if(cave)cy=Math.min(cy,cave.floor+6.5);
 C.position.set(cx,cy,cz);
 C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
-// FOV abre um pouco correndo (sensação de velocidade, sem enjoo)
-const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}}
+// Cinema item 11: sensacao de velocidade sem pos-processamento —
+// fator suavizado pela velocidade real; FOV abre proporcional,
+// particulas alongam e a vinheta radial aperta nas bordas (blur de
+// borda so no Alto, via CSS). Parado, tudo volta a zero.
+const target=rig.dist>3?motionFactor({speed:vl,max:SP[q.k].v*1.7,run:q.run,quality}):0;
+motionF=damp(motionF,target,target>motionF?2.6:3.4,dt);
+if(motionF<.01)motionF=0;
+particles.setStretch(motionF);
+if(Math.abs(motionF-motionShown)>.015){motionShown=motionF;
+const fx=$('fx');fx.style.setProperty('--speed',motionF.toFixed(3));
+fx.classList.toggle('on',motionF>.05)}
+const fov=fovFor(motionF);
+if(Math.abs(C.fov-fov)>.03){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}
+// riscos de poeira atras das pernas/cauda correndo (peso, sem tapar)
+motionT-=dt;
+if(motionF>.35&&motionT<=0){motionT=.13;const p=host?W.p[0]:mine;
+const fx2=Math.sin(p.r),fz2=Math.cos(p.r),dep=world.depth(p.x,p.z);
+particles.burst(p.x-fx2*SP[q.k].len*.3,H(p.x,p.z)+.15,p.z-fz2*SP[q.k].len*.3,
+dep>.08?'splash':'dust',.8,3,-fx2*vl*.35,-fz2*vl*.35)}}
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
-d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
+d.o.userData.fx=(type,o,ent,u)=>{const dep=world.depth(o.position.x,o.position.z),wet=dep>.08,sc=Math.max(.5,SP[k].len*.16);
 const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
-if(type=='land')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
-else if(type=='takeoff')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
-else if(type=='skid')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.3,14,fx*1.6,fz*1.6);
-else if(type=='death')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.8,20);
-else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,wet?'splash':'dust',sc*.9,8,fx*1.4,fz*1.4);
+// cinema item 9: superficie da pisada decide poeira x lama x respingo
+const surf=stepSurface({depth:dep,biome:world.biome(x,z),wet:W?.wet||0});
+const groundFx=surf=='splash'?'splash':surf;
+const printSize=Math.max(.22,SP[k].len*.085*(ent.g?(.5+ent.g/100):1));
+const nearCam=Math.hypot(x-C.position.x,z-C.position.z)<75;
+if((type=='step'||type=='run')&&nearCam){u.printSide=(u.printSide||1)*-1;
+scenery?.stamp(x,z,ent.r,printSize,u.printSide,type=='run'?1.15:1)}
+if(type=='land'){particles.burst(x,gy,z,groundFx,sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+if(nearCam){scenery?.stamp(x,z,ent.r,printSize*1.15,1,1.3);scenery?.stamp(x,z,ent.r,printSize*1.15,-1,1.3)}}
+else if(type=='takeoff')particles.burst(x,gy,z,groundFx,sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
+else if(type=='skid')particles.burst(x,gy,z,groundFx,sc*1.3,14,fx*1.6,fz*1.6);
+else if(type=='death')particles.burst(x,gy,z,groundFx,sc*1.8,20);
+else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,groundFx,sc*.9,8,fx*1.4,fz*1.4);
 else if(type=='hit')particles.burst(x,gy+SP[k].len*.18,z,'hit',sc*1.1,12,-fx*1.2,-fz*1.2);
 else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k].len*.4,'leaf',sc,5);
 else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
-else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-fx*u.v*.15,-fz*u.v*.15);
-else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
-if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
+else if(type=='step'||type=='run'){if(!nearCam)return;
+// pisada com peso: especie x crescimento x velocidade (palette)
+const b=stepBurst({len:SP[k].len,growth:.42+(ent.g||0)*.0062,speed:u.v,
+run:type=='run',surface:surf});
+const y=surf=='splash'?world.level(x,z):gy;
+particles.burst(x-fx*sc*.6,y,z-fz*sc*.6,b.type,b.scale,b.count,
+-fx*u.v*.16,-fz*u.v*.16)}}}
+if(d.o.visible=show){const dep=world.depth(e.x,e.z),wetF=dep>.04?.85:Math.min(1,W.wet*.75+W.rain*.35);
+animate(d.o,e,dt,sc,H,wetF);
+// cinema item 7: borrao de reflexo na agua esticado p/ a camera
+const u=d.o.userData;
+if(u.refl){const lvl=world.level(e.x,e.z),on=dep>.05&&lvl>-50&&quality!='low';
+u.refl.visible=on;
+if(on){const ang=Math.atan2(C.position.x-e.x,C.position.z-e.z),dd=ang-d.o.rotation.y;
+const L=SP[k].len*(quality=='high'?2.1:1.7);
+u.refl.rotation.y=dd;
+u.refl.position.set(Math.sin(dd)*SP[k].len*.18,(lvl+.04-d.o.position.y)/Math.max(sc,.2),Math.cos(dd)*SP[k].len*.18);
+u.refl.scale.set(SP[k].len*.62,1,L);
+u.refl.material.opacity=(quality=='high'?.42:.34)*Math.min(1,dep*2.2)*
+(.82+.18*Math.sin(performance.now()*.004+e.x))}}const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastQuest='';
@@ -211,6 +254,12 @@ const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
 W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
+// cinema item 9: polen na luz + folhas caindo (arvore perto, cache 0,5 s)
+ambT-=dt;if(ambT<=0){ambT=.5;const t=world.nearby(p.x,p.z,20)
+.find(o=>['tall','tall2','ancient','small','palm','araucaria','swamp'].includes(o.kind));
+ambTree=t?[t.x,t.z]:null}
+particles.ambient(dt,{x:p.x,z:p.z,biome,day:atmoDay,wind:W.wind,H,
+nearTree:!!ambTree,tree:ambTree});
 {const qq=W.p[me],ev=eventInfo(W);
 if(qq){if(lastEvo===null)lastEvo=qq.evo||0;
 else if((qq.evo||0)>lastEvo){lastEvo=qq.evo;lastQc=qq.qc||0; // crescer: celebração maior
@@ -231,13 +280,17 @@ uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
-scenery.update(p.x,p.z,yaw,W.b);atmoDay=atmo.update(W,p,biome,dt).day;
+scenery.update(p.x,p.z,yaw,W.b,dt);const atmoOut=atmo.update(W,p,biome,dt);atmoDay=atmoOut.day;
+{const gr=atmoOut.grade,key=quality+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
+if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
+R.domElement.style.filter=quality=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
+$('fx').style.setProperty('--vig',gr.vignette)}}
 foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off) // descoberta nao atropela banner frescomap.explore(o.x,o.z);
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,map,R,mine,particles,preview,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

@@ -2,8 +2,50 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
-import {SPECIES_STYLE,speciesPaint} from './palette.js';
+import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO,SSS,sssFor} from './palette.js';
+import {heightNormal} from './flora.js';
+import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
+// Cinema item 2: pele com escamas/rugas — mapa de normais procedural em
+// canvas. Os FBX Quaternius nao tem UV, entao geramos UV cilindrico em
+// volta do eixo do corpo (costura na barriga) uma vez por especie; a
+// padronagem gruda na pele e acompanha a animacao (pose de ligacao).
+let skinTex=null;
+function skinNormal(){return skinTex??=heightNormal(256,256,g=>{
+for(let row=0;row<15;row++)for(let col=-1;col<9;col++){
+const x=col*32+(row%2)*16,y=row*18,v=150+hash(row,col+3,51)*60|0;
+g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();
+g.ellipse(x,y,17,12,0,0,7);g.fill();
+g.strokeStyle='rgba(40,40,40,.85)';g.lineWidth=2.4;g.beginPath();
+g.ellipse(x,y,17,12,0,.15*Math.PI,.85*Math.PI);g.stroke()}
+for(let i=0;i<26;i++){const y=hash(i,1,52)*256;g.strokeStyle='rgba(52,52,52,.5)';
+g.lineWidth=1.4;g.beginPath();g.moveTo(0,y);
+for(let x=0;x<=256;x+=32)g.lineTo(x,y+Math.sin(x*.09+i)*3);g.stroke()}},1.9)}
+function genUV(f){f.traverse(o=>{if(!o.isMesh||o.geometry.attributes.uv)return;
+const pos=o.geometry.attributes.position;if(!pos)return;
+o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,
+size=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());
+const axisZ=size.z>=size.x,maxDim=Math.max(size.x,size.y,size.z)||1;
+const uv=new Float32Array(pos.count*2);
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+const perp=axisZ?x-c.x:z-c.z,along=axisZ?z-bb.min.z:x-bb.min.x;
+// theta=0 no dorso, +-pi na barriga (costura escondida embaixo)
+const th=Math.atan2(perp,y-c.y);
+uv[i*2]=(th/6.2832+.5)*5;uv[i*2+1]=along/maxDim*7}
+o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))})}
+// registro p/ escalar a normal por qualidade (Baixo nem amostra)
+const dressedMats=new Set();let dinoNormalK=NORMAL_SCALE.med;
+// cinema item 8: sol compartilhado p/ o SSS das partes finas; game.js
+// liga nos uniforms oficiais (uni) antes de criar os dinos; a previa
+// do menu usa o padrao (sol alto, SSS discreto)
+const dinoSun={sunDir:{value:new T.Vector3(.5,.8,.3).normalize()},
+sunCol:{value:new T.Color(.55,.48,.38)},sss:{value:SSS.med.dino}};
+export function setDinoSun(uni){if(uni?.sunDir)dinoSun.sunDir=uni.sunDir;
+if(uni?.sunCol)dinoSun.sunCol=uni.sunCol}
+export function setDinoQuality(name){dinoNormalK=NORMAL_SCALE[name]??1;
+for(const e of dressedMats){const want=dinoNormalK>0?skinNormal():null;
+if(e.m.normalMap!==want){e.m.normalMap=want;e.m.needsUpdate=true}
+e.m.normalScale?.setScalar(e.base*dinoNormalK)}dinoSun.sss.value=(SSS[name]||SSS.med).dino}
 export const modelProblems=()=>[...problems.values()].join('\n');
 // o FBXLoader converte sRGB→linear cores que o Blender já exportou em linear: desfaz uma vez
 function fixColors(f){const done=new Set();f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);m.color.convertLinearToSRGB()}});return f}
@@ -13,7 +55,7 @@ const load=k=>cache[k]??=loader.loadAsync(`models/${SPECIES[k]}.fbx`).then(f=>{f
 const st=SPECIES_STYLE[k],done=new Set();
 f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);
 if(m.color)m.color.set(speciesPaint(k,m.name).color);
-if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});return f})
+if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});genUV(f);return f})
 .catch(e=>{delete cache[k];throw e});
 // limites reais da geometria já deformada pelos ossos (precise=true)
 export function measure(f){f.updateMatrixWorld(true);f.traverse(o=>o.isSkinnedMesh&&o.skeleton.update());return new T.Box3().setFromObject(f,true)}
@@ -26,19 +68,25 @@ out[n]=Array.from({length:13},(_,i)=>{a.paused=false;a.time=clips[n].duration*i/
 // continua mexendo só no emissive, sem apagar rim nem marcas.
 function dressMaterial(m,k,box){
  const st=SPECIES_STYLE[k],{role}=speciesPaint(k,m.name);
- if('shininess'in m){const black=role=='black';
-  m.shininess=black?95:12; // olho/garra com brilho; corpo fosco, sem estourar faceta
-  m.specular?.set(black?0xffffff:0x2a2a2a)}
+ if('shininess'in m){ // cinema item 3: rugosidade por papel (palette)
+  m.shininess=shininessFor(roughnessFor(role,0));
+  const si=specFor(role,0);m.specular?.setRGB(si,si,si)}
  const rimK=role=='black'?.12:role=='light'?.55:role=='accent'?.8:1;
+ if(role!='black'&&'normalMap'in m){const base=role=='accent'?.55:.95;
+  m.normalMap=dinoNormalK>0?skinNormal():null;
+  m.normalScale=new T.Vector2(base*dinoNormalK,base*dinoNormalK);
+  dressedMats.add({m,base})}
  const uni={uRimColor:{value:new T.Color(st.rim)},uRimStrength:{value:st.rimStrength*rimK},
+  uSunDir:dinoSun.sunDir,uSunCol:dinoSun.sunCol,uSssQ:dinoSun.sss,
+  uSssK:{value:sssFor(k,role)},uSssTop:{value:role=='accent'?1:0},
   uMarkColor:{value:new T.Color(st.mark)},uMarkStrength:{value:role=='body'?st.markStrength:0},
   uMarkFreq:{value:st.markFreq},uMarkKind:{value:st.markKind},
   uMarkMin:{value:box.min.clone()},uMarkInv:{value:new T.Vector3(1/Math.max(1,box.max.x-box.min.x),1/Math.max(1,box.max.y-box.min.y),1/Math.max(1,box.max.z-box.min.z))}};
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,uni);
-  sh.vertexShader='varying vec3 vBrumaP;uniform vec3 uMarkMin,uMarkInv;\n'+sh.vertexShader.replace(
-   '#include <project_vertex>','#include <project_vertex>\nvBrumaP=(transformed-uMarkMin)*uMarkInv;');
-  sh.fragmentShader=('varying vec3 vBrumaP;uniform vec3 uRimColor,uMarkColor;'+
-   'uniform float uRimStrength,uMarkStrength,uMarkFreq,uMarkKind;\n')+sh.fragmentShader
+  sh.vertexShader='varying vec3 vBrumaP;varying vec3 vSunV;uniform vec3 uMarkMin,uMarkInv,uSunDir;\n'+sh.vertexShader.replace(
+   '#include <project_vertex>','#include <project_vertex>\nvBrumaP=(transformed-uMarkMin)*uMarkInv;vSunV=normalMatrix*uSunDir;');
+  sh.fragmentShader=('varying vec3 vBrumaP;varying vec3 vSunV;uniform vec3 uRimColor,uMarkColor,uSunCol;'+
+   'uniform float uRimStrength,uMarkStrength,uMarkFreq,uMarkKind,uSssK,uSssQ,uSssTop;\n')+sh.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     {float band=sin(vBrumaP.z*uMarkFreq+sin(vBrumaP.y*9.)*.35)*.5+.5;
      float spot=sin(vBrumaP.z*uMarkFreq)*sin(vBrumaP.y*uMarkFreq*.72+1.3)*.5+.5;
@@ -48,8 +96,15 @@ function dressMaterial(m,k,box){
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     {vec3 viewDir=normalize(vViewPosition);
      float rim=pow(1.-max(dot(normal,viewDir),0.),3.);
-     totalEmissiveRadiance+=uRimColor*rim*uRimStrength;}`)};
- m.customProgramCacheKey=()=>'bruma-dino-rim1';
+     totalEmissiveRadiance+=uRimColor*rim*uRimStrength;
+     // cinema item 8: SSS falso — crista/placa/garganta acendem no
+     // contraluz; topo do destaque (crista/placas) transluz mais
+     float back=pow(max(dot(viewDir,normalize(-vSunV)),0.),3.);
+     float edge=pow(1.-abs(dot(normal,viewDir)),1.5);
+     float top=mix(1.,smoothstep(.3,.85,vBrumaP.y)*.85+.3,uSssTop);
+     float sss=back*(.35+.65*edge)*top*uSssK*uSssQ;
+     totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.2+vec3(.13,.07,.02))*sss;}`)};
+ m.customProgramCacheKey=()=>'bruma-dino-sss1';
  return m}
 // Olhos visíveis: esferinhas escuras brilhantes presas ao osso Head (seguem a
 // animação), dimensionadas pelo comprimento da cabeça de cada espécie.
@@ -80,15 +135,15 @@ let blobTex=null;
 function contactShadow(len){
  if(!blobTex){const c=document.createElement('canvas');c.width=c.height=128;
   const g=c.getContext('2d'),r=g.createRadialGradient(64,64,4,64,64,64);
-  r.addColorStop(0,'rgba(6,18,8,.85)');r.addColorStop(.55,'rgba(6,18,8,.45)');r.addColorStop(1,'rgba(6,18,8,0)');
+  r.addColorStop(0,'rgba(6,18,8,.9)');r.addColorStop(.45,'rgba(6,18,8,.55)');r.addColorStop(.75,'rgba(6,18,8,.22)');r.addColorStop(1,'rgba(6,18,8,0)');
   g.fillStyle=r;g.fillRect(0,0,128,128);blobTex=new T.CanvasTexture(c)}
  const blob=new T.Mesh(new T.CircleGeometry(len*.44,24).rotateX(-Math.PI/2),
-  new T.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.65,depthWrite:false}));
- blob.position.y=.04;blob.scale.set(.78,1,1.28);blob.renderOrder=1;return blob}
+  new T.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.8,depthWrite:false}));
+ blob.position.y=.04;blob.scale.set(.78,1,1.28);blob.renderOrder=2;return blob}
 export async function prepare(k,len){
 const base=await load(k),f=clone(base),warn=[],bones=[];
 const box=measure(f),size=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3()),mats=[];
-f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null});return c});if(o.material.length==1)o.material=o.material[0]}});
+f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null,role:speciesPaint(k,c.name).role});return c});if(o.material.length==1)o.material=o.material[0]}});
 if(!(size.y>0&&Number.isFinite(size.length())))throw Error('geometria vazia ou inválida');
 f.traverse(o=>{if(o.isMesh)o.frustumCulled=false;if(o.isBone)bones.push(o)});
 const head=bones.find(b=>b.name=='Head'),tail=bones.find(b=>b.name=='Tail5');let yaw=0;
@@ -122,21 +177,40 @@ w[n]+=Math.max(-step,Math.min(step,target-w[n]));eff[n]=w[n]*w[n]*(3-2*w[n]);sum
 for(const n in w){const a=A[n];a.enabled=w[n]>0;a.setEffectiveWeight(sum?eff[n]/sum:0)}d.mixer.update(dt);
 for(const n in w)if(eff[n]){const x=A[n].time/A[n].getClip().duration*12,i=Math.min(11,x|0);up+=(L[n][i]+(L[n][i+1]-L[n][i])*(x-i))*eff[n]/sum}
 return up*d.scale}};return c}
+let _reflTex=null,_reflGeo=null;
+function reflTex(){if(!_reflTex){const c=document.createElement('canvas');
+c.width=64;c.height=128;const g=c.getContext('2d');
+const gr=g.createLinearGradient(0,0,0,128);
+gr.addColorStop(0,'rgba(10,16,12,.85)');gr.addColorStop(.55,'rgba(10,16,12,.4)');
+gr.addColorStop(1,'rgba(10,16,12,0)');g.fillStyle=gr;g.fillRect(0,0,64,128);
+g.globalCompositeOperation='destination-in';
+const side=g.createLinearGradient(0,0,64,0);
+side.addColorStop(0,'rgba(0,0,0,0)');side.addColorStop(.3,'rgba(0,0,0,1)');
+side.addColorStop(.7,'rgba(0,0,0,1)');side.addColorStop(1,'rgba(0,0,0,0)');
+g.fillStyle=side;g.fillRect(0,0,64,128);
+_reflTex=new T.CanvasTexture(c)}return _reflTex}
+function reflGeo(){return _reflGeo??=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5)}
 export function makeDino(scene,k,len){const o=new T.Group(),u=o.userData={t:0,v:0,bow:0,lie:0,sh:0,k,len,first:true,roll:0,ang:0,prevR:null,stepAcc:0,wasJump:0,flash:0,gait:'Walk',hitstop:0,recoil:0,landT:0,wasHurt:0,wasDead:false,atkHit:false,fxT:0,lean:0,acc:0};scene.add(o);
 // marcador visível enquanto o modelo não carrega
 const mark=new T.Mesh(new T.BoxGeometry(len*.2,len*.3,len*.8).translate(0,len*.15,0),new T.MeshBasicMaterial({color:0xff40c0,wireframe:true}));o.add(mark);
 const blob=contactShadow(len);u.blob=blob;o.add(blob);
-const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye')m.castShadow=true});u.d=d;u.c=controller(d);
+// cinema item 7: borrao de reflexo do proprio dino na agua (falso, sem
+// render extra): faixa escura da cor do corpo esticada p/ a camera,
+// tremendo via opacidade; game.js posiciona na superficie da agua
+const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
+color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
+refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
+const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
-export function animate(o,e,dt,scale,H){const u=o.userData,dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
+export function animate(o,e,dt,scale,H,wet=0){const u=o.userData,dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
 // suavização independente da taxa de quadros (30 fps no celular = mesmo gesto)
 const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
 const ground=H(o.position.x,o.position.z),air=jumpArc(e.jump,u.len,scale),visual=u.len*scale;
 o.position.y=ground+air;
-if(u.blob){const spread=1+Math.min(air,2)*.22;u.blob.material.opacity=.65/(1+air*1.4);u.blob.scale.set(.78*spread,1,1.28*spread)}
+if(u.blob){const ca=contactAO(air);u.blob.material.opacity=ca.opacity;u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);u.blob.position.y=(.045-air)/Math.max(scale,.2)}
 // pouso: poeira/respingo uma vez + agachamento residual curto
 if(u.wasJump>0&&!(e.jump>0)&&!jump){u.fx?.('land',o,e,u);u.landT=.16}
 u.wasJump=e.jump||0;u.landT=Math.max(0,u.landT-dt);
@@ -210,6 +284,12 @@ u.lie+=((p.fx=='lie'?1:0)-u.lie)*damp(3.5);
 u.sh+=((e.hurt>0?.07:0)-u.sh)*s;
 u.flash+=((e.hurt>0?1:0)-u.flash)*damp(16);
 if(d.mats)for(const{m,base}of d.mats)if(m.emissive&&base)m.emissive.setRGB(base.r+.55*u.flash,base.g+.08*u.flash,base.b+.05*u.flash);
+// pele molhada brilha (mergulho/chuva), seca volta a fosca: transicao suave
+u.wet=(u.wet||0)+(Math.max(0,Math.min(1,wet))-(u.wet||0))*damp(2.5);
+if(d.mats&&Math.abs(u.wet-(u.wetApplied??-1))>.015){u.wetApplied=u.wet;
+for(const{m,role}of d.mats)if('shininess'in m){
+m.shininess=shininessFor(roughnessFor(role,u.wet));
+const si=specFor(role,u.wet);m.specular?.setRGB(si,si,si)}}
 const breathe=(u.lie*Math.sin(u.t*1.6)*.012+(c.cur=='Idle'&&!dead?Math.sin(u.t*1.9)*.004:0))*u.len;
 const squash=(e.jump>0?jumpSquash(jumpPhase(e.jump,u.len)):1)*(u.landT>0?1-Math.sin(u.landT/.16*Math.PI)*.06:1);
 d.pivot.scale.set(d.scale*(2-squash)*.5+d.scale*.5,d.scale*squash,d.scale*(2-squash)*.5+d.scale*.5);

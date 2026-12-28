@@ -329,3 +329,257 @@ repetir com recompensas, cadeia de 7 missões por capítulo e celebração ao
 crescer. Cache do PWA: bruma-1.4.0. Publicar = merge da branch melhorias-2
 na main (GitHub Pages), com autorização do Gabriel — os dois aparelhos
 precisam atualizar para a mesma versão. Ver FINAL_TEST_REPORT.md.
+
+## Cinema item 1 — chão procedural (branch visual-cinema)
+O terreno deixa de ser cor chapada: cada vértice carrega pesos
+[lama, musgo, terra seca, pedra] (js/palette.js groundMix, puro/testável)
+por bioma, altura, inclinação, proximidade da água e trilha; o shader do
+terreno (js/scenery.js) mistura lama/marrom escuro, musgo, terra
+seca/serapilheira (desloca o tom da base), pedra com estratos e grão fino
+com uma máscara procedural em canvas (R grão, G manchas, B borrões de
+lama, tile sem emenda), amostrada em espaço do mundo em duas escalas.
+Margem de lago/rio vira lama, areia molhada escurece sem virar pântano,
+encosta expõe pedra, topo perde lama/musgo, trilha é terra batida que
+escurece mais na chuva; poças existentes mantidas. Sem arquivo externo,
+sem triângulo/draw call novo (só atributo por vértice + 2 amostras).
+Teste: node testes/test-cinema.mjs.
+
+## Cinema item 2 — normais procedurais e pegadas (branch visual-cinema)
+Mapas de normais gerados em canvas por altura+Sobel (js/flora.js
+heightNormal), sem arquivo externo: pele do dinossauro com escamas/rugas
+(js/models.js — os FBX não têm UV, então um UV cilíndrico em volta do
+corpo é gerado uma vez por espécie, costura na barriga; placas/crista
+mais suaves, olho/garra sem normal), casca de árvore e pedra pelo atlas
+da vegetação no mesmo layout do atlas de cor (sulcos/fendas no tile da
+casca, folha com relevo leve), chão e parede de caverna com normal de
+terra/rocha repetida em espaço do mundo. Pegadas: pool instanciado
+(1 draw call, 70/130/200 por qualidade) de decalque escuro com normal
+própria onde jogador/bot/animais pisam em lama, areia molhada, margem e
+trilha (js/palette.js printStrength; grama seca quase não marca, pedra
+seca e água funda não marcam), carimbadas no passo/corrida/pouso
+existentes, inclinadas pelo relevo e sumindo em 8–16 s. Normal escala
+por qualidade: Baixo nem amostra (normalMap sai do material).
+Teste: node testes/test-cinema.mjs.
+
+## Cinema item 3 — rugosidade (branch visual-cinema)
+Rugosidade por superfície em js/palette.js (SURFACE/roughnessFor, puro/
+testável): lama molhada, poça, areia molhada e pele úmida brilham;
+pedra seca, tronco, folha e chão seco foscos; garra/olho com brilho
+leve, placa/crista no meio. No terreno, o shader calcula o molhado
+(lama do item 1 + poça + chuva na terra batida) e soma especular do sol
++ reflexo de céu por fresnel (envMap leve procedural, sem textura de
+ambiente); na vegetação/pedra/osso, especular mascarado pelo tile do
+atlas e pela saturação (pedra cinza molhada brilha, casca molhada
+acetina, folha molhada ganha sheen, tudo seco fosco); nos dinossauros,
+shininess/especular do Phong saem da rugosidade do papel e sobem suave
+quando o bicho está na água ou na chuva (js/models.js + js/game.js),
+voltando a fosco ao secar. Água já tinha fresnel/brilho do sol e segue
+como a superfície menos rugosa. Sem pós-processamento nem draw call novo.
+Teste: node testes/test-cinema.mjs.
+
+## Cinema item 4 — oclusão de ambiente barata (branch visual-cinema)
+Sem SSAO, de propósito: não há pipeline de pós-processamento no jogo e um
+passe de tela cheia com profundidade/normais custaria mais que o resto da
+cena no celular (e no Alto continuaria pedindo EffectComposer novo). O
+contato se resolve assado/instanciado: (1) decalques escuros instanciados
+(1 draw call, ~2 triângulos cada, conformados ao relevo, borda irregular)
+sob árvores, raízes/joelhos do pântano, pedras, tronco caído e ossada
+(elipse comprido), ninho, arbustos e bocas/fundo inicial das cavernas —
+raio/força por tipo em js/palette.js (aoFor/AO_KIND), quantidade/alcance
+por qualidade (AO_QUALITY: 240/46 m no Baixo, que mantém o mínimo porque
+lá não há shadow map; 520/80 m Médio; 900/115 m Alto), montados no refill
+existente, custo zero por quadro; (2) AO de vértice assado na cor da
+vegetação/pedra (js/flora.js + vertexAO: base encostada no chão e face
+virada para baixo escurecem, topo limpo); (3) AO de vértice do terreno
+(terrainAO: vale/fenda com vizinhos mais altos escurece, com piso) e da
+caverna (fundo e pé da parede mais escuros que a boca); (4) contato do
+dinossauro reforçado (núcleo mais escuro, contactAO) e assentado no chão
+de verdade ao pular — antes o disco subia junto com o corpo. Aproximação
+honesta: não é oclusão calculada da geometria vizinha (não escurece, por
+exemplo, o canto entre duas pedras encostadas nem o lado de um tronco
+virado para uma parede); é contato + vale + base, que é onde o olho lê
+"assentado". Teste: node testes/test-cinema.mjs.
+
+## Cinema item 5 — céu HDRI procedural de fim de tarde (branch visual-cinema)
+Sem arquivo HDRI externo: o céu é gradiente de três faixas (zênite/faixa
+média/horizonte + rebote do chão abaixo do horizonte, js/palette.js SKY/
+skyAt) com sol (disco, halo e espalhamento dourado no azimute perto do
+horizonte), nuvens procedurais com borda dourada voltada ao sol e barriga
+mais escura, e cirros finos esticados perto do horizonte. O fim de tarde
+(≈16h30–18h, goldenAt com pico ~17h10; amanhecer idem) é o momento de
+ouro — horizonte e sol esquentam, névoa ganha tom quente — sem travar o
+jogo nele: amanhecer/meio-dia/pôr do sol/noite (lua/estrelas) e climas
+(nublado acinzenta e mata o dourado, chuva escurece) seguem o ciclo e o
+estado oficial. O mesmo gradiente + mancha do sol no azimute certo são
+pintados num canvas equirretangular 128×64 (envStops) que vira envMap
+leve de chão/vegetação/pedra (intensidade por qualidade, ENV_INTENSITY
+0,16/0,28/0,36) e alimenta as cores do hemisfério (céu/chão, rebote
+quente ao entardecer); repinta só quando o balde horário/nuvem/chuva muda
+(~1,7 s de jogo), custo por quadro zero. Água/poças já refletiam uni.sky
+e acompanham o novo gradiente. Aproximação honesta: o envMap é um
+gradiente com mancha de sol, não um HDRI capturado — não há reflexo de
+árvores/montanhas no ambiente, e o dinossauro não recebe envMap (pele
+segue com sol + hemisfério + rim, para não virar espelho do céu).
+Teste: node testes/test-cinema.mjs.
+
+## Cinema item 6 — sombras suaves (branch visual-cinema)
+PCFSoft já existia (o shadow.radius do three não atua no PCFSoft — a
+borda suave vem do kernel dele + texel pequeno, então o ajuste foi de
+calibração, js/palette.js SHADOW): Médio mapa 1024 com alcance ±30 m
+(texel 5,9 cm; antes ±34 m/6,6 cm), Alto 2048 com ±44 m (4,3 cm; antes
+±48 m/4,7 cm), Baixo segue sem shadow map (contato do item 4 ancora).
+Bias/normalBias curtos (-0,0002/0,06 Médio, -0,00015/0,045 Alto; antes
+-0,0004/0,16, que descolava a sombra do pé do tronco) com a faixa de
+profundidade da câmera de sombra apertada (sol a 95 m do alvo, near/far
+15/185; antes 120 m e 1/260) para não voltar a acne. A sombra acompanha
+o jogador presa à grade de texels no espaço da luz (antes grade de 2 m
+no mundo: a sombra pulava ao andar; agora desliza sem tremer). A copa
+passa a projetar também sobre tronco/sub-bosque (pools de perto e marcos
+recebem sombra; longe/plantas baixas não, por custo) e sobre o
+dinossauro (receiveShadow nos modelos, com auto-sombra). Custo: mesmo
+mapa de antes, nenhum draw call novo; o passe de sombra desenha os
+sólidos de perto dentro do alcance (frustum culling do three) e o
+fragmento da vegetação de perto amostra o mapa — medido no QA em
+triângulos/draw calls, sem fps de aparelho real (headless é software).
+Aproximação honesta: sombra de copa continua sendo a silhueta recortada
+das placas de folha (alphaTest no depth material), não sombra volumétrica
+de folhagem; e fora do alcance (±30/±44 m) quem ancora é o AO do item 4.
+Teste: node testes/test-cinema.mjs.
+
+## Cinema item 7 — reflexo planar barato (branch visual-cinema)
+Sem Reflector de propósito: o exemplo do three não está no CDN core e um
+plano de reflexão próprio renderizaria a cena 2× — inviável a 30 fps no
+celular, mesmo no Alto em resolução baixa. O que entra, honesto:
+(1) reflexo REAL do céu procedural — o envMap do item 5 é amostrado na
+direção refletida, distorcido pela ondulação, com fresnel forte no
+rasante (de cima continua vendo o fundo/areia; pântano turvo abafa) e
+caminho de brilho do sol em dois lóbulos; (2) reflexo FALSO de
+silhuetas — borrões escuros instanciados (1 draw call, 0/140/260 por
+qualidade) na superfície sob árvores, pedras, cristais e guardiões da
+margem, esticados para dentro do lago e tremendo/listando com a
+ondulação no shader; (3) borrão do próprio dinossauro na água, da cor
+do corpo, esticado para a câmera (Médio/Alto). Poça da chuva no chão
+ganha o mesmo céu mais forte + brilho do sol. Baixo mantém a água atual
+melhorada (reflexo do céu mais fraco, sem borrões). Limitação: o borrão
+da margem é estático (aponta para dentro do lago, não segue a câmera) e
+não há reflexo geométrico de copa/dino — em água ondulada o olho lê o
+borrão como reflexo, mas de perto ele não tem forma. Teste:
+node testes/test-cinema.mjs.
+
+## Cinema item 8 — dispersão de luz falsa / SSS (branch visual-cinema)
+Translucidez barata no contraluz, sem passe extra: no shader da
+vegetação, folha/fronda/capim (não casca, pedra nem osso) acendem por
+dentro quando a câmera olha para o sol através da copa — emissivo por
+ângulo vista×sol (pow 3, concentrado no eixo do sol) tingido pela cor
+da própria folha e pelo sol do horário; no fim de tarde a copa vira
+verde-dourado translúcido, de costas para o sol nada muda. No
+dinossauro, o mesmo cálculo entra no material vestido (junto do rim):
+crista do parassauro e placas do estegossauro (destaque fino, topo do
+corpo) transluzem forte, garganta/barriga um pouco, corpo só um
+respiro na borda e olho/garra nada — sem virar lâmpada. Força por
+espécie/papel em js/palette.js (sssFor), escala por qualidade
+(Baixo mantém metade, é só aritmética no fragmento). Aproximação
+honesta: não há espalhamento real nem espessura medida — é ângulo +
+borda fina (fresnel invertido); folha grossa e fina acendem igual se o
+ângulo for o mesmo. Teste: node testes/test-cinema.mjs.
+
+## Cinema item 9 — partículas (branch visual-cinema)
+O pool único existente (Points, 240/480/900 por qualidade) ganha peso e
+ambiente: cada pisada (cadência da passada medida, item 4 das
+melhorias-2) levanta poeira/terra conforme espécie × crescimento ×
+velocidade (js/palette.js stepBurst — filhote andando quase nada,
+gigante correndo nuvem com teto, sem tapar o dinossauro), sai para
+trás e só perto da câmera; em lama, margem e chão encharcado a pisada
+espirra lama escura (também no pouso, derrapagem, queda e mordida), na
+água rasa respinga como antes. Ambiente vivo no mesmo pool: pólen/
+esporos dourados flutuando e balançando na luz (clareira/floresta/
+mata/margem/planície, só de dia, anel de 4–15 m ao redor, alfa baixo)
+e folhas verdes caindo e balançando perto de árvores (mais com vento,
+nascem na copa). Taxas por qualidade em PARTICLES/ambientRates; alfa
+por partícula (pólen discreto, lama presente) e entrada/saída suave.
+Limitação: partícula continua sendo ponto redondo macio — folha caindo
+não tem forma de folha nem gira, só balança; e o pólen não concentra
+nos feixes de luz, flutua no ar ao redor. Teste:
+node testes/test-cinema.mjs.
+
+## Cinema item 10 — luz volumétrica falsa (branch visual-cinema)
+Os feixes antigos (9 planos com textura radial, quase invisíveis) viram
+luz volumétrica falsa de verdade no desenho: planos aditivos com
+shader próprio (bordas e base desvanecidas, bandas suaves respirando
+com o vento), eixo alinhado à direção do sol e normal virada para a
+câmera, ancorados em árvores reais perto do jogador (pé do feixe ao
+lado do tronco, do lado oposto ao sol; recarrega ao andar 7 m).
+Força em js/palette.js (BEAMS/beamStrength): forte na hora de ouro e
+no amanhecer dentro da mata/floresta, fraco ao meio-dia e em
+clareira/planície, some com nublado, chuva, noite e caverna; cor do
+sol do horário (dourado no fim de tarde). Só Médio (7 feixes) e Alto
+(11), Baixo desligado; alfa com teto baixo (0,03/plano, calibrado em captura: planos se
+somam no contraluz) e profundidade ligada para
+nunca tapar caminho nem dinossauro. Sem pós-processamento: no máximo
+11 planos de 2 triângulos. Aproximação honesta: não há espalhamento
+calculado nem poeira dentro do feixe — é um plano macio por árvore;
+de lado ele some (normal virada) e não projeta mancha de luz no chão
+além da sombra real já existente. Teste: node testes/test-cinema.mjs.
+
+## Cinema item 11 — desfoque de movimento sutil e barato (branch visual-cinema)
+Sem pós-processamento, de propósito: afterimage/blur de tela cheia
+pediria render target + passe extra (não há pipeline de pós no jogo)
+e em terceira pessoa enjoa fácil. O que entra, tudo proporcional a um
+fator de velocidade suavizado (js/palette.js MOTION/motionFactor:
+velocidade real ÷ máximo correndo da espécie, teto por qualidade,
+andar quase não conta, parado é zero): (1) partículas alongadas na
+direção da própria velocidade no shader do pool existente — poeira,
+lama e respingo viram riscos atrás das pernas/cauda, com riscos
+extras de poeira ao correr; (2) FOV abre proporcional (58→63, mesmo
+teto de antes, sem liga/desliga); (3) vinheta radial de velocidade
+nas bordas via CSS (--speed no #fx, centro sempre limpo); (4) só no
+Alto e só correndo, blur de borda de verdade via backdrop-filter
+mascarado em radial (o #fx foi para antes dos painéis no DOM para
+não borrar HUD/botões). Baixo/Médio: sem blur nenhum, só alongamento
++ FOV + vinheta com teto menor. Honestidade: NÃO é motion blur real
+— cenário, árvores e o corpo do dinossauro não borram; é sensação de
+peso/velocidade nas partículas e nas bordas da tela. Teste:
+node testes/test-cinema.mjs.
+
+## Cinema item 12 — correção de cor cinematográfica (branch visual-cinema)
+Grade calibrado sem passe de pós-processamento (js/palette.js
+GRADE/gradeAt, puro/testável; aplicado em js/game.js + js/atmosphere.js
+só quando o balde muda): exposição do ACES existente por horário —
+meio-dia contido (≈1,07, pele/areia não estouram), hora de ouro e
+amanhecer mais abertos e quentes (≈1,13, sol +14% de intensidade
+dourada), noite levantada (≈1,28) para continuar legível, chuva/
+nublado com um respiro de exposição. Saturação e contraste leves via
+filtro CSS no canvas só no Médio (1,07/1,02) e Alto (1,11/1,04),
+com empurrão extra no dourado e recuo na chuva/noite; Baixo sem
+filtro (custo zero, paleta viva original). Verdes profundos: o
+hemisfério recua um pouco ao meio-dia para a sombra não lavar.
+Vinheta radial calibrada somada à de velocidade do item 11: fecha um
+pouco no dourado, abre à noite para não esmagar as bordas, mais
+fechada na caverna. Não lava a paleta das fases anteriores: é
+calibragem sobre ela, não LUT novo. Limitação: saturação via filtro
+CSS é global (não separa pele de folhagem) e o custo real do filtro
+em celular fraco só se mede em aparelho — no Baixo ele nem existe.
+Teste: node testes/test-cinema.mjs.
+
+## 1.5.0 — Cinema (branch visual-cinema, aguardando merge)
+Doze itens visuais sobre a 1.4.0, um commit por item, tudo procedural
+e sem arquivo externo, escalado por Baixo/Médio/Alto com meta de
+30 fps: (1) chão procedural com lama/musgo/terra/pedra por bioma;
+(2) normais procedurais (pele, casca, pedra, chão) e pegadas na
+lama/areia molhada; (3) rugosidade por superfície — molhado brilha,
+seco fosco; (4) oclusão de ambiente barata (contato instanciado + AO
+de vértice, sem SSAO); (5) céu "HDRI" procedural de fim de tarde com
+envMap leve; (6) sombras suaves PCFSoft calibradas; (7) reflexo
+planar barato (céu real no envMap + borrão de silhueta, sem
+Reflector); (8) dispersão de luz falsa/SSS no contraluz (folha,
+crista, placas); (9) partículas com peso, lama, pólen e folhas;
+(10) luz volumétrica falsa (feixes aditivos alinhados ao sol, só
+Médio/Alto); (11) desfoque de movimento barato (partícula alongada,
+FOV proporcional, vinheta de velocidade, blur de borda só no Alto —
+não é motion blur real); (12) correção de cor cinematográfica
+(exposição ACES por horário, saturação/vinheta calibradas, noite
+legível). Cache do PWA: bruma-1.5.0 (nenhum módulo novo: tudo em
+palette/atmosphere/particles/game/scenery/flora/models existentes).
+Publicar = merge da branch visual-cinema na main (GitHub Pages), com
+autorização do Gabriel — os dois aparelhos precisam atualizar para a
+mesma versão. Ver FINAL_TEST_REPORT.md.

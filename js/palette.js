@@ -31,16 +31,18 @@ export const speciesPaint=(k,name)=>{const st=SPECIES_STYLE[k],role=materialRole
  return{role,color:role=='black'?0x17110c:st[role]}};
 // céu por horário: noite legível, amanhecer rosado, meio-dia azul vivo, pôr do sol laranja/roxo
 export const SKY={
-night:{zen:0x14264d,hor:0x2c4066},dawn:{zen:0x5a6fb8,hor:0xffb37a},
-day:{zen:0x2f7fd0,hor:0xbfe6f2},dusk:{zen:0x5a4a9e,hor:0xff9a4d}};
+night:{zen:0x14264d,mid:0x1d3260,hor:0x2c4066,ground:0x16241a},
+dawn:{zen:0x5a6fb8,mid:0xd98a8a,hor:0xffb37a,ground:0x5a4a34},
+day:{zen:0x2f7fd0,mid:0x6fb6e8,hor:0xbfe6f2,ground:0x4a6a34},
+dusk:{zen:0x4a4a96,mid:0xc65a7a,hor:0xffa347,ground:0x5a4630}};
 export function mixHex(a,b,t){const m=(s)=>(a>>s&255)+(((b>>s&255)-(a>>s&255))*t);
 return (Math.round(m(16))<<16)|(Math.round(m(8))<<8)|Math.round(m(0))}
 // time: 0..1 (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol)
 export function skyAt(time){const t=((time%1)+1)%1;
-const keys=[[0,'night'],[.19,'night'],[.25,'dawn'],[.34,'day'],[.66,'day'],[.75,'dusk'],[.83,'night'],[1,'night']];
+const keys=[[0,'night'],[.19,'night'],[.255,'dawn'],[.33,'day'],[.63,'day'],[.735,'dusk'],[.82,'night'],[1,'night']];
 for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const[t0,a]=keys[i-1],[t1,b]=keys[i],k=t1>t0?(t-t0)/(t1-t0):0;
-return{zen:mixHex(SKY[a].zen,SKY[b].zen,k),hor:mixHex(SKY[a].hor,SKY[b].hor,k)}}
-return{zen:SKY.night.zen,hor:SKY.night.hor}}
+const o={};for(const f of['zen','mid','hor','ground'])o[f]=mixHex(SKY[a][f],SKY[b][f],k);return o}
+return{...SKY.night}}
 export const saturation=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
 return mx? (mx-mn)/mx:0};
 // Vegetação baixa modelada (melhorias-2 item 2): teto de altura local por
@@ -93,3 +95,305 @@ return{w:.82+a*.42,h:.84+b*.48,lean:flat?0:(a-.5)*.07}}
 // água: raso turquesa translúcido, fundo azul, pântano turvo, espuma branca
 export const WATER={shallow:0x2fd4c4,mid:0x1595b8,deep:0x0b4f86,swamp:0x4a6428,
 foam:0xffffff,alphaShallow:.5,alphaDeep:.94};
+// Cinema item 1 — chão procedural: o terreno deixa de ser cor chapada.
+// Cada vértice carrega pesos [lama, musgo, terra seca, pedra] calculados
+// aqui (puro/testável) por bioma, altura, inclinação, proximidade da água
+// e trilha; o shader em scenery.js mistura as cores com ruído em canvas
+// (manchas grandes + grão fino), sem arquivo externo e sem ruído sujo:
+// os pesos são tetos, o ruído decide onde cada material aparece.
+export const GROUND={mud:0x5d4630,mudDark:0x42301f,moss:0x4c8a3e,
+stone:0x8d8a80,stoneWarm:0xa08a72,wetSand:0xb08d58};
+const clamp01=v=>v<0?0:v>1?1:v;
+// nearWater: 0 longe, 1 na margem/submerso; ny: normal.y (1 = plano);
+// noise: 0..1 determinístico do lugar (manchas), trail: 0/1
+export function groundMix(biome,{h=5,ny=1,nearWater=0,trail=0,noise=.5}={}){
+ let mud=0,moss=0,dirt=0,stone=0;const nw=clamp01(nearWater);
+ if(biome=='swamp'){mud=.82;moss=.42;dirt=.12}
+ else if(biome=='river'){mud=.22+nw*.72;moss=.4;dirt=.32}
+ else if(biome=='jungle'){mud=.1+nw*.6;moss=.52;dirt=.34}
+ else if(biome=='forest'){mud=nw*.55;moss=.48;dirt=.48}
+ else if(biome=='clearing'){mud=nw*.5;moss=.22;dirt=.46}
+ else if(biome=='plain'){mud=nw*.5;moss=.2;dirt=.68}
+ else if(biome=='beach'){mud=nw*.55;dirt=.3;stone=.08}
+ else if(biome=='mountain'){moss=.4;dirt=.24;stone=.42}
+ else if(biome=='rocky'){moss=.14;dirt=.42;stone=.5}
+ else if(biome=='cave'){mud=.22;dirt=.3;stone=.85}
+ else if(biome=='sea'){mud=.7;moss=.2}
+ // margem molhada sempre vira lama/areia molhada, mesmo fora do bioma rio
+ mud=Math.max(mud,nw*nw*(biome=='beach'?.5:.9));
+ // encosta expõe pedra e perde musgo/terra (musgo fica em degrau da serra)
+ const slope=clamp01((.86-ny)/.34);
+ stone=Math.max(stone,slope*.92);
+ moss*=1-slope*.55;dirt*=1-slope*.6;mud*=1-slope*.75;
+ if(biome=='mountain'&&ny>.5&&ny<.88)moss=Math.max(moss,.5*(1-slope*.4));
+ // neve/pedra clara do topo: sem lama nem musgo
+ if(h>78){const t=clamp01((h-78)/26);mud*=1-t;moss*=1-t;dirt*=1-t;stone=Math.max(stone,t*.7)}
+ // manchas do lugar modulam sem apagar a identidade do bioma
+ const m=.72+noise*.5;moss*=m;dirt*=m;
+ // trilha é terra batida: terra cheia, um pouco de lama p/ molhar na chuva
+ if(trail){dirt=1;mud=Math.max(mud,.3);moss*=.15;stone*=.3}
+ return[clamp01(mud),clamp01(moss),clamp01(dirt),clamp01(stone)]}
+// Cinema item 2 — normais procedurais e pegadas. Escala do mapa de normais
+// por qualidade (0 no Baixo: nem amostra) e pool de pegadas (capacidade e
+// vida em segundos): barato no celular, some com o tempo.
+export const NORMAL_SCALE={low:0,med:.55,high:.9};
+export const PRINT={cap:{low:70,med:130,high:200},life:{low:8,med:12,high:16}};
+// força da pegada 0..1: lama/areia molhada marca forte, grama seca quase
+// nada, pedra seca nada, água funda não mostra pegada.
+export function printStrength(biome,{depth=0,wet=0,trail=0}={}){
+ if(depth>=.5)return 0;
+ let s=0;
+ if(biome=='swamp')s=.95;
+ else if(biome=='river')s=.8;
+ else if(biome=='beach')s=.75;
+ else if(biome=='jungle'||biome=='forest')s=.3+wet*.45;
+ else if(biome=='plain'||biome=='clearing')s=.18+wet*.55;
+ else if(biome=='mountain'||biome=='rocky')s=wet*.25;
+ if(trail)s=Math.max(s,.5+wet*.4);
+ if(depth>.02)s=Math.max(s,.9); // lama rasa / areia submersa
+ return clamp01(s)}
+// Cinema item 3 — rugosidade por superfície (0 = espelho, 1 = fosco).
+// Lama molhada/água/pele úmida brilham; pedra seca/tronco/poeira foscos;
+// garra/dente com brilho leve. Sem deixar tudo plástico: o seco fica
+// fosco de verdade e o brilho vem do molhado (chuva, margem, mergulho).
+export const SURFACE={groundDry:.95,groundWet:.34,mud:.3,wetSand:.42,water:.08,
+bark:.92,leaf:.85,rockDry:.9,rockWet:.48,bone:.78,
+dinoBody:.62,dinoLight:.7,dinoAccent:.5,claw:.26,eye:.1};
+const ROUGH_DRY={ground:SURFACE.groundDry,mud:.55,wetSand:.7,bark:SURFACE.bark,
+leaf:SURFACE.leaf,rock:SURFACE.rockDry,bone:SURFACE.bone,body:SURFACE.dinoBody,
+light:SURFACE.dinoLight,accent:SURFACE.dinoAccent,black:SURFACE.claw,water:SURFACE.water};
+const ROUGH_WET={ground:SURFACE.groundWet,mud:SURFACE.mud,wetSand:SURFACE.wetSand,
+bark:.55,leaf:.5,rock:SURFACE.rockWet,bone:.55,body:.38,light:.45,
+accent:.36,black:.16,water:SURFACE.water};
+export function roughnessFor(role,wet=0){
+ const dry=ROUGH_DRY[role]??0.9,wetR=ROUGH_WET[role]??0.5;
+ return dry+(wetR-dry)*clamp01(wet)}
+// Phong (dinossauros): expoente especular a partir da rugosidade e
+// intensidade do brilho por papel/molhado (cor especular em cinza).
+export const shininessFor=r=>Math.max(2,Math.min(160,Math.round(2/Math.pow(r,4)-2)));
+const SPEC_DRY={body:.13,light:.1,accent:.26,black:.85};
+const SPEC_WET={body:.42,light:.32,accent:.48,black:1};
+export function specFor(role,wet=0){
+ const dry=SPEC_DRY[role]??0.15,wetS=SPEC_WET[role]??0.4;
+ return dry+(wetS-dry)*clamp01(wet)}
+// Cinema item 4 — oclusão de ambiente barata (sem SSAO/pós-processamento:
+// não há pipeline de pós no jogo e um passe de tela cheia + profundidade
+// custaria mais que todo o resto no celular; contato se resolve com
+// decalque instanciado + AO de vértice assado, custo ~zero por quadro).
+// r = raio do decalque de contato (× escala do sólido), rz = achatamento
+// do elipse (tronco caído/ossada são compridos), s = força 0..1.
+export const AO_KIND={tall:{r:3.4,s:.5},tall2:{r:3.2,s:.5},ancient:{r:5.2,s:.55},
+small:{r:2.2,s:.46},palm:{r:1.6,s:.38},araucaria:{r:2.6,s:.48},swamp:{r:2.8,s:.55},
+dead:{r:1.5,s:.35},fallen:{r:3.6,s:.5,rz:.38},cycad:{r:1.9,s:.44},
+rock:{r:2.6,s:.55},rock2:{r:1.5,s:.5},spire:{r:2.8,s:.52},
+bones:{r:3.6,s:.42,rz:.55},nest:{r:2.4,s:.45,rz:.95},bush:{r:1.1,s:.4}};
+export function aoFor(kind,scale=1){const a=AO_KIND[kind]||{r:1.6,s:.4};
+return{r:a.r*scale,rz:a.rz??1,strength:a.s}}
+// decalques por qualidade: Baixo mantém o mínimo que ancora a cena
+// (lá não há shadow map, o contato é quem segura o objeto no chão)
+export const AO_QUALITY={low:{cap:240,reach:46,strength:.85},
+med:{cap:520,reach:80,strength:1},high:{cap:900,reach:115,strength:1.05}};
+// AO de vértice do terreno: vale/fenda (vizinhos mais altos) escurece,
+// topo/plano não; piso p/ não virar buraco preto
+export function terrainAO(h,avg){
+return Math.max(.55,Math.min(1,1-Math.max(0,avg-h)*.045))}
+// AO de vértice da vegetação/pedra: base encostada no chão e face virada
+// para baixo escurecem; topo e face para cima ficam limpos
+export function vertexAO(y,ny,aoH=2.2){
+const t=clamp01(y/aoH),g=.68+.32*(t*t*(3-2*t));
+return g*(.8+.2*clamp01((ny+.7)/1.2))}
+// contato do dinossauro: no chão firme e escuro; pulando, espalha e some
+export function contactAO(air){const a=Math.max(0,air);
+return{opacity:.8/(1+a*1.15),spread:1+Math.min(a,2.5)*.3}}
+// Cinema item 5 — céu "HDRI" procedural de fim de tarde (sem arquivo
+// externo): gradiente dourado + sol + nuvens no shader (atmosphere.js) e
+// o mesmo gradiente pintado num canvas equirretangular pequeno que vira
+// envMap leve (chão/vegetação/pedra) + cores do hemisfério. Respeita o
+// ciclo inteiro: o fim de tarde é o momento de ouro, não uma trava.
+// skyEnv aplica nuvem/chuva sobre skyAt e devolve também sol e força do
+// ambiente; tudo puro/testável, repintado só quando o horário muda.
+export const ENV_INTENSITY={low:.16,med:.28,high:.36};
+export function goldenAt(time){const t=((time%1)+1)%1;
+const d=Math.min(Math.abs(t-.715),Math.abs(t-.285));
+return clamp01(1-d/.075)}
+export function skyEnv(time,cloud=0,rain=0){
+const t=((time%1)+1)%1,elev=Math.sin((t-.25)*6.2832);
+const day=clamp01((elev+.08)/.35),dayS=day*day*(3-2*day);
+const dusk=clamp01(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
+const c=skyAt(t),grey=0x8a97a3,dark=1-rain*.4;
+const adj=(hex,k)=>{const m=mixHex(hex,grey,cloud*k*dayS);
+const r=Math.round((m>>16&255)*dark),g=Math.round((m>>8&255)*dark),b=Math.round((m&255)*dark);
+return(r<<16)|(g<<8)|b};
+const moon=elev<-.05;
+return{zen:adj(c.zen,.65),mid:adj(c.mid,.68),hor:adj(c.hor,.7),
+ground:adj(c.ground,.35),
+sun:moon?0x8fa8d8:mixHex(0xfff0d0,0xff8a38,Math.max(dusk*.85,goldenAt(t)*.55)),
+sunI:moon?.3*clamp01(-elev*3):dayS*(1-cloud*.8),
+hemiSky:mixHex(adj(c.zen,.65),adj(c.hor,.7),.4),
+golden:goldenAt(t)*(1-cloud*.75),day:dayS,dusk,moon}}
+// paradas do gradiente equirretangular (v: 0 topo/zênite, .5 horizonte,
+// 1 chão) p/ pintar o canvas do envMap — mesma paleta do céu visível
+export function envStops(time,cloud=0,rain=0){const e=skyEnv(time,cloud,rain);
+return[[0,e.zen],[.3,e.mid],[.47,e.hor],[.53,e.ground],[1,e.ground]]}
+// Cinema item 6 — sombras suaves calibradas (PCFSoft já existia; o raio
+// de blur do three não atua no PCFSoft, a borda suave vem do kernel dele
+// + texel pequeno). Mapa/alcance/bias por qualidade: alcance menor que o
+// antigo (±34/±48 m) = texel menor = borda menos serrilhada sem mapa
+// maior; normalBias menor que os 0,16 antigos = sombra encostada no pé
+// do tronco/dino (sem "flutuar"), com a faixa de profundidade apertada
+// na atmosphere.js p/ não voltar a acne. Baixo segue sem shadow map
+// (o contato do item 4 ancora a cena lá).
+export const SHADOW={low:{map:0,extent:0,bias:0,normalBias:0},
+med:{map:1024,extent:30,bias:-.0002,normalBias:.06},
+high:{map:2048,extent:44,bias:-.00015,normalBias:.045}};
+export const shadowTexel=q=>q&&q.map?2*q.extent/q.map:0;
+// Cinema item 7 — reflexo planar BARATO e honesto (sem Reflector: o
+// exemplo do three nao esta no CDN core e um plano de reflexao proprio
+// renderizaria a cena 2x — inviavel a 30 fps no celular, mesmo no Alto
+// em resolucao baixa). O que entra: (1) reflexo REAL do ceu procedural
+// (envMap do item 5 amostrado na direcao refletida, distorcido pela
+// ondulacao) com fresnel forte; (2) reflexo FALSO de silhuetas: borroes
+// verticais escuros instanciados na agua sob arvores/pedras/marcos da
+// margem, esticados p/ dentro do lago e tremendo com a ondulacao;
+// (3) borrao do proprio dinossauro quando ele esta na agua, esticado
+// p/ a camera. Poca da chuva ganha o mesmo ceu + brilho do sol.
+// Baixo: so (1) mais fraco, sem borroes (agua atual melhorada).
+export const REFLECT={low:{env:.55,streaks:0,reach:0,strength:.7},
+med:{env:.85,streaks:140,reach:95,strength:1},
+high:{env:1,streaks:260,reach:135,strength:1.12}};
+// fresnel da agua (espelho do shader): rasante reflete, de cima ve o fundo
+export function waterFresnel(viewDot){const d=clamp01(viewDot);
+return .04+.96*Math.pow(1-d,5)}
+// quanto do reflexo entra: fundo/pantano/turbidez abafam, raso mostra areia
+export function reflectMix(viewDot,depth=2,turb=0,quality='med'){
+const q=REFLECT[quality]||REFLECT.med;
+const deep=.3+.7*clamp01(depth/.8);
+return clamp01(waterFresnel(viewDot)*q.env*deep*(1-clamp01(turb)*.72))}
+// borrao de silhueta por tipo de solido da margem (comprimento/largura
+// em metros x escala, forca e cor base escura da copa/pedra/cristal)
+export const STREAK_KIND={tall:{len:13,wid:3.4,s:.5,col:0x1d4020},
+tall2:{len:12,wid:3.2,s:.5,col:0x1d4020},ancient:{len:17,wid:5,s:.55,col:0x24401e},
+small:{len:8,wid:2.6,s:.44,col:0x2a4a22},palm:{len:10,wid:2.2,s:.4,col:0x2a5526},
+araucaria:{len:12,wid:2.8,s:.46,col:0x1e4028},swamp:{len:10,wid:3,s:.5,col:0x24381c},
+dead:{len:7,wid:1.4,s:.34,col:0x3a2c1e},fallen:{len:6,wid:2,s:.36,col:0x33261a},
+cycad:{len:5,wid:2.2,s:.4,col:0x2a5526},rock:{len:7,wid:3,s:.42,col:0x3c3a34},
+rock2:{len:5,wid:2.2,s:.38,col:0x3c3a34},spire:{len:11,wid:2.4,s:.44,col:0x4a463c},
+bones:{len:6,wid:2.6,s:.34,col:0x554a38},nest:{len:5,wid:2.4,s:.32,col:0x3a301e},
+crystal:{len:9,wid:2,s:.4,col:0x1e5a58}};
+export function streakFor(kind,scale=1){const a=STREAK_KIND[kind]||STREAK_KIND.small;
+return{len:a.len*Math.min(1.6,Math.max(.5,scale)),wid:a.wid*Math.min(1.6,Math.max(.5,scale)),
+strength:a.s,col:a.col}}
+// Cinema item 8 — dispersao de luz falsa (SSS): translucidez barata no
+// contraluz. Folha e parte fina do dino (crista do para, placas do
+// stego) acendem por dentro quando a camera olha p/ o sol atraves
+// delas: emissivo calculado por angulo vista x sol + borda fina
+// (fresnel invertido), sem passe extra nem material novo. Corpo grosso
+// quase nao transluz (nao vira lampada); olho/garra nada.
+export const SSS={low:{leaf:.45,dino:.4},med:{leaf:.85,dino:.8},high:{leaf:1.15,dino:1.05}};
+// forca do destaque (accent) por especie: crista/placas finas transluzem,
+// chifre/garra de destaque nao. Indice = pose.js SPECIES.
+export const SSS_ACCENT=[.45,1,.5,.3,.95,.3];
+export function sssFor(k,role){
+if(role=='black')return 0;
+if(role=='accent')return SSS_ACCENT[k]??0.4;
+if(role=='light')return .32; // barriga/garganta fina
+return .16} // corpo: so um respiro de luz na borda
+// contraluz: cosViewSun = dot(dir p/ camera, -dir do sol); 1 = olhando
+// direto p/ o sol atraves da folha, <=0 = sol atras da camera (sem SSS)
+export function translucency(cosViewSun,thin=1){
+const c=clamp01(cosViewSun);return c*c*c*clamp01(thin)}
+// Cinema item 9 — particulas com peso e ambiente vivo (pool existente,
+// teto por qualidade): poeira/terra a cada pisada conforme especie,
+// crescimento e velocidade; respingo de lama correndo em lama/margem;
+// folhas caindo perto de arvores e polen/esporos flutuando na luz.
+// Nada tapa o caminho: emissao em anel ao redor, alfa baixo no polen.
+export const PARTICLES={low:{cap:240,rate:.45,pollen:2,leaf:1.5},
+med:{cap:480,rate:.75,pollen:5,leaf:4},high:{cap:900,rate:1,pollen:9,leaf:7}};
+// superficie da pisada: agua rasa respinga, lama/margem espirra lama,
+// resto levanta poeira (chuva molha o chao e vira lama leve)
+export function stepSurface({depth=0,biome='',wet=0}={}){
+if(depth>.08)return'splash';
+if(depth>.01||biome=='swamp'||biome=='river'||wet>.55)return'mud';
+return'dust'}
+// tamanho da rajada da pisada: peso (comprimento x crescimento) e
+// velocidade mandam; filhote andando quase nao levanta nada, gigante
+// correndo levanta nuvem — com teto p/ nao tapar o dinossauro
+export function stepBurst({len=3,growth=.6,speed=2,run=false,surface='dust'}={}){
+const weight=Math.max(.25,len*growth);
+const base=(run?4.5:2.2)+weight*.55+Math.max(0,speed-2)*.7;
+const count=Math.round(Math.min(run?16:10,base)*(surface=='splash'?1.15:1));
+return{type:surface,count,scale:Math.min(2.2,.45+weight*.16+(run?.25:0))}}
+// polen so com luz e fora de caverna/praia/serra; folha so com arvore perto
+export function ambientRates({biome='',day=0,nearTree=false,wind=.25}={},
+quality='med'){const q=PARTICLES[quality]||PARTICLES.med;
+const pollen=day>.35&&['clearing','forest','jungle','river','plain'].includes(biome)
+?q.pollen*(0.4+day*.6):0;
+const leaf=nearTree&&['forest','jungle','swamp','river','clearing'].includes(biome)
+?q.leaf*(0.5+Math.min(1,wind)):0;
+return{pollen,leaf}}
+// Cinema item 10 — luz volumétrica FALSA: raios de sol atravessando a
+// copa e a névoa sem pós-processamento. Planos aditivos suaves alinhados
+// à direção do sol, ancorados em árvores reais (atmosphere.js), com
+// bordas e base desvanecidas no shader para nunca tapar caminho nem
+// dinossauro. Forte na hora de ouro, fraco ao meio-dia, some com
+// nublado/chuva/noite/caverna. Baixo desligado (custo zero lá).
+export const BEAMS={low:{count:0,strength:0,reach:0},
+med:{count:7,strength:.8,reach:42},high:{count:11,strength:1,reach:52}};
+const BEAM_BIOME={jungle:1,forest:.9,swamp:.75,river:.55,clearing:.35,
+plain:.25,mountain:.3,rocky:.25,beach:.15,cave:0,sea:0};
+// força 0..~1.1 do feixe: horário (dourado manda), clima e bioma
+export function beamStrength({time=.5,cloud=0,rain=0,biome='forest',
+quality='med',cave=0}={}){
+const q=BEAMS[quality]||BEAMS.med;if(!q.count||cave>.5)return 0;
+const env=skyEnv(time,cloud,rain);if(env.moon||env.day<.12)return 0;
+const hour=.32+.95*env.golden+.35*env.dusk;
+const sky=Math.pow(1-clamp01(cloud),1.6)*Math.pow(1-clamp01(rain),1.5);
+return Math.min(1.1,env.day*hour*sky*(BEAM_BIOME[biome]??0)*q.strength*(1-cave))}
+// alfa final do plano (aditivo): teto baixo de propósito — feixe é luz
+// no ar, não parede; vários planos se somam no contraluz, então nem no
+// melhor caso um plano passa de ~0,03 (medido em captura, item 10:
+// 0,04+ ainda virava coluna sólida no contraluz da mata)
+export const beamAlpha=s=>Math.min(.03,Math.max(0,s)*.03);
+// Cinema item 11 — desfoque de movimento BARATO e sutil (sem passe de
+// pos-processamento: afterimage/blur de tela cheia custaria um render
+// target + passe extra e enjoa em terceira pessoa). O que entra:
+// particulas alongadas na direcao do movimento (poeira/lama/respingo
+// viram riscos atras das pernas/cauda), FOV que abre proporcional a
+// velocidade (antes era liga/desliga 58->63), vinheta radial de
+// velocidade nas bordas e, so no Alto, blur de borda via
+// backdrop-filter mascarado (centro sempre nitido). Some parado e
+// andando devagar; teto por qualidade. NAO e motion blur real: o
+// cenario e o corpo do dinossauro nao borram — e sensacao de peso.
+export const MOTION={low:{cap:.4,blur:0},med:{cap:.75,blur:0},
+high:{cap:1,blur:3}};
+// fator 0..1: velocidade relativa ao maximo correndo da especie;
+// andar (sem correr) nunca passa de um respiro
+export function motionFactor({speed=0,max=10,run=false,quality='med'}={}){
+const q=MOTION[quality]||MOTION.med;
+const rel=max>0?speed/max:0;
+const t=clamp01((rel-.42)/.58),smooth=t*t*(3-2*t);
+return Math.min(q.cap,smooth*(run?1:.25))}
+export const fovFor=m=>58+5*clamp01(m);
+export const speedVignette=m=>.34*clamp01(m);
+// Cinema item 12 — correcao de cor cinematografica calibrada, sem
+// passe de pos-processamento: exposicao do ACES existente varia com o
+// horario (meio-dia contido p/ nao estourar a pele/areia, fim de tarde
+// quente, noite levantada p/ continuar legivel), saturacao/contraste
+// leves via filtro CSS no canvas (so Medio/Alto; Baixo sem filtro, a
+// paleta viva das fases anteriores ja e a base), vinheta radial
+// calibrada (mais fechada de dia, aberta a noite p/ nao esmagar) e
+// calor extra no sol/hemisferio na hora de ouro (atmosphere.js).
+export const GRADE={low:{sat:1,con:1},med:{sat:1.07,con:1.02},
+high:{sat:1.11,con:1.04}};
+export function gradeAt({time=.5,cloud=0,rain=0,quality='med',cave=0}={}){
+const env=skyEnv(time,cloud,rain),q=GRADE[quality]||GRADE.med;
+const night=env.moon?clamp01(-Math.sin((time-.25)*6.2832)*2.2):0;
+let exposure=1.06+env.golden*.06+env.dusk*.04+night*.22
++clamp01(cloud)*.03+clamp01(rain)*.02;
+if(cave>.5)exposure=1.14;
+const saturation=quality=='low'?1:q.sat*(1+env.golden*.045-night*.05-clamp01(rain)*.04);
+const contrast=q.con*(1-night*.03);
+const vignette=cave>.5?.42:.3+env.golden*.05-night*.09;
+return{exposure:+exposure.toFixed(3),saturation:+saturation.toFixed(3),
+contrast:+contrast.toFixed(3),vignette:+vignette.toFixed(3),
+warm:env.golden,night}}
