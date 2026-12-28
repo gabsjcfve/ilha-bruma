@@ -1,7 +1,7 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
-import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha} from './palette.js';
+import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha,gradeAt} from './palette.js';
 
 const C=h=>new T.Color(h);
 
@@ -144,10 +144,11 @@ fog.far=q.view*(1-thick*.68)*(1-rn*.3)*(.55+.45*day)*(1-cave)+cave*55;fog.near=f
 uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;uni.sky.value.copy(horizon.value).lerp(mid.value,.45);
 const open=1-cave*.93,canopy=biome=='jungle'?.82:biome=='forest'?.92:1;
 const moon=env.moon;sun.color.set(env.sun);
-sun.intensity=(moon?.5*smooth(-elev*3):2.9*day)*(1-cl*.7)*open*canopy;
+const grade=gradeAt({time:W.time,cloud:cl,rain:rn,quality:beamName,cave});
+sun.intensity=(moon?.5*smooth(-elev*3):2.9*day)*(1-cl*.7)*open*canopy*(1+grade.warm*.14);
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
 // intensidade um pouco menor porque o envMap procedural soma ambiente
-hemi.intensity=(.72+.5*day)*(1-rn*.3)*(1-cave*.82)+flash*4;
+hemi.intensity=(.72+.5*day)*(1-rn*.3)*(1-cave*.82)*(1-.07*day*(1-grade.warm))+flash*4;
 hemi.color.set(env.hemiSky);hemi.groundColor.set(env.ground);
 uni.light.value=(.1+.8*day*(1-cl*.4))*open;
 uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:Math.max(env.sunI,env.dusk*.55*(1-cl*.8)));
@@ -209,5 +210,5 @@ const X=_su.crossVectors(Y,Z).normalize();
 m.quaternion.setFromRotationMatrix(_bm.makeBasis(X,Y,Z));
 const len=len0;
 m.position.set(bx,by,bz);m.scale.set(1+a.h*1.3,len,1)}
-return{day,cave}}
+return{day,cave,grade}}
 return{update,setQuality,beams:()=>beams.filter(m=>m.visible).length}}

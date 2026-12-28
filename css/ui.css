@@ -170,8 +170,9 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 #quest.danger small{color:#ffb59d}
 #map{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
  border:2px solid var(--amber);border-radius:16px;box-shadow:0 16px 48px #000a}
-#fx{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #0007;transition:box-shadow .2s;
- background:radial-gradient(ellipse at center,transparent 52%,rgba(8,14,10,calc(var(--speed,0)*.34)) 100%)}
+#fx{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 110px #0005;transition:box-shadow .2s;
+ background:radial-gradient(ellipse at center,transparent 52%,rgba(8,14,10,calc(var(--speed,0)*.34)) 100%),
+ radial-gradient(ellipse at center,transparent 58%,rgba(6,12,8,var(--vig,.3)) 108%)}
 /* item 11: blur so nas bordas e so no Alto correndo (centro nitido,
    HUD fora: #fx vem antes dos paineis no DOM) */
 #fx.speedblur.on{backdrop-filter:blur(calc(var(--speed,0)*3px));

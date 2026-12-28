@@ -2,7 +2,7 @@
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha,MOTION,motionFactor,fovFor,speedVignette} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha,MOTION,motionFactor,fovFor,speedVignette,GRADE,gradeAt} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -208,4 +208,21 @@ assert.ok(fovFor(0)===58&&fovFor(1)===63&&fovFor(.5)>58&&fovFor(.5)<63,
  'FOV abre proporcional, mesmo teto de antes');
 assert.ok(speedVignette(0)===0&&speedVignette(1)<=.34,'vinheta de velocidade contida');
 ok('movimento: particula alongada + FOV + vinheta, sutil e some parado');
+// item 12: correcao de cor — exposicao/saturacao/vinheta por horario
+const gNoon=gradeAt({time:.5,cloud:.15,quality:'high'}),
+gGold=gradeAt({time:.715,cloud:.15,quality:'high'}),
+gNight=gradeAt({time:0,quality:'high'}),
+gRain=gradeAt({time:.5,cloud:.8,rain:.8,quality:'high'});
+assert.ok(gNoon.exposure<gGold.exposure,'meio-dia contido, fim de tarde abre');
+assert.ok(gNight.exposure>gGold.exposure+.1,'noite levantada p/ continuar legivel');
+assert.ok(gGold.saturation>gNoon.saturation&&gNoon.saturation>1,'dourado satura mais, sem lavar');
+assert.ok(gRain.saturation<gNoon.saturation,'chuva dessatura um pouco');
+assert.ok(gNight.vignette<gNoon.vignette&&gGold.vignette>gNoon.vignette,
+ 'vinheta abre a noite e fecha no dourado');
+assert.equal(gradeAt({time:.715,quality:'low'}).saturation,1,'Baixo sem filtro CSS');
+assert.ok(GRADE.med.sat<GRADE.high.sat&&GRADE.low.sat===1,'saturacao escala por qualidade');
+assert.ok(gGold.warm>.8&&gNoon.warm===0&&gNight.warm===0,'calor so na hora de ouro');
+for(const g of[gNoon,gGold,gNight,gRain])
+ assert.ok(g.exposure>.9&&g.exposure<1.45&&g.vignette>=0&&g.vignette<.5,'grade em faixa segura');
+ok('cor: ACES dinamico + saturacao/vinheta calibradas, noite legivel');
 console.log('cinema ok —',n,'verificações');

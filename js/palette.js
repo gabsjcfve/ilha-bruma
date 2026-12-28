@@ -375,3 +375,25 @@ const t=clamp01((rel-.42)/.58),smooth=t*t*(3-2*t);
 return Math.min(q.cap,smooth*(run?1:.25))}
 export const fovFor=m=>58+5*clamp01(m);
 export const speedVignette=m=>.34*clamp01(m);
+// Cinema item 12 — correcao de cor cinematografica calibrada, sem
+// passe de pos-processamento: exposicao do ACES existente varia com o
+// horario (meio-dia contido p/ nao estourar a pele/areia, fim de tarde
+// quente, noite levantada p/ continuar legivel), saturacao/contraste
+// leves via filtro CSS no canvas (so Medio/Alto; Baixo sem filtro, a
+// paleta viva das fases anteriores ja e a base), vinheta radial
+// calibrada (mais fechada de dia, aberta a noite p/ nao esmagar) e
+// calor extra no sol/hemisferio na hora de ouro (atmosphere.js).
+export const GRADE={low:{sat:1,con:1},med:{sat:1.07,con:1.02},
+high:{sat:1.11,con:1.04}};
+export function gradeAt({time=.5,cloud=0,rain=0,quality='med',cave=0}={}){
+const env=skyEnv(time,cloud,rain),q=GRADE[quality]||GRADE.med;
+const night=env.moon?clamp01(-Math.sin((time-.25)*6.2832)*2.2):0;
+let exposure=1.06+env.golden*.06+env.dusk*.04+night*.22
++clamp01(cloud)*.03+clamp01(rain)*.02;
+if(cave>.5)exposure=1.14;
+const saturation=quality=='low'?1:q.sat*(1+env.golden*.045-night*.05-clamp01(rain)*.04);
+const contrast=q.con*(1-night*.03);
+const vignette=cave>.5?.42:.3+env.golden*.05-night*.09;
+return{exposure:+exposure.toFixed(3),saturation:+saturation.toFixed(3),
+contrast:+contrast.toFixed(3),vignette:+vignette.toFixed(3),
+warm:env.golden,night}}

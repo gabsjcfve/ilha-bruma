@@ -540,3 +540,46 @@ não borrar HUD/botões). Baixo/Médio: sem blur nenhum, só alongamento
 — cenário, árvores e o corpo do dinossauro não borram; é sensação de
 peso/velocidade nas partículas e nas bordas da tela. Teste:
 node testes/test-cinema.mjs.
+
+## Cinema item 12 — correção de cor cinematográfica (branch visual-cinema)
+Grade calibrado sem passe de pós-processamento (js/palette.js
+GRADE/gradeAt, puro/testável; aplicado em js/game.js + js/atmosphere.js
+só quando o balde muda): exposição do ACES existente por horário —
+meio-dia contido (≈1,07, pele/areia não estouram), hora de ouro e
+amanhecer mais abertos e quentes (≈1,13, sol +14% de intensidade
+dourada), noite levantada (≈1,28) para continuar legível, chuva/
+nublado com um respiro de exposição. Saturação e contraste leves via
+filtro CSS no canvas só no Médio (1,07/1,02) e Alto (1,11/1,04),
+com empurrão extra no dourado e recuo na chuva/noite; Baixo sem
+filtro (custo zero, paleta viva original). Verdes profundos: o
+hemisfério recua um pouco ao meio-dia para a sombra não lavar.
+Vinheta radial calibrada somada à de velocidade do item 11: fecha um
+pouco no dourado, abre à noite para não esmagar as bordas, mais
+fechada na caverna. Não lava a paleta das fases anteriores: é
+calibragem sobre ela, não LUT novo. Limitação: saturação via filtro
+CSS é global (não separa pele de folhagem) e o custo real do filtro
+em celular fraco só se mede em aparelho — no Baixo ele nem existe.
+Teste: node testes/test-cinema.mjs.
+
+## 1.5.0 — Cinema (branch visual-cinema, aguardando merge)
+Doze itens visuais sobre a 1.4.0, um commit por item, tudo procedural
+e sem arquivo externo, escalado por Baixo/Médio/Alto com meta de
+30 fps: (1) chão procedural com lama/musgo/terra/pedra por bioma;
+(2) normais procedurais (pele, casca, pedra, chão) e pegadas na
+lama/areia molhada; (3) rugosidade por superfície — molhado brilha,
+seco fosco; (4) oclusão de ambiente barata (contato instanciado + AO
+de vértice, sem SSAO); (5) céu "HDRI" procedural de fim de tarde com
+envMap leve; (6) sombras suaves PCFSoft calibradas; (7) reflexo
+planar barato (céu real no envMap + borrão de silhueta, sem
+Reflector); (8) dispersão de luz falsa/SSS no contraluz (folha,
+crista, placas); (9) partículas com peso, lama, pólen e folhas;
+(10) luz volumétrica falsa (feixes aditivos alinhados ao sol, só
+Médio/Alto); (11) desfoque de movimento barato (partícula alongada,
+FOV proporcional, vinheta de velocidade, blur de borda só no Alto —
+não é motion blur real); (12) correção de cor cinematográfica
+(exposição ACES por horário, saturação/vinheta calibradas, noite
+legível). Cache do PWA: bruma-1.5.0 (nenhum módulo novo: tudo em
+palette/atmosphere/particles/game/scenery/flora/models existentes).
+Publicar = merge da branch visual-cinema na main (GitHub Pages), com
+autorização do Gabriel — os dois aparelhos precisam atualizar para a
+mesma versão. Ver FINAL_TEST_REPORT.md.
