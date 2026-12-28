@@ -376,3 +376,26 @@ quando o bicho está na água ou na chuva (js/models.js + js/game.js),
 voltando a fosco ao secar. Água já tinha fresnel/brilho do sol e segue
 como a superfície menos rugosa. Sem pós-processamento nem draw call novo.
 Teste: node testes/test-cinema.mjs.
+
+## Cinema item 4 — oclusão de ambiente barata (branch visual-cinema)
+Sem SSAO, de propósito: não há pipeline de pós-processamento no jogo e um
+passe de tela cheia com profundidade/normais custaria mais que o resto da
+cena no celular (e no Alto continuaria pedindo EffectComposer novo). O
+contato se resolve assado/instanciado: (1) decalques escuros instanciados
+(1 draw call, ~2 triângulos cada, conformados ao relevo, borda irregular)
+sob árvores, raízes/joelhos do pântano, pedras, tronco caído e ossada
+(elipse comprido), ninho, arbustos e bocas/fundo inicial das cavernas —
+raio/força por tipo em js/palette.js (aoFor/AO_KIND), quantidade/alcance
+por qualidade (AO_QUALITY: 240/46 m no Baixo, que mantém o mínimo porque
+lá não há shadow map; 520/80 m Médio; 900/115 m Alto), montados no refill
+existente, custo zero por quadro; (2) AO de vértice assado na cor da
+vegetação/pedra (js/flora.js + vertexAO: base encostada no chão e face
+virada para baixo escurecem, topo limpo); (3) AO de vértice do terreno
+(terrainAO: vale/fenda com vizinhos mais altos escurece, com piso) e da
+caverna (fundo e pé da parede mais escuros que a boca); (4) contato do
+dinossauro reforçado (núcleo mais escuro, contactAO) e assentado no chão
+de verdade ao pular — antes o disco subia junto com o corpo. Aproximação
+honesta: não é oclusão calculada da geometria vizinha (não escurece, por
+exemplo, o canto entre duas pedras encostadas nem o lado de um tronco
+virado para uma parede); é contato + vale + base, que é onde o olho lê
+"assentado". Teste: node testes/test-cinema.mjs.

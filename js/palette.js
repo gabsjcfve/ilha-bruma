@@ -174,3 +174,32 @@ const SPEC_WET={body:.42,light:.32,accent:.48,black:1};
 export function specFor(role,wet=0){
  const dry=SPEC_DRY[role]??0.15,wetS=SPEC_WET[role]??0.4;
  return dry+(wetS-dry)*clamp01(wet)}
+// Cinema item 4 — oclusão de ambiente barata (sem SSAO/pós-processamento:
+// não há pipeline de pós no jogo e um passe de tela cheia + profundidade
+// custaria mais que todo o resto no celular; contato se resolve com
+// decalque instanciado + AO de vértice assado, custo ~zero por quadro).
+// r = raio do decalque de contato (× escala do sólido), rz = achatamento
+// do elipse (tronco caído/ossada são compridos), s = força 0..1.
+export const AO_KIND={tall:{r:3.4,s:.5},tall2:{r:3.2,s:.5},ancient:{r:5.2,s:.55},
+small:{r:2.2,s:.46},palm:{r:1.6,s:.38},araucaria:{r:2.6,s:.48},swamp:{r:2.8,s:.55},
+dead:{r:1.5,s:.35},fallen:{r:3.6,s:.5,rz:.38},cycad:{r:1.9,s:.44},
+rock:{r:2.6,s:.55},rock2:{r:1.5,s:.5},spire:{r:2.8,s:.52},
+bones:{r:3.6,s:.42,rz:.55},nest:{r:2.4,s:.45,rz:.95},bush:{r:1.1,s:.4}};
+export function aoFor(kind,scale=1){const a=AO_KIND[kind]||{r:1.6,s:.4};
+return{r:a.r*scale,rz:a.rz??1,strength:a.s}}
+// decalques por qualidade: Baixo mantém o mínimo que ancora a cena
+// (lá não há shadow map, o contato é quem segura o objeto no chão)
+export const AO_QUALITY={low:{cap:240,reach:46,strength:.85},
+med:{cap:520,reach:80,strength:1},high:{cap:900,reach:115,strength:1.05}};
+// AO de vértice do terreno: vale/fenda (vizinhos mais altos) escurece,
+// topo/plano não; piso p/ não virar buraco preto
+export function terrainAO(h,avg){
+return Math.max(.55,Math.min(1,1-Math.max(0,avg-h)*.045))}
+// AO de vértice da vegetação/pedra: base encostada no chão e face virada
+// para baixo escurecem; topo e face para cima ficam limpos
+export function vertexAO(y,ny,aoH=2.2){
+const t=clamp01(y/aoH),g=.68+.32*(t*t*(3-2*t));
+return g*(.8+.2*clamp01((ny+.7)/1.2))}
+// contato do dinossauro: no chão firme e escuro; pulando, espalha e some
+export function contactAO(air){const a=Math.max(0,air);
+return{opacity:.8/(1+a*1.15),spread:1+Math.min(a,2.5)*.3}}

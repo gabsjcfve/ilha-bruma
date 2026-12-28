@@ -1,7 +1,7 @@
 // Geometrias e texturas procedurais próprias da Ilha Bruma (nenhum arquivo externo).
 import * as T from 'three';
 import {hash} from './world.js';
-import {FOLIAGE,VEG,FLOWER_COLORS,GRASS_COLORS} from './palette.js';
+import {FOLIAGE,VEG,FLOWER_COLORS,GRASS_COLORS,vertexAO} from './palette.js';
 
 // atlas 3×2: casca, folhas, cor sólida / fronde, capim, gradiente (lâminas e pétalas modeladas)
 export function atlas(){const c=document.createElement('canvas');c.width=768;c.height=512;const g=c.getContext('2d');let n=0;const r=()=>hash(n++,7,3);
@@ -55,7 +55,7 @@ for(let i=0;i<90;i++){const v=118+r()*22|0;g.fillStyle=`rgb(${v},${v},${v})`;
 g.fillRect(r()*512,256+r()*256,2+r()*4,20+r()*60)}},2.2)}
 
 // shrink: fração da altura mantida colado no jogador (shader em scenery.js); 1 = sólido/árvore
-function builder(shrink=1){const P=[],Nn=[],U=[],C=[],W=[],S=[],I=[],col=new T.Color(),v=new T.Vector3();
+function builder(shrink=1,aoH=2.2){const P=[],Nn=[],U=[],C=[],W=[],S=[],I=[],col=new T.Color(),v=new T.Vector3();
 const vert=(p,n,u,c,w)=>{P.push(p.x,p.y,p.z);Nn.push(n.x,n.y,n.z);U.push(u[0],u[1]);col.set(c);C.push(col.r,col.g,col.b);W.push(w);S.push(shrink);return P.length/3-1};
 const B={
 // tronco/galho: lista de pontos e raios
@@ -113,7 +113,8 @@ for(const k of f)I.push(vert(pts[k],n,SOLID,color,sway))}},
 // caule fino modelado (flor, taboa)
 stem(x,z,h,lean,color,y0=-.04){B.tube([new T.Vector3(x,y0,z),new T.Vector3(x+lean*.4,y0+h*.55,z+lean*.2),
 new T.Vector3(x+lean,y0+h,z+lean*.3)],[.034,.027,.019],3,color,.3,'solid')},
-done(){const g=new T.BufferGeometry();for(const[n,a,s]of[['position',P,3],['normal',Nn,3],['uv',U,2],['color',C,3],['sway',W,1],['shrink',S,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(I);g.computeBoundingSphere();return g}};return B}
+done(){for(let i=0;i<P.length/3;i++){const f=vertexAO(P[i*3+1],Nn[i*3+1],aoH);C[i*3]*=f;C[i*3+1]*=f;C[i*3+2]*=f}
+const g=new T.BufferGeometry();for(const[n,a,s]of[['position',P,3],['normal',Nn,3],['uv',U,2],['color',C,3],['sway',W,1],['shrink',S,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(I);g.computeBoundingSphere();return g}};return B}
 
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const{bark:BARK,bark2:BARK2,dark:DARK,leaf:LEAF,leaf2:LEAF2,leaf3:LEAF3,dry:DRY,stone:STONE,moss:MOSS}=FOLIAGE;
@@ -240,7 +241,7 @@ else if(kind=='nest'){ // ninho-marco: galhos entrelaçados + ovos (ou monte com
   for(let i=0;i<4;i++)B.clump(Math.cos(i*1.7)*2.3,.4,Math.sin(i*1.7)*2.25,.5,0x74bc44,0,150+i)}}
 return B.done()}
 
-export function plantGeometry(kind){const B=builder(VEG[kind]?.shrink??1);
+export function plantGeometry(kind){const B=builder(VEG[kind]?.shrink??1,.5);
 // samambaia cheia: camada externa arqueada + camada interna ereta + brotos no centro
 if(kind=='fern'){for(let i=0;i<9;i++)B.frond(0,.08,0,i*.698+(i%2)*.25,1.4+(i%3)*.2,.74,.6+(i%2)*.14,i%3?0x5da83e:0x86c93f,.35,3);
 for(let i=0;i<6;i++)B.frond(0,.1,0,i*1.047+.5,.9+(i%2)*.14,.56,.95,i%2?0x9ccf4a:0x74bc44,.4,3);

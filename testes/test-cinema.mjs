@@ -1,8 +1,8 @@
-// Cinema itens 1-3 (branch visual-cinema): chão procedural, normais/
-// pegadas e rugosidade — lógica pura (palette.js), sem DOM.
+// Cinema itens 1-6 (branch visual-cinema): chão, normais/pegadas,
+// rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -62,4 +62,28 @@ assert.ok(shininessFor(.3)>shininessFor(.6)&&shininessFor(.6)>shininessFor(.95),
 assert.ok(specFor('body',1)>specFor('body',0),'brilho da pele sobe molhada');
 assert.ok(specFor('black',0)>specFor('body',0),'garra/olho brilham secos');
 ok('rugosidade: lama/agua/pele umida brilham, seco fosco, garra com brilho');
+
+// item 4: AO barato — contato por tipo, escala por qualidade, sem SSAO
+assert.ok(aoFor('ancient',2.1).r>aoFor('tall').r&&aoFor('tall').r>aoFor('small').r,
+ 'contato cresce com a copa');
+assert.ok(aoFor('rock').r>aoFor('rock2').r&&aoFor('rock').strength>=aoFor('palm').strength,
+ 'pedra grande ancora mais que palmeira');
+assert.ok(aoFor('fallen').rz<.5&&aoFor('bones').rz<1&&aoFor('tall').rz===1,
+ 'tronco caido/ossada com elipse comprido, arvore redonda');
+assert.ok(Math.abs(aoFor('tall',2).r-2*aoFor('tall').r)<1e-9,'raio escala com o solido');
+for(const k in AO_KIND){const a=aoFor(k);assert.ok(a.r>0&&a.strength>0&&a.strength<.7,k+' AO valido')}
+assert.ok(AO_QUALITY.low.cap<AO_QUALITY.med.cap&&AO_QUALITY.med.cap<AO_QUALITY.high.cap,
+ 'decalques de AO escalam por qualidade');
+assert.ok(AO_QUALITY.low.cap>=150&&AO_QUALITY.low.reach>=35,
+ 'Baixo mantem o minimo de contato (sem shadow map la)');
+assert.equal(terrainAO(10,10),1,'plano nao escurece');
+assert.ok(terrainAO(5,9)<.9&&terrainAO(5,9)>terrainAO(0,20),'vale escurece, fenda mais');
+assert.ok(terrainAO(-10,60)>=.55,'AO do terreno tem piso (sem buraco preto)');
+assert.ok(vertexAO(0,0)<vertexAO(2.2,0)&&vertexAO(2.2,0)<=1,'base da arvore/pedra mais escura');
+assert.ok(vertexAO(3,-1)<vertexAO(3,1),'face virada p/ baixo mais escura');
+assert.ok(vertexAO(.58,.8,.5)>vertexAO(0,.8,.5),'capim: base escura, ponta limpa');
+assert.ok(contactAO(0).opacity>contactAO(1).opacity&&contactAO(1).opacity>contactAO(3).opacity,
+ 'contato do dino some pulando');
+assert.ok(contactAO(2).spread>contactAO(0).spread,'contato espalha no ar');
+ok('AO: decalque de contato + vertice assado, escala por qualidade');
 console.log('cinema ok —',n,'verificações');

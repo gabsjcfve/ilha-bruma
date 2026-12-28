@@ -2,7 +2,7 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
-import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor} from './palette.js';
+import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO} from './palette.js';
 import {heightNormal} from './flora.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
@@ -119,11 +119,11 @@ let blobTex=null;
 function contactShadow(len){
  if(!blobTex){const c=document.createElement('canvas');c.width=c.height=128;
   const g=c.getContext('2d'),r=g.createRadialGradient(64,64,4,64,64,64);
-  r.addColorStop(0,'rgba(6,18,8,.85)');r.addColorStop(.55,'rgba(6,18,8,.45)');r.addColorStop(1,'rgba(6,18,8,0)');
+  r.addColorStop(0,'rgba(6,18,8,.9)');r.addColorStop(.45,'rgba(6,18,8,.55)');r.addColorStop(.75,'rgba(6,18,8,.22)');r.addColorStop(1,'rgba(6,18,8,0)');
   g.fillStyle=r;g.fillRect(0,0,128,128);blobTex=new T.CanvasTexture(c)}
  const blob=new T.Mesh(new T.CircleGeometry(len*.44,24).rotateX(-Math.PI/2),
-  new T.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.65,depthWrite:false}));
- blob.position.y=.04;blob.scale.set(.78,1,1.28);blob.renderOrder=1;return blob}
+  new T.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.8,depthWrite:false}));
+ blob.position.y=.04;blob.scale.set(.78,1,1.28);blob.renderOrder=2;return blob}
 export async function prepare(k,len){
 const base=await load(k),f=clone(base),warn=[],bones=[];
 const box=measure(f),size=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3()),mats=[];
@@ -175,7 +175,7 @@ const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
 const ground=H(o.position.x,o.position.z),air=jumpArc(e.jump,u.len,scale),visual=u.len*scale;
 o.position.y=ground+air;
-if(u.blob){const spread=1+Math.min(air,2)*.22;u.blob.material.opacity=.65/(1+air*1.4);u.blob.scale.set(.78*spread,1,1.28*spread)}
+if(u.blob){const ca=contactAO(air);u.blob.material.opacity=ca.opacity;u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);u.blob.position.y=(.045-air)/Math.max(scale,.2)}
 // pouso: poeira/respingo uma vez + agachamento residual curto
 if(u.wasJump>0&&!(e.jump>0)&&!jump){u.fx?.('land',o,e,u);u.landT=.16}
 u.wasJump=e.jump||0;u.landT=Math.max(0,u.landT-dt);
