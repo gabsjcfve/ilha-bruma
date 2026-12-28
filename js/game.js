@@ -19,6 +19,7 @@ import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
+import {stepSurface,stepBurst} from './palette.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -122,7 +123,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -148,23 +149,31 @@ C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
 const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}}
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
-d.o.userData.fx=(type,o,ent,u)=>{const wet=world.depth(o.position.x,o.position.z)>.08,sc=Math.max(.5,SP[k].len*.16);
+d.o.userData.fx=(type,o,ent,u)=>{const dep=world.depth(o.position.x,o.position.z),wet=dep>.08,sc=Math.max(.5,SP[k].len*.16);
 const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
+// cinema item 9: superficie da pisada decide poeira x lama x respingo
+const surf=stepSurface({depth:dep,biome:world.biome(x,z),wet:W?.wet||0});
+const groundFx=surf=='splash'?'splash':surf;
 const printSize=Math.max(.22,SP[k].len*.085*(ent.g?(.5+ent.g/100):1));
 const nearCam=Math.hypot(x-C.position.x,z-C.position.z)<75;
 if((type=='step'||type=='run')&&nearCam){u.printSide=(u.printSide||1)*-1;
 scenery?.stamp(x,z,ent.r,printSize,u.printSide,type=='run'?1.15:1)}
-if(type=='land'){particles.burst(x,gy,z,wet?'splash':'dust',sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
+if(type=='land'){particles.burst(x,gy,z,groundFx,sc*1.5,wet?22:16,-fx*u.v*.12,-fz*u.v*.12);
 if(nearCam){scenery?.stamp(x,z,ent.r,printSize*1.15,1,1.3);scenery?.stamp(x,z,ent.r,printSize*1.15,-1,1.3)}}
-else if(type=='takeoff')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
-else if(type=='skid')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.3,14,fx*1.6,fz*1.6);
-else if(type=='death')particles.burst(x,gy,z,wet?'splash':'dust',sc*1.8,20);
-else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,wet?'splash':'dust',sc*.9,8,fx*1.4,fz*1.4);
+else if(type=='takeoff')particles.burst(x,gy,z,groundFx,sc*1.2,wet?16:12,-fx*1.2,-fz*1.2);
+else if(type=='skid')particles.burst(x,gy,z,groundFx,sc*1.3,14,fx*1.6,fz*1.6);
+else if(type=='death')particles.burst(x,gy,z,groundFx,sc*1.8,20);
+else if(type=='bite')particles.burst(x+fx*SP[k].len*.42,gy+SP[k].len*.16,z+fz*SP[k].len*.42,groundFx,sc*.9,8,fx*1.4,fz*1.4);
 else if(type=='hit')particles.burst(x,gy+SP[k].len*.18,z,'hit',sc*1.1,12,-fx*1.2,-fz*1.2);
 else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k].len*.4,'leaf',sc,5);
 else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
-else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-fx*u.v*.15,-fz*u.v*.15);
-else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
+else if(type=='step'||type=='run'){if(!nearCam)return;
+// pisada com peso: especie x crescimento x velocidade (palette)
+const b=stepBurst({len:SP[k].len,growth:.42+(ent.g||0)*.0062,speed:u.v,
+run:type=='run',surface:surf});
+const y=surf=='splash'?world.level(x,z):gy;
+particles.burst(x-fx*sc*.6,y,z-fz*sc*.6,b.type,b.scale,b.count,
+-fx*u.v*.16,-fz*u.v*.16)}}}
 if(d.o.visible=show){const dep=world.depth(e.x,e.z),wetF=dep>.04?.85:Math.min(1,W.wet*.75+W.rain*.35);
 animate(d.o,e,dt,sc,H,wetF);
 // cinema item 7: borrao de reflexo na agua esticado p/ a camera
@@ -228,6 +237,12 @@ const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
 W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
+// cinema item 9: polen na luz + folhas caindo (arvore perto, cache 0,5 s)
+ambT-=dt;if(ambT<=0){ambT=.5;const t=world.nearby(p.x,p.z,20)
+.find(o=>['tall','tall2','ancient','small','palm','araucaria','swamp'].includes(o.kind));
+ambTree=t?[t.x,t.z]:null}
+particles.ambient(dt,{x:p.x,z:p.z,biome,day:atmoDay,wind:W.wind,H,
+nearTree:!!ambTree,tree:ambTree});
 {const qq=W.p[me],ev=eventInfo(W);
 if(qq){if(lastEvo===null)lastEvo=qq.evo||0;
 else if((qq.evo||0)>lastEvo){lastEvo=qq.evo;lastQc=qq.qc||0; // crescer: celebração maior

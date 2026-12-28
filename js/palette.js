@@ -302,3 +302,32 @@ return .16} // corpo: so um respiro de luz na borda
 // direto p/ o sol atraves da folha, <=0 = sol atras da camera (sem SSS)
 export function translucency(cosViewSun,thin=1){
 const c=clamp01(cosViewSun);return c*c*c*clamp01(thin)}
+// Cinema item 9 — particulas com peso e ambiente vivo (pool existente,
+// teto por qualidade): poeira/terra a cada pisada conforme especie,
+// crescimento e velocidade; respingo de lama correndo em lama/margem;
+// folhas caindo perto de arvores e polen/esporos flutuando na luz.
+// Nada tapa o caminho: emissao em anel ao redor, alfa baixo no polen.
+export const PARTICLES={low:{cap:240,rate:.45,pollen:2,leaf:1.5},
+med:{cap:480,rate:.75,pollen:5,leaf:4},high:{cap:900,rate:1,pollen:9,leaf:7}};
+// superficie da pisada: agua rasa respinga, lama/margem espirra lama,
+// resto levanta poeira (chuva molha o chao e vira lama leve)
+export function stepSurface({depth=0,biome='',wet=0}={}){
+if(depth>.08)return'splash';
+if(depth>.01||biome=='swamp'||biome=='river'||wet>.55)return'mud';
+return'dust'}
+// tamanho da rajada da pisada: peso (comprimento x crescimento) e
+// velocidade mandam; filhote andando quase nao levanta nada, gigante
+// correndo levanta nuvem — com teto p/ nao tapar o dinossauro
+export function stepBurst({len=3,growth=.6,speed=2,run=false,surface='dust'}={}){
+const weight=Math.max(.25,len*growth);
+const base=(run?4.5:2.2)+weight*.55+Math.max(0,speed-2)*.7;
+const count=Math.round(Math.min(run?16:10,base)*(surface=='splash'?1.15:1));
+return{type:surface,count,scale:Math.min(2.2,.45+weight*.16+(run?.25:0))}}
+// polen so com luz e fora de caverna/praia/serra; folha so com arvore perto
+export function ambientRates({biome='',day=0,nearTree=false,wind=.25}={},
+quality='med'){const q=PARTICLES[quality]||PARTICLES.med;
+const pollen=day>.35&&['clearing','forest','jungle','river','plain'].includes(biome)
+?q.pollen*(0.4+day*.6):0;
+const leaf=nearTree&&['forest','jungle','swamp','river','clearing'].includes(biome)
+?q.leaf*(0.5+Math.min(1,wind)):0;
+return{pollen,leaf}}

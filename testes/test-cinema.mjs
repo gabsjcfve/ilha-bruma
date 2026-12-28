@@ -1,8 +1,8 @@
-// Cinema itens 1-8 (branch visual-cinema): chão, normais/pegadas,
+// Cinema itens 1-9 (branch visual-cinema): chão, normais/pegadas,
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -154,4 +154,29 @@ assert.ok(SSS_ACCENT.length===6&&SSS_ACCENT.every(v=>v>0&&v<=1),'destaque por es
 assert.ok(SSS.low.leaf<SSS.med.leaf&&SSS.med.leaf<SSS.high.leaf,'SSS da folha escala por qualidade');
 assert.ok(SSS.low.dino>0&&SSS.low.dino<SSS.high.dino,'SSS do dino presente ate no Baixo, menor');
 ok('SSS: folha/crista/placas no contraluz, corpo contido, escala por qualidade');
+// item 9: particulas — pisada com peso, lama, polen e folhas
+assert.equal(stepSurface({depth:.3,biome:'river'}),'splash','agua rasa respinga');
+assert.equal(stepSurface({depth:.03,biome:'plain'}),'mud','margem rasa espirra lama');
+assert.equal(stepSurface({biome:'swamp'}),'mud','pantano e lama');
+assert.equal(stepSurface({biome:'plain',wet:.8}),'mud','chuva transforma terra em lama leve');
+assert.equal(stepSurface({biome:'plain',wet:.1}),'dust','planicie seca levanta poeira');
+const chick=stepBurst({len:2.2,growth:.45,speed:2});
+const giant=stepBurst({len:16,growth:1,speed:7,run:true});
+assert.ok(giant.count>chick.count*2&&giant.scale>chick.scale,'gigante correndo levanta muito mais que filhote');
+assert.ok(giant.count<=16&&chick.count>=2,'rajada com teto, sem tapar o dino');
+assert.ok(stepBurst({len:6,growth:.8,speed:6,run:true}).count>
+ stepBurst({len:6,growth:.8,speed:2}).count,'correr levanta mais que andar');
+assert.equal(stepBurst({surface:'mud'}).type,'mud','tipo da rajada segue a superficie');
+assert.ok(PARTICLES.low.cap<PARTICLES.med.cap&&PARTICLES.med.cap<PARTICLES.high.cap,
+ 'pool escala por qualidade');
+assert.ok(PARTICLES.low.rate<PARTICLES.high.rate,'taxa escala por qualidade');
+assert.ok(ambientRates({biome:'forest',day:.9,nearTree:true},'high').pollen>
+ ambientRates({biome:'forest',day:.9,nearTree:true},'low').pollen,'polen escala por qualidade');
+assert.equal(ambientRates({biome:'forest',day:.05,nearTree:true}).pollen,0,'sem polen a noite');
+assert.equal(ambientRates({biome:'cave',day:.9,nearTree:true}).pollen,0,'sem polen na caverna');
+assert.ok(ambientRates({biome:'jungle',day:.8,nearTree:true,wind:.8}).leaf>0,'folha cai perto de arvore');
+assert.equal(ambientRates({biome:'jungle',day:.8,nearTree:false}).leaf,0,'sem arvore, sem folha caindo');
+assert.ok(ambientRates({biome:'jungle',day:.8,nearTree:true,wind:1}).leaf>
+ ambientRates({biome:'jungle',day:.8,nearTree:true,wind:0}).leaf,'vento derruba mais folha');
+ok('particulas: pisada com peso, lama na margem, polen na luz, folha na arvore');
 console.log('cinema ok —',n,'verificações');

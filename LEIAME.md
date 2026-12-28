@@ -482,3 +482,22 @@ espécie/papel em js/palette.js (sssFor), escala por qualidade
 honesta: não há espalhamento real nem espessura medida — é ângulo +
 borda fina (fresnel invertido); folha grossa e fina acendem igual se o
 ângulo for o mesmo. Teste: node testes/test-cinema.mjs.
+
+## Cinema item 9 — partículas (branch visual-cinema)
+O pool único existente (Points, 240/480/900 por qualidade) ganha peso e
+ambiente: cada pisada (cadência da passada medida, item 4 das
+melhorias-2) levanta poeira/terra conforme espécie × crescimento ×
+velocidade (js/palette.js stepBurst — filhote andando quase nada,
+gigante correndo nuvem com teto, sem tapar o dinossauro), sai para
+trás e só perto da câmera; em lama, margem e chão encharcado a pisada
+espirra lama escura (também no pouso, derrapagem, queda e mordida), na
+água rasa respinga como antes. Ambiente vivo no mesmo pool: pólen/
+esporos dourados flutuando e balançando na luz (clareira/floresta/
+mata/margem/planície, só de dia, anel de 4–15 m ao redor, alfa baixo)
+e folhas verdes caindo e balançando perto de árvores (mais com vento,
+nascem na copa). Taxas por qualidade em PARTICLES/ambientRates; alfa
+por partícula (pólen discreto, lama presente) e entrada/saída suave.
+Limitação: partícula continua sendo ponto redondo macio — folha caindo
+não tem forma de folha nem gira, só balança; e o pólen não concentra
+nos feixes de luz, flutua no ar ao redor. Teste:
+node testes/test-cinema.mjs.
