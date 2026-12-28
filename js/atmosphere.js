@@ -1,7 +1,7 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
-import {skyEnv,envStops,SHADOW,shadowTexel} from './palette.js';
+import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha} from './palette.js';
 
 const C=h=>new T.Color(h);
 
@@ -43,9 +43,43 @@ const rain=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xbcd0e0,transpa
 // folhas caindo, vaga-lumes, bruma baixa e spray da cachoeira
 const leaves=points(160,{size:.28,color:0xc9b84a,opacity:.9,alphaTest:.3}),flies=points(60,{size:.3,color:0xd8ff80,blending:T.AdditiveBlending});
 const mist=points(70,{size:22,color:0xc4cfc6,opacity:.13}),spray=points(60,{size:3.2,color:0xffffff,opacity:.35});
-// feixes de luz atravessando a copa
-const rayMat=new T.MeshBasicMaterial({color:0xffe6a8,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,map:soft,fog:false});
-const rays=Array.from({length:9},(_,i)=>{const m=new T.Mesh(new T.PlaneGeometry(2.2+i%3,26).translate(0,11,0),rayMat);scene.add(m);return m});
+// Cinema item 10: luz volumetrica falsa — planos aditivos suaves
+// alinhados ao sol, ancorados em arvores reais perto do jogador.
+// Shader desvanece bordas e base (nunca tapa caminho/dino), profundidade
+// ligada (tronco na frente oculta o feixe). Sem pos-processamento:
+// 0/7/11 planos de 2 triangulos por qualidade.
+const beamGeo=new T.PlaneGeometry(1,1).translate(0,.5,0);
+const beamVert='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const beamFrag=`uniform vec3 uCol;uniform float uA,uTime,uPhase;varying vec2 vUv;
+void main(){float side=pow(sin(3.14159*vUv.x),3.);
+float vert=smoothstep(0.,.3,vUv.y)*(.45+.55*vUv.y)*(1.-smoothstep(.88,1.,vUv.y)*.55);
+float bands=.86+.14*sin(vUv.y*11.-uTime*.35+uPhase*17.);
+float a=uA*side*vert*bands;if(a<.002)discard;gl_FragColor=vec4(uCol,a);
+#include <colorspace_fragment>}`;
+const beams=Array.from({length:BEAMS.high.count},(_,i)=>{
+const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+blending:T.AdditiveBlending,side:T.DoubleSide,fog:false,
+vertexShader:beamVert,fragmentShader:beamFrag,
+uniforms:{uCol:{value:new T.Color(0xffe6a8)},uA:{value:0},
+uTime:uni.time,uPhase:{value:i*.37}}});
+const m=new T.Mesh(beamGeo,mat);m.visible=false;m.renderOrder=2;
+m.frustumCulled=false;m.userData.anchor=null;scene.add(m);return m});
+let beamName='med',beamAt={x:1e9,z:1e9};
+const TREE_KIND=['tall','tall2','ancient','small','palm','araucaria','swamp'];
+function refillBeams(p){
+const q=BEAMS[beamName]||BEAMS.med;beamAt={x:p.x,z:p.z};
+const cand=world.nearby(p.x,p.z,q.reach||42)
+.filter(o=>TREE_KIND.includes(o.kind))
+.map(o=>({o,d:Math.hypot(o.x-p.x,o.z-p.z),h:hash(Math.round(o.x*3),Math.round(o.z*3),77)}))
+.filter(c=>c.d>13&&c.d<(q.reach||42))
+.sort((a,b)=>a.h-b.h);
+const picked=[];
+for(const c of cand){if(picked.length>=q.count)break;
+if(picked.some(k=>Math.hypot(k.o.x-c.o.x,k.o.z-c.o.z)<10))continue;
+picked.push(c)}
+beams.forEach((m,i)=>{const c=picked[i];
+m.userData.anchor=c?{x:c.o.x,z:c.o.z,s:c.o.s||1,kind:c.o.kind,h:c.h}:null;
+if(!c)m.visible=false})}
 
 // ambiente de luz procedural: o gradiente do ceu + mancha do sol pintados
 // num canvas equirretangular 128x64 viram envMap leve (scenery.js) — sem
@@ -74,9 +108,9 @@ g.fillStyle=rg;for(const du of[-128,0,128]){g.save();g.translate(du,0);
 g.fillRect(u-r,vv-r,r*2,r*2);g.restore()}}
 envTex.needsUpdate=true}
 let q={drops:800,motes:90,shadow:1024,rays:true,view:270},lastBolt=null,cave=0,T0=0;
-const _sc=new T.Vector3(),_sr=new T.Vector3(),_su=new T.Vector3(),_sy=new T.Vector3(0,1,0),_sz=new T.Vector3(0,0,1);
+const _sc=new T.Vector3(),_sr=new T.Vector3(),_su=new T.Vector3(),_sy=new T.Vector3(0,1,0),_sz=new T.Vector3(0,0,1),_bm=new T.Matrix4();
 let shadowCfg=SHADOW.med;
-function setQuality(quality,renderer,name='med'){q=quality;shadowCfg=SHADOW[name]||SHADOW.med;
+function setQuality(quality,renderer,name='med'){q=quality;beamName=name;beamAt={x:1e9,z:1e9};shadowCfg=SHADOW[name]||SHADOW.med;
 sun.castShadow=!!shadowCfg.map;renderer.shadowMap.enabled=!!shadowCfg.map;
 if(shadowCfg.map){sun.shadow.mapSize.set(shadowCfg.map,shadowCfg.map);
 const s=shadowCfg.extent;
@@ -143,8 +177,37 @@ fill(flies,!moon||rn>.1||!(wooded||biome=='river')?0:Math.round(q.motes*.6),i=>{
 mist.material.color.copy(fog.color).lerp(C(0xffffff),.18*day);
 fill(mist,cave>.5?0:Math.round((biome=='swamp'?70:dawn>.1||fg>.3?45:biome=='river'?24:0)*(q.motes>50?1:.5)),i=>{const x=wrap(hash(i,2,6)*150+T0*(.5+wind),cx,150),z=wrap(hash(i,3,6)*150,cz,150);return[x,Math.max(world.H(x,z),world.level(x,z))+1.4+hash(i,4,6)*2,z]});
 fill(spray,Math.hypot(p.x+140,p.z+120)<200?60:0,i=>{const t=(T0*(.5+hash(i,1,8))+hash(i,2,8))%1,an=hash(i,3,8)*6.28;return[-139+Math.cos(an)*t*6,17.5+Math.sin(t*3.14)*4*hash(i,4,8),-119+Math.sin(an)*t*6]});
-// feixes de luz
-const beam=q.rays&&wooded&&!moon?day*(1-cl)*(.028+dusk*.045):0;rayMat.opacity=beam;
-rays.forEach((m,i)=>{const x=wrap(hash(i,1,12)*70,cx,70),z=wrap(hash(i,2,12)*70,cz,70);m.visible=beam>.005&&Math.hypot(x-cx,z-cz)>8;m.position.set(x,world.H(x,z),z);m.rotation.set(0,Math.atan2(cx-x,cz-z),-Math.atan2(dir.x,Math.max(.35,dir.y))*.8,'YXZ')});
+// feixes volumetricos falsos (item 10): forca por horario/clima/bioma
+const beamS=beamStrength({time:W.time,cloud:cl,rain:rn,biome,quality:beamName,cave});
+if(beamS>.01&&Math.hypot(p.x-beamAt.x,p.z-beamAt.z)>7)refillBeams(p);
+const beamCol=C(env.sun).lerp(C(0xfff6e0),.35);
+for(const m of beams){const a=m.userData.anchor;
+if(beamS<=.01||!a){m.visible=false;continue}
+// pe do feixe: ao lado do tronco, do lado oposto ao sol (luz que pousa)
+const sh=Math.hypot(dir.x,dir.z)||1,off=1.6+a.h*2.6;
+const bx=a.x-dir.x/sh*off,bz=a.z-dir.z/sh*off,by=world.H(bx,bz);
+const dc=Math.hypot(bx-cx,bz-cz);
+// sol baixo: o plano inclinado passa por cima da camera e enche a tela;
+// desvanece pela distancia da camera ao segmento inteiro do feixe
+const canopy0=(a.kind=='ancient'?15:a.kind=='small'||a.kind=='palm'?8.5:12)*a.s;
+const len0=Math.max(11,Math.min(22,canopy0/Math.max(.32,dir.y)));
+const tt=Math.max(0,Math.min(len0,(cx-bx)*dir.x+(cy-by)*dir.y+(cz-bz)*dir.z));
+const dseg=Math.hypot(cx-(bx+dir.x*tt),cy-(by+dir.y*tt),cz-(bz+dir.z*tt));
+const fade=Math.min(1,Math.max(0,(dc-10)/9))*Math.min(1,Math.max(0,(58-dc)/16))
+*Math.min(1,Math.max(0,(dseg-2.5)/3.5));
+const flick=.84+.16*Math.sin(T0*(.4+wind*.5)+a.h*39);
+const alpha=beamAlpha(beamS)*fade*flick*(.5+a.h*.45);
+if(alpha<.004){m.visible=false;continue}
+m.visible=true;m.material.uniforms.uA.value=alpha;
+m.material.uniforms.uCol.value.copy(beamCol);
+// eixo do plano = direcao do sol; normal o mais p/ a camera possivel
+const Y=_sc.copy(dir).normalize();
+const Z=_sr.set(cx-bx,cy-by,cz-bz).normalize();
+Z.addScaledVector(Y,-Z.dot(Y));
+if(Z.lengthSq()<.01)Z.set(0,0,1);Z.normalize();
+const X=_su.crossVectors(Y,Z).normalize();
+m.quaternion.setFromRotationMatrix(_bm.makeBasis(X,Y,Z));
+const len=len0;
+m.position.set(bx,by,bz);m.scale.set(1+a.h*1.3,len,1)}
 return{day,cave}}
-return{update,setQuality}}
+return{update,setQuality,beams:()=>beams.filter(m=>m.visible).length}}

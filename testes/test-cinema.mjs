@@ -1,8 +1,8 @@
-// Cinema itens 1-9 (branch visual-cinema): chão, normais/pegadas,
+// Cinema itens 1-12 (branch visual-cinema): chão, normais/pegadas,
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -179,4 +179,21 @@ assert.equal(ambientRates({biome:'jungle',day:.8,nearTree:false}).leaf,0,'sem ar
 assert.ok(ambientRates({biome:'jungle',day:.8,nearTree:true,wind:1}).leaf>
  ambientRates({biome:'jungle',day:.8,nearTree:true,wind:0}).leaf,'vento derruba mais folha');
 ok('particulas: pisada com peso, lama na margem, polen na luz, folha na arvore');
+// item 10: luz volumetrica falsa — dourado forte, nublado/chuva/noite some
+const beamGold=beamStrength({time:.715,cloud:.15,biome:'jungle',quality:'high'});
+assert.ok(beamGold>.75,'feixe forte na mata na hora de ouro');
+assert.ok(beamGold>beamStrength({time:.5,cloud:.15,biome:'jungle',quality:'high'})*2,
+ 'meio-dia bem mais fraco que o fim de tarde');
+assert.ok(beamStrength({time:.715,cloud:.95,biome:'jungle',quality:'high'})<.03,
+ 'nublado mata o feixe');
+assert.ok(beamStrength({time:.715,cloud:.6,rain:.9,biome:'jungle',quality:'high'})<.03,
+ 'chuva mata o feixe');
+assert.equal(beamStrength({time:0,biome:'jungle',quality:'high'}),0,'sem feixe a noite');
+assert.equal(beamStrength({time:.715,biome:'jungle',quality:'low'}),0,'Baixo sem feixes');
+assert.equal(beamStrength({time:.715,biome:'cave',quality:'high'}),0,'sem feixe na caverna');
+assert.ok(beamStrength({time:.715,cloud:.15,biome:'plain',quality:'high'})<beamGold*.5,
+ 'clareira/planicie sem copa = feixe fraco');
+assert.ok(BEAMS.low.count===0&&BEAMS.med.count<BEAMS.high.count,'feixes escalam por qualidade');
+assert.ok(beamAlpha(beamGold)<=.03&&beamAlpha(0)===0,'alfa com teto: nao tapa caminho/dino');
+ok('volumetrica falsa: planos aditivos no sol, dourado forte, some no mau tempo');
 console.log('cinema ok —',n,'verificações');

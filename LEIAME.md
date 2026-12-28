@@ -501,3 +501,22 @@ Limitação: partícula continua sendo ponto redondo macio — folha caindo
 não tem forma de folha nem gira, só balança; e o pólen não concentra
 nos feixes de luz, flutua no ar ao redor. Teste:
 node testes/test-cinema.mjs.
+
+## Cinema item 10 — luz volumétrica falsa (branch visual-cinema)
+Os feixes antigos (9 planos com textura radial, quase invisíveis) viram
+luz volumétrica falsa de verdade no desenho: planos aditivos com
+shader próprio (bordas e base desvanecidas, bandas suaves respirando
+com o vento), eixo alinhado à direção do sol e normal virada para a
+câmera, ancorados em árvores reais perto do jogador (pé do feixe ao
+lado do tronco, do lado oposto ao sol; recarrega ao andar 7 m).
+Força em js/palette.js (BEAMS/beamStrength): forte na hora de ouro e
+no amanhecer dentro da mata/floresta, fraco ao meio-dia e em
+clareira/planície, some com nublado, chuva, noite e caverna; cor do
+sol do horário (dourado no fim de tarde). Só Médio (7 feixes) e Alto
+(11), Baixo desligado; alfa com teto baixo (0,03/plano, calibrado em captura: planos se
+somam no contraluz) e profundidade ligada para
+nunca tapar caminho nem dinossauro. Sem pós-processamento: no máximo
+11 planos de 2 triângulos. Aproximação honesta: não há espalhamento
+calculado nem poeira dentro do feixe — é um plano macio por árvore;
+de lado ele some (normal virada) e não projeta mancha de luz no chão
+além da sombra real já existente. Teste: node testes/test-cinema.mjs.

@@ -331,3 +331,26 @@ const pollen=day>.35&&['clearing','forest','jungle','river','plain'].includes(bi
 const leaf=nearTree&&['forest','jungle','swamp','river','clearing'].includes(biome)
 ?q.leaf*(0.5+Math.min(1,wind)):0;
 return{pollen,leaf}}
+// Cinema item 10 — luz volumétrica FALSA: raios de sol atravessando a
+// copa e a névoa sem pós-processamento. Planos aditivos suaves alinhados
+// à direção do sol, ancorados em árvores reais (atmosphere.js), com
+// bordas e base desvanecidas no shader para nunca tapar caminho nem
+// dinossauro. Forte na hora de ouro, fraco ao meio-dia, some com
+// nublado/chuva/noite/caverna. Baixo desligado (custo zero lá).
+export const BEAMS={low:{count:0,strength:0,reach:0},
+med:{count:7,strength:.8,reach:42},high:{count:11,strength:1,reach:52}};
+const BEAM_BIOME={jungle:1,forest:.9,swamp:.75,river:.55,clearing:.35,
+plain:.25,mountain:.3,rocky:.25,beach:.15,cave:0,sea:0};
+// força 0..~1.1 do feixe: horário (dourado manda), clima e bioma
+export function beamStrength({time=.5,cloud=0,rain=0,biome='forest',
+quality='med',cave=0}={}){
+const q=BEAMS[quality]||BEAMS.med;if(!q.count||cave>.5)return 0;
+const env=skyEnv(time,cloud,rain);if(env.moon||env.day<.12)return 0;
+const hour=.32+.95*env.golden+.35*env.dusk;
+const sky=Math.pow(1-clamp01(cloud),1.6)*Math.pow(1-clamp01(rain),1.5);
+return Math.min(1.1,env.day*hour*sky*(BEAM_BIOME[biome]??0)*q.strength*(1-cave))}
+// alfa final do plano (aditivo): teto baixo de propósito — feixe é luz
+// no ar, não parede; vários planos se somam no contraluz, então nem no
+// melhor caso um plano passa de ~0,03 (medido em captura, item 10:
+// 0,04+ ainda virava coluna sólida no contraluz da mata)
+export const beamAlpha=s=>Math.min(.03,Math.max(0,s)*.03);
