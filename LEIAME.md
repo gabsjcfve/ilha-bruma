@@ -399,3 +399,25 @@ honesta: não é oclusão calculada da geometria vizinha (não escurece, por
 exemplo, o canto entre duas pedras encostadas nem o lado de um tronco
 virado para uma parede); é contato + vale + base, que é onde o olho lê
 "assentado". Teste: node testes/test-cinema.mjs.
+
+## Cinema item 5 — céu HDRI procedural de fim de tarde (branch visual-cinema)
+Sem arquivo HDRI externo: o céu é gradiente de três faixas (zênite/faixa
+média/horizonte + rebote do chão abaixo do horizonte, js/palette.js SKY/
+skyAt) com sol (disco, halo e espalhamento dourado no azimute perto do
+horizonte), nuvens procedurais com borda dourada voltada ao sol e barriga
+mais escura, e cirros finos esticados perto do horizonte. O fim de tarde
+(≈16h30–18h, goldenAt com pico ~17h10; amanhecer idem) é o momento de
+ouro — horizonte e sol esquentam, névoa ganha tom quente — sem travar o
+jogo nele: amanhecer/meio-dia/pôr do sol/noite (lua/estrelas) e climas
+(nublado acinzenta e mata o dourado, chuva escurece) seguem o ciclo e o
+estado oficial. O mesmo gradiente + mancha do sol no azimute certo são
+pintados num canvas equirretangular 128×64 (envStops) que vira envMap
+leve de chão/vegetação/pedra (intensidade por qualidade, ENV_INTENSITY
+0,16/0,28/0,36) e alimenta as cores do hemisfério (céu/chão, rebote
+quente ao entardecer); repinta só quando o balde horário/nuvem/chuva muda
+(~1,7 s de jogo), custo por quadro zero. Água/poças já refletiam uni.sky
+e acompanham o novo gradiente. Aproximação honesta: o envMap é um
+gradiente com mancha de sol, não um HDRI capturado — não há reflexo de
+árvores/montanhas no ambiente, e o dinossauro não recebe envMap (pele
+segue com sol + hemisfério + rim, para não virar espelho do céu).
+Teste: node testes/test-cinema.mjs.

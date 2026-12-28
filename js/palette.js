@@ -31,16 +31,18 @@ export const speciesPaint=(k,name)=>{const st=SPECIES_STYLE[k],role=materialRole
  return{role,color:role=='black'?0x17110c:st[role]}};
 // céu por horário: noite legível, amanhecer rosado, meio-dia azul vivo, pôr do sol laranja/roxo
 export const SKY={
-night:{zen:0x14264d,hor:0x2c4066},dawn:{zen:0x5a6fb8,hor:0xffb37a},
-day:{zen:0x2f7fd0,hor:0xbfe6f2},dusk:{zen:0x5a4a9e,hor:0xff9a4d}};
+night:{zen:0x14264d,mid:0x1d3260,hor:0x2c4066,ground:0x16241a},
+dawn:{zen:0x5a6fb8,mid:0xd98a8a,hor:0xffb37a,ground:0x5a4a34},
+day:{zen:0x2f7fd0,mid:0x6fb6e8,hor:0xbfe6f2,ground:0x4a6a34},
+dusk:{zen:0x4a4a96,mid:0xc65a7a,hor:0xffa347,ground:0x5a4630}};
 export function mixHex(a,b,t){const m=(s)=>(a>>s&255)+(((b>>s&255)-(a>>s&255))*t);
 return (Math.round(m(16))<<16)|(Math.round(m(8))<<8)|Math.round(m(0))}
 // time: 0..1 (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol)
 export function skyAt(time){const t=((time%1)+1)%1;
-const keys=[[0,'night'],[.19,'night'],[.25,'dawn'],[.34,'day'],[.66,'day'],[.75,'dusk'],[.83,'night'],[1,'night']];
+const keys=[[0,'night'],[.19,'night'],[.255,'dawn'],[.33,'day'],[.63,'day'],[.735,'dusk'],[.82,'night'],[1,'night']];
 for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const[t0,a]=keys[i-1],[t1,b]=keys[i],k=t1>t0?(t-t0)/(t1-t0):0;
-return{zen:mixHex(SKY[a].zen,SKY[b].zen,k),hor:mixHex(SKY[a].hor,SKY[b].hor,k)}}
-return{zen:SKY.night.zen,hor:SKY.night.hor}}
+const o={};for(const f of['zen','mid','hor','ground'])o[f]=mixHex(SKY[a][f],SKY[b][f],k);return o}
+return{...SKY.night}}
 export const saturation=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
 return mx? (mx-mn)/mx:0};
 // Vegetação baixa modelada (melhorias-2 item 2): teto de altura local por
@@ -203,3 +205,33 @@ return g*(.8+.2*clamp01((ny+.7)/1.2))}
 // contato do dinossauro: no chão firme e escuro; pulando, espalha e some
 export function contactAO(air){const a=Math.max(0,air);
 return{opacity:.8/(1+a*1.15),spread:1+Math.min(a,2.5)*.3}}
+// Cinema item 5 — céu "HDRI" procedural de fim de tarde (sem arquivo
+// externo): gradiente dourado + sol + nuvens no shader (atmosphere.js) e
+// o mesmo gradiente pintado num canvas equirretangular pequeno que vira
+// envMap leve (chão/vegetação/pedra) + cores do hemisfério. Respeita o
+// ciclo inteiro: o fim de tarde é o momento de ouro, não uma trava.
+// skyEnv aplica nuvem/chuva sobre skyAt e devolve também sol e força do
+// ambiente; tudo puro/testável, repintado só quando o horário muda.
+export const ENV_INTENSITY={low:.16,med:.28,high:.36};
+export function goldenAt(time){const t=((time%1)+1)%1;
+const d=Math.min(Math.abs(t-.715),Math.abs(t-.285));
+return clamp01(1-d/.075)}
+export function skyEnv(time,cloud=0,rain=0){
+const t=((time%1)+1)%1,elev=Math.sin((t-.25)*6.2832);
+const day=clamp01((elev+.08)/.35),dayS=day*day*(3-2*day);
+const dusk=clamp01(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
+const c=skyAt(t),grey=0x8a97a3,dark=1-rain*.4;
+const adj=(hex,k)=>{const m=mixHex(hex,grey,cloud*k*dayS);
+const r=Math.round((m>>16&255)*dark),g=Math.round((m>>8&255)*dark),b=Math.round((m&255)*dark);
+return(r<<16)|(g<<8)|b};
+const moon=elev<-.05;
+return{zen:adj(c.zen,.65),mid:adj(c.mid,.68),hor:adj(c.hor,.7),
+ground:adj(c.ground,.35),
+sun:moon?0x8fa8d8:mixHex(0xfff0d0,0xff8a38,Math.max(dusk*.85,goldenAt(t)*.55)),
+sunI:moon?.3*clamp01(-elev*3):dayS*(1-cloud*.8),
+hemiSky:mixHex(adj(c.zen,.65),adj(c.hor,.7),.4),
+golden:goldenAt(t)*(1-cloud*.75),day:dayS,dusk,moon}}
+// paradas do gradiente equirretangular (v: 0 topo/zênite, .5 horizonte,
+// 1 chão) p/ pintar o canvas do envMap — mesma paleta do céu visível
+export function envStops(time,cloud=0,rain=0){const e=skyEnv(time,cloud,rain);
+return[[0,e.zen],[.3,e.mid],[.47,e.hor],[.53,e.ground],[1,e.ground]]}

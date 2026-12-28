@@ -26,7 +26,7 @@ const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
 const R=new T.WebGLRenderer({antialias:localStorage['bruma-q']!='low',powerPreference:'high-performance'});document.body.prepend(R.domElement);
 R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.18;R.shadowMap.type=T.PCFSoftShadowMap; // sombra suave (melhorias-2 item 1)
 const S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.5,1400);
-const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{value:0},haze:{value:0},light:{value:1},sky:{value:new T.Color()},sunCol:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},fogColor:{value:new T.Color()},fogNear:{value:30},fogFar:{value:200}};
+const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{value:0},haze:{value:0},light:{value:1},sky:{value:new T.Color()},sunCol:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},fogColor:{value:new T.Color()},fogNear:{value:30},fogFar:{value:200},env:{value:null}};
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};

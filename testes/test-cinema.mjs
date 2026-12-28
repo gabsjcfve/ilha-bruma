@@ -2,7 +2,7 @@
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -86,4 +86,27 @@ assert.ok(contactAO(0).opacity>contactAO(1).opacity&&contactAO(1).opacity>contac
  'contato do dino some pulando');
 assert.ok(contactAO(2).spread>contactAO(0).spread,'contato espalha no ar');
 ok('AO: decalque de contato + vertice assado, escala por qualidade');
+
+// item 5: ceu HDRI procedural — fim de tarde dourado sem travar o ciclo
+const warm=h=>(h>>16&255)-(h&255), lum=h=>((h>>16&255)*.3+(h>>8&255)*.59+(h&255)*.11);
+const gold=skyEnv(.715,.15,0),noonE=skyEnv(.5,.15,0),nightE=skyEnv(0,.15,0),
+dawnE=skyEnv(.27,.15,0),rainE=skyEnv(.5,.9,.8);
+assert.ok(warm(gold.hor)>90&&warm(gold.hor)>warm(noonE.hor)+60,'horizonte dourado no fim de tarde');
+assert.ok(warm(gold.sun)>warm(noonE.sun)+40,'sol esquenta na hora de ouro');
+assert.ok(goldenAt(.715)>.9&&goldenAt(.5)===0&&goldenAt(0)===0,'hora de ouro so no fim/começo do dia');
+assert.ok((noonE.zen&255)>(noonE.zen>>16&255)&&lum(noonE.hor)>lum(gold.hor),'meio-dia segue azul e claro');
+assert.ok(lum(nightE.zen)>15&&nightE.moon&&nightE.sunI<gold.sunI,'noite legivel com lua, sem sol');
+assert.ok(warm(dawnE.hor)>40,'amanhecer tambem esquenta');
+assert.ok(lum(rainE.hor)<lum(noonE.hor)&&Math.abs(warm(rainE.hor))<Math.abs(warm(gold.hor)),
+ 'chuva/nuvem acinzenta e escurece o ceu');
+assert.ok(skyEnv(.715,.95,0).golden<gold.golden*.4,'nublado mata o dourado');
+const stops=envStops(.715,.15,0);
+assert.equal(stops.length,5);assert.equal(stops[0][0],0);assert.equal(stops[4][0],1);
+assert.ok(stops.every((s,i)=>i===0||s[0]>stops[i-1][0]),'paradas do gradiente ordenadas');
+assert.equal(stops[2][1],gold.hor,'horizonte do envMap = horizonte do ceu');
+assert.ok(warm(gold.ground)>warm(noonE.ground),'rebote do chao esquenta no fim de tarde');
+assert.ok(ENV_INTENSITY.low<ENV_INTENSITY.med&&ENV_INTENSITY.med<ENV_INTENSITY.high,
+ 'envMap escala por qualidade');
+assert.ok(skyAt(.5).mid&&skyAt(.5).ground,'ceu tem faixa media e chao');
+ok('ceu procedural: gradiente dourado + envMap, ciclo/clima respeitados');
 console.log('cinema ok —',n,'verificações');

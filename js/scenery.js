@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -270,6 +270,10 @@ function patch(i,j,step){const k=i+','+j;let p=patches.get(k);if(!p||p.step!==st
 // ---------- cavernas ----------
 const rockMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail,normalMap:groundNormal});
 rockMat.normalScale.setScalar(.85);
+// envMap procedural do ceu (cinema item 5): ambiente de luz barato no
+// chao/vegetacao/pedra; intensidade por qualidade em setQuality
+const envMats=[[vegMat,.8],[ground,1],[rockMat,.9]];
+if(uni.env?.value)for(const[m,k]of envMats){m.envMap=uni.env.value;m.envMapIntensity=ENV_INTENSITY.med*k}
 for(const c of world.caves){const P=[],C=[],U=[],I=[],A=14,S=Math.ceil(c.len/3),base=new T.Color(0x6a6257),lx=-c.dz,lz=c.dx;
 const ring=(s,scale,lift)=>{const start=P.length/3;for(let a=0;a<=A;a++){const t=a/A*Math.PI,bump=1+(hash(Math.round(s*3),a,17)-.5)*.34,side=Math.cos(t)*(c.w+2.6)*bump*scale,up=Math.sin(t)*9.5*bump*scale-.6+lift;
 P.push(c.x+c.dx*s+lx*side,c.floor+up,c.z+c.dz*s+lz*side);col.copy(base).offsetHSL(0,0,(hash(a,Math.round(s),3)-.5)*.1);
@@ -423,6 +427,7 @@ setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
 setNormal(rockMat,groundNormal,.85,k);
 printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
 aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
+for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
 printHead%=printCap;
 for(let i=printCap;i<PRINT.cap.high;i++)printFade.setX(i,0);
 printFade.needsUpdate=true}
