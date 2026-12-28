@@ -42,7 +42,7 @@ const MAXD=1600,rg=new T.BufferGeometry().setAttribute('position',new T.BufferAt
 const rain=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xbcd0e0,transparent:true,opacity:.45,depthWrite:false}));rain.frustumCulled=false;scene.add(rain);
 // folhas caindo, vaga-lumes, bruma baixa e spray da cachoeira
 const leaves=points(160,{size:.28,color:0xc9b84a,opacity:.9,alphaTest:.3}),flies=points(60,{size:.3,color:0xd8ff80,blending:T.AdditiveBlending});
-const mist=points(70,{size:22,color:0xc4cfc6,opacity:.13}),spray=points(60,{size:3.2,color:0xffffff,opacity:.35});
+const mist=points(70,{size:15,color:0xc4cfc6,opacity:.09}),spray=points(60,{size:3.2,color:0xffffff,opacity:.35});
 // Cinema item 10: luz volumetrica falsa — planos aditivos suaves
 // alinhados ao sol, ancorados em arvores reais perto do jogador.
 // Shader desvanece bordas e base (nunca tapa caminho/dino), profundidade

@@ -25,7 +25,8 @@ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:t
 uniforms:{uStretch:{value:0}},
 vertexShader:`attribute float aSize,aAlpha;attribute vec3 aVel;
 uniform float uStretch;varying float vA;varying vec3 vC;varying vec2 vDir;varying float vS;
-void main(){vA=aAlpha;vC=color;vec4 mv=modelViewMatrix*vec4(position,1.);
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);
+vA=aAlpha*smoothstep(1.2,3.5,-mv.z);vC=color; // colado na camera some (sem borrao gigante)
 vec2 vv=(modelViewMatrix*vec4(aVel,0.)).xy;float sp=length(vv);
 vDir=sp>.01?vv/sp:vec2(1.,0.);vS=uStretch*clamp(sp/5.,0.,1.);
 gl_PointSize=aSize*240./max(1.,-mv.z)*(1.+vS*1.1);gl_Position=projectionMatrix*mv;}`,
