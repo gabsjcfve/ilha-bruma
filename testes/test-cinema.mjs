@@ -2,7 +2,7 @@
 // pegadas e rugosidade — lógica pura (palette.js), sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -47,4 +47,19 @@ assert.ok(NORMAL_SCALE.med>0&&NORMAL_SCALE.high>NORMAL_SCALE.med,'normal cresce 
 assert.ok(PRINT.cap.low<PRINT.cap.med&&PRINT.cap.med<PRINT.cap.high,'pool de pegadas escala');
 assert.ok(PRINT.life.low<PRINT.life.high,'pegada vive mais no Alto');
 ok('pegadas na lama/areia molhada + normais por qualidade');
+// item 3: rugosidade — molhado brilha, seco fosco, sem plastico
+assert.ok(SURFACE.water<SURFACE.mud&&SURFACE.mud<SURFACE.groundWet,'agua < lama < chao molhado');
+assert.ok(SURFACE.groundDry>.9&&SURFACE.bark>.9&&SURFACE.rockDry>.85,'chao/tronco/pedra secos foscos');
+assert.ok(SURFACE.claw<SURFACE.dinoAccent&&SURFACE.dinoAccent<SURFACE.dinoBody,
+ 'garra brilha mais que placa, placa mais que corpo');
+assert.ok(SURFACE.eye<SURFACE.claw,'olho e o mais brilhante');
+for(const role of['ground','mud','bark','leaf','rock','body','light','accent','black'])
+ assert.ok(roughnessFor(role,1)<roughnessFor(role,0),role+' molhado menos rugoso');
+assert.ok(roughnessFor('body',0)>.55,'pele seca nao e plastico');
+assert.ok(roughnessFor('body',1)<.45,'pele molhada brilha');
+assert.ok(shininessFor(.3)>shininessFor(.6)&&shininessFor(.6)>shininessFor(.95),
+ 'shininess cai com a rugosidade');
+assert.ok(specFor('body',1)>specFor('body',0),'brilho da pele sobe molhada');
+assert.ok(specFor('black',0)>specFor('body',0),'garra/olho brilham secos');
+ok('rugosidade: lama/agua/pele umida brilham, seco fosco, garra com brilho');
 console.log('cinema ok —',n,'verificações');

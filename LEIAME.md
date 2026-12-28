@@ -360,3 +360,19 @@ seca e água funda não marcam), carimbadas no passo/corrida/pouso
 existentes, inclinadas pelo relevo e sumindo em 8–16 s. Normal escala
 por qualidade: Baixo nem amostra (normalMap sai do material).
 Teste: node testes/test-cinema.mjs.
+
+## Cinema item 3 — rugosidade (branch visual-cinema)
+Rugosidade por superfície em js/palette.js (SURFACE/roughnessFor, puro/
+testável): lama molhada, poça, areia molhada e pele úmida brilham;
+pedra seca, tronco, folha e chão seco foscos; garra/olho com brilho
+leve, placa/crista no meio. No terreno, o shader calcula o molhado
+(lama do item 1 + poça + chuva na terra batida) e soma especular do sol
++ reflexo de céu por fresnel (envMap leve procedural, sem textura de
+ambiente); na vegetação/pedra/osso, especular mascarado pelo tile do
+atlas e pela saturação (pedra cinza molhada brilha, casca molhada
+acetina, folha molhada ganha sheen, tudo seco fosco); nos dinossauros,
+shininess/especular do Phong saem da rugosidade do papel e sobem suave
+quando o bicho está na água ou na chuva (js/models.js + js/game.js),
+voltando a fosco ao secar. Água já tinha fresnel/brilho do sol e segue
+como a superfície menos rugosa. Sem pós-processamento nem draw call novo.
+Teste: node testes/test-cinema.mjs.

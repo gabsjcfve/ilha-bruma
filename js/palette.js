@@ -150,3 +150,27 @@ export function printStrength(biome,{depth=0,wet=0,trail=0}={}){
  if(trail)s=Math.max(s,.5+wet*.4);
  if(depth>.02)s=Math.max(s,.9); // lama rasa / areia submersa
  return clamp01(s)}
+// Cinema item 3 — rugosidade por superfície (0 = espelho, 1 = fosco).
+// Lama molhada/água/pele úmida brilham; pedra seca/tronco/poeira foscos;
+// garra/dente com brilho leve. Sem deixar tudo plástico: o seco fica
+// fosco de verdade e o brilho vem do molhado (chuva, margem, mergulho).
+export const SURFACE={groundDry:.95,groundWet:.34,mud:.3,wetSand:.42,water:.08,
+bark:.92,leaf:.85,rockDry:.9,rockWet:.48,bone:.78,
+dinoBody:.62,dinoLight:.7,dinoAccent:.5,claw:.26,eye:.1};
+const ROUGH_DRY={ground:SURFACE.groundDry,mud:.55,wetSand:.7,bark:SURFACE.bark,
+leaf:SURFACE.leaf,rock:SURFACE.rockDry,bone:SURFACE.bone,body:SURFACE.dinoBody,
+light:SURFACE.dinoLight,accent:SURFACE.dinoAccent,black:SURFACE.claw,water:SURFACE.water};
+const ROUGH_WET={ground:SURFACE.groundWet,mud:SURFACE.mud,wetSand:SURFACE.wetSand,
+bark:.55,leaf:.5,rock:SURFACE.rockWet,bone:.55,body:.38,light:.45,
+accent:.36,black:.16,water:SURFACE.water};
+export function roughnessFor(role,wet=0){
+ const dry=ROUGH_DRY[role]??0.9,wetR=ROUGH_WET[role]??0.5;
+ return dry+(wetR-dry)*clamp01(wet)}
+// Phong (dinossauros): expoente especular a partir da rugosidade e
+// intensidade do brilho por papel/molhado (cor especular em cinza).
+export const shininessFor=r=>Math.max(2,Math.min(160,Math.round(2/Math.pow(r,4)-2)));
+const SPEC_DRY={body:.13,light:.1,accent:.26,black:.85};
+const SPEC_WET={body:.42,light:.32,accent:.48,black:1};
+export function specFor(role,wet=0){
+ const dry=SPEC_DRY[role]??0.15,wetS=SPEC_WET[role]??0.4;
+ return dry+(wetS-dry)*clamp01(wet)}

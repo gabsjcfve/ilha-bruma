@@ -165,7 +165,8 @@ else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k]
 else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
 else if(wet)particles.burst(x,world.level(x,z),z,'splash',sc,type=='run'?10:6,-fx*u.v*.15,-fz*u.v*.15);
 else if(type=='run')particles.burst(x-fx*sc,gy,z-fz*sc,'dust',sc,5,-fx*u.v*.18,-fz*u.v*.18)}}
-if(d.o.visible=show){animate(d.o,e,dt,sc,H);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
+if(d.o.visible=show){const wetF=world.depth(e.x,e.z)>.04?.85:Math.min(1,W.wet*.75+W.rain*.35);
+animate(d.o,e,dt,sc,H,wetF);const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastQuest='';

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
-import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE} from './palette.js';
+import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor} from './palette.js';
 import {heightNormal} from './flora.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
@@ -61,9 +61,9 @@ out[n]=Array.from({length:13},(_,i)=>{a.paused=false;a.time=clips[n].duration*i/
 // continua mexendo só no emissive, sem apagar rim nem marcas.
 function dressMaterial(m,k,box){
  const st=SPECIES_STYLE[k],{role}=speciesPaint(k,m.name);
- if('shininess'in m){const black=role=='black';
-  m.shininess=black?95:12; // olho/garra com brilho; corpo fosco, sem estourar faceta
-  m.specular?.set(black?0xffffff:0x2a2a2a)}
+ if('shininess'in m){ // cinema item 3: rugosidade por papel (palette)
+  m.shininess=shininessFor(roughnessFor(role,0));
+  const si=specFor(role,0);m.specular?.setRGB(si,si,si)}
  const rimK=role=='black'?.12:role=='light'?.55:role=='accent'?.8:1;
  if(role!='black'&&'normalMap'in m){const base=role=='accent'?.55:.95;
   m.normalMap=dinoNormalK>0?skinNormal():null;
@@ -127,7 +127,7 @@ function contactShadow(len){
 export async function prepare(k,len){
 const base=await load(k),f=clone(base),warn=[],bones=[];
 const box=measure(f),size=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3()),mats=[];
-f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null});return c});if(o.material.length==1)o.material=o.material[0]}});
+f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null,role:speciesPaint(k,c.name).role});return c});if(o.material.length==1)o.material=o.material[0]}});
 if(!(size.y>0&&Number.isFinite(size.length())))throw Error('geometria vazia ou inválida');
 f.traverse(o=>{if(o.isMesh)o.frustumCulled=false;if(o.isBone)bones.push(o)});
 const head=bones.find(b=>b.name=='Head'),tail=bones.find(b=>b.name=='Tail5');let yaw=0;
@@ -169,7 +169,7 @@ const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
-export function animate(o,e,dt,scale,H){const u=o.userData,dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
+export function animate(o,e,dt,scale,H,wet=0){const u=o.userData,dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
 // suavização independente da taxa de quadros (30 fps no celular = mesmo gesto)
 const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
@@ -249,6 +249,12 @@ u.lie+=((p.fx=='lie'?1:0)-u.lie)*damp(3.5);
 u.sh+=((e.hurt>0?.07:0)-u.sh)*s;
 u.flash+=((e.hurt>0?1:0)-u.flash)*damp(16);
 if(d.mats)for(const{m,base}of d.mats)if(m.emissive&&base)m.emissive.setRGB(base.r+.55*u.flash,base.g+.08*u.flash,base.b+.05*u.flash);
+// pele molhada brilha (mergulho/chuva), seca volta a fosca: transicao suave
+u.wet=(u.wet||0)+(Math.max(0,Math.min(1,wet))-(u.wet||0))*damp(2.5);
+if(d.mats&&Math.abs(u.wet-(u.wetApplied??-1))>.015){u.wetApplied=u.wet;
+for(const{m,role}of d.mats)if('shininess'in m){
+m.shininess=shininessFor(roughnessFor(role,u.wet));
+const si=specFor(role,u.wet);m.specular?.setRGB(si,si,si)}}
 const breathe=(u.lie*Math.sin(u.t*1.6)*.012+(c.cur=='Idle'&&!dead?Math.sin(u.t*1.9)*.004:0))*u.len;
 const squash=(e.jump>0?jumpSquash(jumpPhase(e.jump,u.len)):1)*(u.landT>0?1-Math.sin(u.landT/.16*Math.PI)*.06:1);
 d.pivot.scale.set(d.scale*(2-squash)*.5+d.scale*.5,d.scale*squash,d.scale*(2-squash)*.5+d.scale*.5);

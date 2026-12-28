@@ -17,7 +17,9 @@ const tex=atlas();
 // vegetação baixa (atributo shrink<1) encolhe perto do jogador p/ não tapar o dino
 const playerU={value:new T.Vector2(1e6,1e6)};
 const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uPlayer=playerU;
-s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+s.uniforms.uSun=uni.sunDir;s.uniforms.uSunCol=uni.sunCol;s.uniforms.uWet=uni.wet;s.uniforms.uLight=uni.light;
+s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;uniform vec3 uSun;varying vec3 vSunV;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vSunV=normalMatrix*uSun;
 #ifdef USE_INSTANCING
 float kf=mix(shrink,1.,smoothstep(1.4,6.,distance(instanceMatrix[3].xz,uPlayer)));
 transformed.y*=kf;transformed.xz*=mix(.85,1.,kf);
@@ -26,11 +28,26 @@ float g=sin(uTime*(1.1+uWind)+ph)+.4*sin(uTime*3.1+ph*2.7+position.y);
 transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x)*sway*(.05+uWind*.3);
 #endif`);
 // folha iluminada igual dos dois lados; o que encosta na câmera se desfaz para não tapar a visão
-s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
+s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight;varying vec3 vSunV;\n')+s.fragmentShader
+.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
 .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 #ifndef DEPTH_PACKING
 if(length(vViewPosition)<4.5&&fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.0058))))>smoothstep(1.8,4.5,length(vViewPosition)))discard;
-#endif`)};return m};
+#endif`)
+.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+{float barkM=step(vMapUv.x,.34)*step(.49,vMapUv.y);
+float boneM=step(.66,vMapUv.x)*step(.49,vMapUv.y);
+float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+float mn=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
+float rockM=barkM*(1.-smoothstep(.04,.12,mx-mn));
+float rough=mix(.85,.5,uWet);
+rough=mix(rough,mix(.92,.55,uWet),barkM*(1.-rockM));
+rough=mix(rough,mix(.9,.42,uWet),rockM);
+rough=mix(rough,mix(.78,.55,uWet),boneM);
+vec3 vDir=normalize(vViewPosition);
+vec3 hDir=normalize(normalize(vSunV)+vDir);
+float spec=pow(max(dot(normal,hDir),0.),mix(6.,120.,1.-rough))*(1.-rough)*(1.-rough);
+totalEmissiveRadiance+=uSunCol*spec*uLight*1.25;}`)};return m};
 const vegNormal=atlasNormal();
 const vegMat=wind(new T.MeshLambertMaterial({map:tex,normalMap:vegNormal,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
 vegMat.normalScale.setScalar(.8);
@@ -72,13 +89,13 @@ for(let i=0;i<2400;i++){const v=70+hash(i,7,41)*130|0;g.fillStyle=`rgb(${v},${v}
 g.fillRect(hash(i,8,41)*256,hash(i,9,41)*256,2,2)}},1.7);
 const ground=new T.MeshLambertMaterial({map:groundTex,normalMap:groundNormal,vertexColors:true});
 ground.normalScale.setScalar(.5);
-ground.onBeforeCompile=s=>{Object.assign(s.uniforms,{uWet:uni.wet,uSky:uni.sky,uTime:uni.time,
+ground.onBeforeCompile=s=>{Object.assign(s.uniforms,{uWet:uni.wet,uSky:uni.sky,uTime:uni.time,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,
 uMud:{value:new T.Color(GROUND.mud)},uMudDark:{value:new T.Color(GROUND.mudDark)},
 uMoss:{value:new T.Color(GROUND.moss)},uStone:{value:new T.Color(GROUND.stone)}});
-s.vertexShader='attribute vec4 aSurf;varying vec3 vW;varying float vUp;varying vec4 vSurf;\n'+
-s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vUp=normal.y;vSurf=aSurf;');
-s.fragmentShader=('uniform float uWet,uTime;uniform vec3 uSky,uMud,uMudDark,uMoss,uStone;'+
-'varying vec3 vW;varying float vUp;varying vec4 vSurf;\n')+s.fragmentShader
+s.vertexShader='attribute vec4 aSurf;varying vec3 vW;varying vec3 vNw;varying float vUp;varying vec4 vSurf;\n'+
+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;vNw=normal;vUp=normal.y;vSurf=aSurf;');
+s.fragmentShader=('uniform float uWet,uTime,uLight;uniform vec3 uSky,uMud,uMudDark,uMoss,uStone,uSun,uSunCol;'+
+'varying vec3 vW;varying vec3 vNw;varying float vUp;varying vec4 vSurf;\n')+s.fragmentShader
 .replace('#include <map_fragment>','// cinema: mascara amostrada em espaco do mundo (abaixo)')
 .replace('#include <color_fragment>',`#include <color_fragment>
 vec3 gn1=texture2D(map,vW.xz*.045).rgb;
@@ -100,7 +117,17 @@ pud=smoothstep(.55,.8,pud)*smoothstep(.975,.995,vUp)*uWet;
 gCol=mix(gCol,uSky*(.45+.04*sin(vW.x*3.+uTime*6.)*sin(vW.z*3.)),pud*.75);
 gCol*=1.-smoothstep(.7,.95,gn2.r)*.2;
 gCol*=1.+smoothstep(.78,.97,gn2.g)*.12;
-diffuseColor.rgb=gCol;`)};
+diffuseColor.rgb=gCol;
+float gWetF=clamp(mudK*.95+pud+uWet*(.22+.58*clamp(vSurf.x+vSurf.z*.6,0.,1.)),0.,1.);
+float gRough=mix(.95-vSurf.w*.05,.3,gWetF);`)
+.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+{vec3 vDirW=normalize(cameraPosition-vW);
+vec3 hDir=normalize(normalize(uSun)+vDirW);
+float ndh=max(dot(normalize(vNw),hDir),0.);
+float spec=pow(ndh,mix(6.,150.,1.-gRough))*(1.-gRough)*(1.-gRough)*1.5;
+totalEmissiveRadiance+=uSunCol*spec*uLight;
+float fres=pow(1.-max(dot(normalize(vNw),vDirW),0.),3.);
+totalEmissiveRadiance+=uSky*fres*gWetF*.15*uLight;}`)};
 const PAL=TERRAIN;
 // pesos [lama,musgo,terra,pedra] do último colorAt (cinema item 1)
 const surfTmp=[0,0,0,0];
