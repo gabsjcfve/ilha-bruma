@@ -354,3 +354,24 @@ return Math.min(1.1,env.day*hour*sky*(BEAM_BIOME[biome]??0)*q.strength*(1-cave))
 // melhor caso um plano passa de ~0,03 (medido em captura, item 10:
 // 0,04+ ainda virava coluna sólida no contraluz da mata)
 export const beamAlpha=s=>Math.min(.03,Math.max(0,s)*.03);
+// Cinema item 11 — desfoque de movimento BARATO e sutil (sem passe de
+// pos-processamento: afterimage/blur de tela cheia custaria um render
+// target + passe extra e enjoa em terceira pessoa). O que entra:
+// particulas alongadas na direcao do movimento (poeira/lama/respingo
+// viram riscos atras das pernas/cauda), FOV que abre proporcional a
+// velocidade (antes era liga/desliga 58->63), vinheta radial de
+// velocidade nas bordas e, so no Alto, blur de borda via
+// backdrop-filter mascarado (centro sempre nitido). Some parado e
+// andando devagar; teto por qualidade. NAO e motion blur real: o
+// cenario e o corpo do dinossauro nao borram — e sensacao de peso.
+export const MOTION={low:{cap:.4,blur:0},med:{cap:.75,blur:0},
+high:{cap:1,blur:3}};
+// fator 0..1: velocidade relativa ao maximo correndo da especie;
+// andar (sem correr) nunca passa de um respiro
+export function motionFactor({speed=0,max=10,run=false,quality='med'}={}){
+const q=MOTION[quality]||MOTION.med;
+const rel=max>0?speed/max:0;
+const t=clamp01((rel-.42)/.58),smooth=t*t*(3-2*t);
+return Math.min(q.cap,smooth*(run?1:.25))}
+export const fovFor=m=>58+5*clamp01(m);
+export const speedVignette=m=>.34*clamp01(m);

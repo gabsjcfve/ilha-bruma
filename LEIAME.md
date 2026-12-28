@@ -520,3 +520,23 @@ nunca tapar caminho nem dinossauro. Sem pós-processamento: no máximo
 calculado nem poeira dentro do feixe — é um plano macio por árvore;
 de lado ele some (normal virada) e não projeta mancha de luz no chão
 além da sombra real já existente. Teste: node testes/test-cinema.mjs.
+
+## Cinema item 11 — desfoque de movimento sutil e barato (branch visual-cinema)
+Sem pós-processamento, de propósito: afterimage/blur de tela cheia
+pediria render target + passe extra (não há pipeline de pós no jogo)
+e em terceira pessoa enjoa fácil. O que entra, tudo proporcional a um
+fator de velocidade suavizado (js/palette.js MOTION/motionFactor:
+velocidade real ÷ máximo correndo da espécie, teto por qualidade,
+andar quase não conta, parado é zero): (1) partículas alongadas na
+direção da própria velocidade no shader do pool existente — poeira,
+lama e respingo viram riscos atrás das pernas/cauda, com riscos
+extras de poeira ao correr; (2) FOV abre proporcional (58→63, mesmo
+teto de antes, sem liga/desliga); (3) vinheta radial de velocidade
+nas bordas via CSS (--speed no #fx, centro sempre limpo); (4) só no
+Alto e só correndo, blur de borda de verdade via backdrop-filter
+mascarado em radial (o #fx foi para antes dos painéis no DOM para
+não borrar HUD/botões). Baixo/Médio: sem blur nenhum, só alongamento
++ FOV + vinheta com teto menor. Honestidade: NÃO é motion blur real
+— cenário, árvores e o corpo do dinossauro não borram; é sensação de
+peso/velocidade nas partículas e nas bordas da tela. Teste:
+node testes/test-cinema.mjs.

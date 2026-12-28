@@ -2,7 +2,7 @@
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha,MOTION,motionFactor,fovFor,speedVignette} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -196,4 +196,16 @@ assert.ok(beamStrength({time:.715,cloud:.15,biome:'plain',quality:'high'})<beamG
 assert.ok(BEAMS.low.count===0&&BEAMS.med.count<BEAMS.high.count,'feixes escalam por qualidade');
 assert.ok(beamAlpha(beamGold)<=.03&&beamAlpha(0)===0,'alfa com teto: nao tapa caminho/dino');
 ok('volumetrica falsa: planos aditivos no sol, dourado forte, some no mau tempo');
+// item 11: desfoque de movimento barato — some parado, teto por qualidade
+assert.equal(motionFactor({speed:0,max:15,run:true,quality:'high'}),0,'parado sem efeito');
+assert.ok(motionFactor({speed:14,max:15,run:true,quality:'high'})>.85,'correndo no maximo sente');
+assert.ok(motionFactor({speed:14,max:15,run:false,quality:'high'})<=.25,'andar nao borra');
+assert.ok(motionFactor({speed:14,max:15,run:true,quality:'low'})<=MOTION.low.cap,
+ 'Baixo com teto baixo (sem pos pesado)');
+assert.ok(MOTION.low.blur===0&&MOTION.med.blur===0&&MOTION.high.blur>0,
+ 'blur de borda so no Alto');
+assert.ok(fovFor(0)===58&&fovFor(1)===63&&fovFor(.5)>58&&fovFor(.5)<63,
+ 'FOV abre proporcional, mesmo teto de antes');
+assert.ok(speedVignette(0)===0&&speedVignette(1)<=.34,'vinheta de velocidade contida');
+ok('movimento: particula alongada + FOV + vinheta, sutil e some parado');
 console.log('cinema ok —',n,'verificações');

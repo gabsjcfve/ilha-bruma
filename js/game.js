@@ -19,7 +19,7 @@ import {createLife} from './life.js';
 import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
-import {stepSurface,stepBurst} from './palette.js';
+import {stepSurface,stepBurst,motionFactor,fovFor} from './palette.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -33,7 +33,7 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
 let world,scenery,atmo,map,env_,life,solo=false,hp=100;const particles=createParticles(S);
-function setQuality(n){quality=n;store('bruma-q',n);const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
+function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
@@ -123,7 +123,7 @@ const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p
 world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null;
+let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -145,8 +145,25 @@ let cy=Math.max(H(cx,cz)+.75,world.level(cx,cz)+.55,base+rig.dist*Math.sin(pt));
 if(cave)cy=Math.min(cy,cave.floor+6.5);
 C.position.set(cx,cy,cz);
 C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
-// FOV abre um pouco correndo (sensação de velocidade, sem enjoo)
-const fov=q.run&&rig.dist>3?63:58;if(Math.abs(C.fov-fov)>.05){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}}
+// Cinema item 11: sensacao de velocidade sem pos-processamento —
+// fator suavizado pela velocidade real; FOV abre proporcional,
+// particulas alongam e a vinheta radial aperta nas bordas (blur de
+// borda so no Alto, via CSS). Parado, tudo volta a zero.
+const target=rig.dist>3?motionFactor({speed:vl,max:SP[q.k].v*1.7,run:q.run,quality}):0;
+motionF=damp(motionF,target,target>motionF?2.6:3.4,dt);
+if(motionF<.01)motionF=0;
+particles.setStretch(motionF);
+if(Math.abs(motionF-motionShown)>.015){motionShown=motionF;
+const fx=$('fx');fx.style.setProperty('--speed',motionF.toFixed(3));
+fx.classList.toggle('on',motionF>.05)}
+const fov=fovFor(motionF);
+if(Math.abs(C.fov-fov)>.03){C.fov=damp(C.fov,fov,4,dt);C.updateProjectionMatrix()}
+// riscos de poeira atras das pernas/cauda correndo (peso, sem tapar)
+motionT-=dt;
+if(motionF>.35&&motionT<=0){motionT=.13;const p=host?W.p[0]:mine;
+const fx2=Math.sin(p.r),fz2=Math.cos(p.r),dep=world.depth(p.x,p.z);
+particles.burst(p.x-fx2*SP[q.k].len*.3,H(p.x,p.z)+.15,p.z-fz2*SP[q.k].len*.3,
+dep>.08?'splash':'dust',.8,3,-fx2*vl*.35,-fz2*vl*.35)}}
 function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
 if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
 d.o.userData.fx=(type,o,ent,u)=>{const dep=world.depth(o.position.x,o.position.z),wet=dep>.08,sc=Math.max(.5,SP[k].len*.16);
@@ -269,7 +286,7 @@ if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o
 R.render(S,C);
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

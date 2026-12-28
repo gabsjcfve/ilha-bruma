@@ -4,6 +4,8 @@ import * as T from 'three';
 // peso (poeira/lama), folhas caindo perto de árvores e pólen na luz —
 // tudo no mesmo pool reutilizável (Points), sem alocação por frame;
 // teto e taxas por qualidade (js/palette.js PARTICLES/ambientRates).
+// Cinema item 11: particula alonga na direcao da velocidade quando o
+// jogador corre (setStretch 0..1) — risco de poeira, nao blur real.
 import {PARTICLES,ambientRates} from './palette.js';
 const CAP={low:PARTICLES.low.cap,med:PARTICLES.med.cap,high:PARTICLES.high.cap},
 RATE={low:PARTICLES.low.rate,med:PARTICLES.med.rate,high:PARTICLES.high.rate};
@@ -17,12 +19,20 @@ geo.setAttribute('position',new T.BufferAttribute(pos,3));
 geo.setAttribute('color',new T.BufferAttribute(col,3));
 geo.setAttribute('aSize',new T.BufferAttribute(size,1));
 geo.setAttribute('aAlpha',new T.BufferAttribute(alpha,1));
+geo.setAttribute('aVel',new T.BufferAttribute(vel,3));
+let stretch=0;
 const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:true,
-vertexShader:`attribute float aSize,aAlpha;varying float vA;varying vec3 vC;
+uniforms:{uStretch:{value:0}},
+vertexShader:`attribute float aSize,aAlpha;attribute vec3 aVel;
+uniform float uStretch;varying float vA;varying vec3 vC;varying vec2 vDir;varying float vS;
 void main(){vA=aAlpha;vC=color;vec4 mv=modelViewMatrix*vec4(position,1.);
-gl_PointSize=aSize*240./max(1.,-mv.z);gl_Position=projectionMatrix*mv;}`,
-fragmentShader:`varying float vA;varying vec3 vC;
-void main(){vec2 d=gl_PointCoord-.5;float a=smoothstep(.5,.08,length(d))*vA;
+vec2 vv=(modelViewMatrix*vec4(aVel,0.)).xy;float sp=length(vv);
+vDir=sp>.01?vv/sp:vec2(1.,0.);vS=uStretch*clamp(sp/5.,0.,1.);
+gl_PointSize=aSize*240./max(1.,-mv.z)*(1.+vS*1.1);gl_Position=projectionMatrix*mv;}`,
+fragmentShader:`varying float vA;varying vec3 vC;varying vec2 vDir;varying float vS;
+void main(){vec2 d=gl_PointCoord-.5;
+float along=dot(d,vDir)/(1.+vS*1.7),across=dot(d,vec2(-vDir.y,vDir.x));
+float a=smoothstep(.5,.08,length(vec2(along,across)))*vA;
 if(a<.01)discard;gl_FragColor=vec4(vC,a);}`});
 const points=new T.Points(geo,mat);points.frustumCulled=false;points.renderOrder=3;scene.add(points);
 const rnd=()=>Math.random();
@@ -69,7 +79,7 @@ const fade=Math.min(1,life[i]/span[i]*2.2)*Math.min(1,(span[i]-life[i])*3+.25);
 alpha[i]=Math.max(0,fade)*alphaK[i]}
 points.visible=any;
 geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;
-geo.attributes.aSize.needsUpdate=true;geo.attributes.aAlpha.needsUpdate=true}
+geo.attributes.aSize.needsUpdate=true;geo.attributes.aAlpha.needsUpdate=true;geo.attributes.aVel.needsUpdate=true}
 // ambiente vivo: pólen na luz e folhas caindo perto de árvores, em
 // anel ao redor do jogador (nunca colado na câmera/caminho)
 function ambient(dt,ctx){if(!(dt>0)||!ctx)return;
@@ -83,7 +93,7 @@ while(accL>=1){accL-=1;const tx=ctx.tree?ctx.tree[0]:ctx.x,tz=ctx.tree?ctx.tree[
 const x=tx+(rnd()-.5)*7,z=tz+(rnd()-.5)*7;
 spawn(x,ctx.H(x,z)+3.5+rnd()*4.5,z,(ctx.wind||.25)*1.1,-.25-rnd()*.3,(ctx.wind||.25)*.4,
 2.8+rnd()*1.8,.32+rnd()*.2,.42+rnd()*.26,.58,.22,.06,.5,1.7,.85)}}
-return{burst,update,ambient,
+return{burst,update,ambient,setStretch:v=>{stretch=v;mat.uniforms.uStretch.value=v},stretch:()=>stretch,
 setQuality(q){quality=PARTICLES[q]?q:'med';cap=CAP[q]||CAP.med;rate=RATE[q]||RATE.med;head%=cap;
 for(let i=cap;i<CAP.high;i++){life[i]=0;alpha[i]=0}},
 alive:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;return n}}}
