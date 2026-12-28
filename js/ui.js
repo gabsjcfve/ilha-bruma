@@ -25,7 +25,10 @@ pick(+sel.value||0,false);
 return pick}
 export function initUI(quality,setQuality,volume){
 for(const b of document.querySelectorAll('#bt button'))
- b.innerHTML=icon(b.dataset.a)+`<span class="lbl">${b.textContent}</span>`;
+ b.innerHTML=icon(b.dataset.a)+`<span class="lbl">${b.dataset.a=='use'?'Comer<br>Beber':b.textContent}</span>`;
+// painel de estado: tocar na setinha expande/recolhe os detalhes (tarefa 5)
+const pm=$('panel-more');if(pm)pm.onclick=()=>{const p=$('panel');
+ p.classList.toggle('open');pm.setAttribute('aria-expanded',p.classList.contains('open'))};
 label('solo','solo','Jogar sozinho (com bots)');
 label('criar','criar','Criar sala');
 label('entrar','entrar','Entrar na sala');

@@ -583,3 +583,23 @@ palette/atmosphere/particles/game/scenery/flora/models existentes).
 Publicar = merge da branch visual-cinema na main (GitHub Pages), com
 autorização do Gabriel — os dois aparelhos precisam atualizar para a
 mesma versão. Ver FINAL_TEST_REPORT.md.
+
+## 1.6.0 — Legibilidade (branch legibilidade-1.6.0)
+Revisão visual em sete tarefas aprovadas uma a uma sobre a 1.5.0, só
+apresentação (jogabilidade/rede/IA/mundo intocados): (1) noite,
+entardecer e tempestade legíveis — brilho do chão 18,7→58,8 no
+entardecer, 31,0→49,0 na noite azulada, 40,7→65,6 na tempestade,
+meio-dia intacto; (2) jogador se destaca — terra/trilha
+dessaturadas, luz de borda mais larga, câmera mais alta, contorno
+reconhecível em tons de cinza nas seis espécies; (3) plantas
+pretas corrigidas — a normal das faces traseiras era invertida pelo
+normalMap; (4) pólen/vaga-lumes redondos (sprite radial por código)
+e flor com caule/pétalas/centro no lugar do icosaedro solto;
+(5) HUD compacto expansível, vida/fome/sede sempre visíveis, sem
+texto cortado; (6) menu com identidade de bruma (silhuetas SVG,
+névoa em camadas, título com contraste 8,8:1) e neblina da manhã
+reforçada sem esconder o caminho; (7) mapa com zoom na área
+explorada e contorno apagado da costa, sem revelar o não
+descoberto. Cache do PWA: bruma-1.6.0. Publicar = merge da branch
+legibilidade-1.6.0 na main (GitHub Pages), com autorização do
+Gabriel — os dois aparelhos precisam atualizar para a mesma versão.

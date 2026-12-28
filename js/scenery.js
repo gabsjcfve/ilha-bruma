@@ -31,6 +31,17 @@ transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x
 // folha iluminada igual dos dois lados; o que encosta na câmera se desfaz para não tapar a visão
 s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight,uSss;varying vec3 vSunV;\n')+s.fragmentShader
 .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
+// tarefa 3: folha vista de costas saia preta ao meio-dia. O three inverte
+// a normal da face traseira e o normalMap sobrescreve a nossa correcao;
+// folha/capim/flor tem normal de geometria p/ cima, entao forcamos a
+// normal de volta p/ cima (casca/pedra/osso mantem a normal propria)
+.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+{float barkM3=step(vMapUv.x,.34)*step(.49,vMapUv.y);
+float mx3=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+float mn3=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
+float boneM3=step(.66,vMapUv.x)*step(.49,vMapUv.y)*(1.-smoothstep(.04,.12,mx3-mn3));
+vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+normal=normalize(mix(normal,upV,(1.-barkM3)*(1.-boneM3)*.92));}`)
 .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 #ifndef DEPTH_PACKING
 if(length(vViewPosition)<4.5&&fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.0058))))>smoothstep(1.8,4.5,length(vViewPosition)))discard;
@@ -112,7 +123,9 @@ float gPatch=gn1.g*.62+gn2.g*.38;
 vec3 gCol=diffuseColor.rgb;
 gCol*=.84+.32*gn1.b;
 gCol*=.84+.32*gn2.r;
-vec3 dirtCol=gCol*vec3(1.48,1.06,.44)+vec3(.05,.022,0.);
+// tarefa 2: terra seca menos laranja (era 1.48/1.06/.44, pintava o chao
+// da cor do raptor); dessaturada, o jogador quente volta a se destacar
+vec3 dirtCol=gCol*vec3(1.2,1.02,.66)+vec3(.03,.018,.004);
 gCol=mix(gCol,dirtCol,vSurf.z*smoothstep(.26,.72,gPatch)*.95);
 gCol=mix(gCol,uMoss*(.55+.55*gn2.r),vSurf.y*smoothstep(.24,.68,gPatch*.7+gn2.g*.3)*.92);
 vec3 stoneCol=uStone*(.78+.4*gn2.r)*(.92+.16*sin(vW.y*1.7+gn1.b*4.));

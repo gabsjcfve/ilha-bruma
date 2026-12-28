@@ -2,7 +2,7 @@
 // rugosidade, AO, céu HDRI procedural e sombras — lógica pura, sem DOM.
 // Da raiz: node testes/test-cinema.mjs
 import assert from 'node:assert/strict';
-import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha,MOTION,motionFactor,fovFor,speedVignette,GRADE,gradeAt} from '../js/palette.js';
+import {GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,SURFACE,roughnessFor,shininessFor,specFor,AO_KIND,aoFor,AO_QUALITY,terrainAO,vertexAO,contactAO,skyAt,skyEnv,envStops,goldenAt,ENV_INTENSITY,SHADOW,shadowTexel,REFLECT,waterFresnel,reflectMix,STREAK_KIND,streakFor,SSS,SSS_ACCENT,sssFor,translucency,PARTICLES,stepSurface,stepBurst,ambientRates,BEAMS,beamStrength,beamAlpha,MOTION,motionFactor,fovFor,speedVignette,GRADE,gradeAt,twilightAt} from '../js/palette.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 
 // item 1: pesos do chão por bioma/umidade/altura/trilha
@@ -225,4 +225,16 @@ assert.ok(gGold.warm>.8&&gNoon.warm===0&&gNight.warm===0,'calor so na hora de ou
 for(const g of[gNoon,gGold,gNight,gRain])
  assert.ok(g.exposure>.9&&g.exposure<1.45&&g.vignette>=0&&g.vignette<.5,'grade em faixa segura');
 ok('cor: ACES dinamico + saturacao/vinheta calibradas, noite legivel');
+// tarefa 1 legibilidade: crepusculo e o vale de luz; exposicao compensa
+assert.ok(twilightAt(.74)>.4&&twilightAt(.5)===0&&twilightAt(0)===0,
+ 'crepusculo so com sol rasante');
+const gDusk=gradeAt({time:.74,cloud:.15,quality:'high'}),
+gStorm=gradeAt({time:.5,cloud:1,rain:1,quality:'high'});
+assert.ok(gDusk.exposure>gGold.exposure&&gDusk.exposure<1.45,
+ 'entardecer abre mais que a hora de ouro, sem estourar');
+assert.ok(gStorm.exposure>gNoon.exposure+.1&&gStorm.exposure<1.45,
+ 'tempestade abre exposicao p/ continuar legivel');
+assert.ok(lum(skyEnv(0,.15,0).hor)>55&&(skyEnv(0,.15,0).hor&255)>(skyEnv(0,.15,0).hor>>16&255),
+ 'noite clara o bastante e azulada');
+ok('legibilidade: crepusculo/noite/tempestade compensados na exposicao');
 console.log('cinema ok —',n,'verificações');

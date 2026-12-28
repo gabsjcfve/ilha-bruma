@@ -20,7 +20,9 @@ export function desiredDistance({len,growth=1,dist=1,zoom=1,aspect=1,cave=false}
 }
 export const minDistance=(len,growth=1)=>Math.min(2.6,1.4+len*growth*.45);
 // Altura do ponto de mira (olhos/dorso) e deslocamento lateral de ombro.
-export const eyeHeight=(len,growth=1)=>.34+len*growth*.30; // mira mais baixa: filhote no centro, não no rodapé
+// tarefa 2: mira um pouco mais alta — câmera sobe junto e o dinossauro
+// se recorta contra o chão (não contra a mata), contorno mais legível
+export const eyeHeight=(len,growth=1)=>.36+len*growth*.32;
 export const shoulder=(len,growth=1)=>clamp(len*growth*.14,.12,.9);
 // Maior distância livre entre a mira e a câmera sem atravessar terreno nem
 // obstáculos cilíndricos (troncos/pedras de world.nearby). Amostragem local
@@ -41,7 +43,7 @@ export function freeDistance({x,z,base,yaw,pitch,desired,minDist,heightAt,obstac
 }
 // Estado suavizado da câmera: alvo (yaw/pitch/zoom) perseguido com inércia,
 // distância que encolhe rápido ao colidir e volta devagar ao liberar.
-export function createRig({yaw=0,pitch=.35,zoom=1}={}){
+export function createRig({yaw=0,pitch=.42,zoom=1}={}){ // tarefa 2: pitch inicial mais alto
  return{yaw,pitch,zoom,targetYaw:yaw,targetPitch:pitch,targetZoom:zoom,dist:8,focus:null,
   turn(dx,dy,sens=1){this.targetYaw-=dx*.0062*sens;this.targetPitch=clamp(this.targetPitch+dy*.0038*sens,-.04,1.12)},
   setZoom(z,len){this.targetZoom=clampZoom(z,len)},

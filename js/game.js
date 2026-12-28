@@ -144,7 +144,9 @@ const cx=px-fx*rig.dist*Math.cos(pt)+fz*sh,cz=pz-fz*rig.dist*Math.cos(pt)-fx*sh;
 let cy=Math.max(H(cx,cz)+.75,world.level(cx,cz)+.55,base+rig.dist*Math.sin(pt));
 if(cave)cy=Math.min(cy,cave.floor+6.5);
 C.position.set(cx,cy,cz);
-C.lookAt(px+fx*len*g*.35,base-rig.dist*.08,pz+fz*len*g*.35);
+// tarefa 2: mira um pouco mais p/ baixo com a câmera mais alta — o
+// dinossauro fica no centro contra o chão, caminho continua visível
+C.lookAt(px+fx*len*g*.35,base-rig.dist*.13,pz+fz*len*g*.35);
 // Cinema item 11: sensacao de velocidade sem pos-processamento —
 // fator suavizado pela velocidade real; FOV abre proporcional,
 // particulas alongam e a vinheta radial aperta nas bordas (blur de
@@ -206,7 +208,7 @@ u.refl.material.opacity=(quality=='high'?.42:.34)*Math.min(1,dep*2.2)*
 (.82+.18*Math.sin(performance.now()*.004+e.x))}}const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastQuest='';
+let lastQuest='',hudPrev=null,hudFlash=0;
 function hud(q,o){const n=v=>Math.round(v),stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
 // painel resumido (item 5): título, progresso+companheiro, lugar/hora/clima;
@@ -216,17 +218,31 @@ const comp=o?esc(names[1-me])+' '+n(Math.hypot(o.x-p.x,o.z-p.z))+' m · vida '+n
 const status=solo?'':(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Sala aberta'):Date.now()-got>3000?'Reconectando…':'Conectado');
 const alertas=[modelProblems(),!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
  water?'Água ao alcance: toque em Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
+// tarefa 5: painel compacto — vida/fome/sede sempre; o resto (progresso,
+// companheiro, lugar/hora/clima, energia, fôlego/crescimento/corpo) só
+// expandido, quando muda de verdade ou quando fica baixo. Alertas sempre.
+const corpo=100-Math.max(0,...Object.values(q.inj||{}));
+const extra={energia:q.en??100,folego:q.e,corpo,cresc:stageProgress(q.g)*100,stg};
+if(!hudPrev||Object.keys(extra).some(k=>Math.abs(extra[k]-hudPrev[k])>=6))hudFlash=Date.now()+4000;
+hudPrev=extra;
+const aberto=$('panel').classList.contains('open');
+const statusRuim=!solo&&status&&status!='Conectado'&&status!='Sala aberta';
+const showExtra=aberto||Date.now()<hudFlash||
+ extra.energia<30||extra.folego<30||corpo<75||statusRuim;
 $('st').innerHTML=`<div class="st-title">${esc(SP[q.k].n)} · ${age} ${n(q.g)}%</div>`+
-`<div>${prog} · ${comp}</div><div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`+
-(solo?'':`<div class="st-status">Sala ${esc(code)} · ${status}</div>`)+
+(showExtra?`<div>${prog} · ${comp}</div>`:'')+
+(aberto?`<div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`:'')+
+((aberto||statusRuim)&&!solo?`<div class="st-status">Sala ${esc(code)} · ${status}</div>`:'')+
 alertas.map(a=>`<div class="st-alert">${esc(a)}</div>`).join('');
 const pct=v=>n(Math.max(0,Math.min(100,v)));
 const bar=([ic,l,v,c])=>`<div class="bar" title="${l} ${pct(v)}%">${icon(ic)}<span>${l}</span><i><b style="width:${pct(v)}%;background:${v<20?'#ff5a3c':c}"></b></i><em>${pct(v)}%</em></div>`;
-const mini=([ic,l,v,c])=>`<div title="${l} ${pct(v)}%"><label>${icon(ic)}${l}</label><i><b style="width:${pct(v)}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`;
+const mini=([ic,l,v,c])=>`<div title="${l} ${pct(v)}%"><label>${icon(ic)}<span>${l}</span></label><i><b style="width:${pct(v)}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`;
 const al=alerts(q);
-$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',q.en??100,'#ffd23a']].map(bar).join('')+
-`<div class="mini">${[['folego','Fôlego',q.e,'#a5d66d'],['cresc',stg<3?'p/ '+STAGES[stg+1]:'Crescido',stageProgress(q.g)*100,'#8fce62'],['corpo','Corpo',100-Math.max(0,...Object.values(q.inj||{})),'#c9a0e8']].map(mini).join('')}</div>`+
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8']].map(bar).join('')+
+(showExtra?bar(['energia','Energia',extra.energia,'#ffd23a'])+
+`<div class="mini">${[['folego','Fôlego',q.e,'#a5d66d'],['cresc',stg<3?'p/ '+STAGES[stg+1]:'Crescido',extra.cresc,'#8fce62'],['corpo','Corpo',corpo,'#c9a0e8']].map(mini).join('')}</div>`:'')+
 (al.length?`<em class="alerts">${esc(al.join(' · '))}</em>`:'');
+document.documentElement.style.setProperty('--panelh',$('panel').offsetHeight+'px');
 $('found').textContent=foundT>0?found:'';
 const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
 const ev=eventInfo(W),qq=q.q;
