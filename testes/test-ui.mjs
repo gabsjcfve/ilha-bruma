@@ -38,7 +38,7 @@ ok(css.includes('#panel-more{')&&css.includes('width:44px;height:44px'),'setinha
 ok(game.includes('const showExtra=aberto;'),'detalhe do painel só expandido no toque, sem flash automático (1.11.1)');
 ok(game.includes("['vida','Vida'")&&game.includes("['fome','Fome'")&&game.includes("['sede','Sede'")&&game.includes("['energia','Energia'"),'vida, fome, sede e energia sempre visíveis em barras finas');
 ok(html.includes('id="notice"')&&html.includes('id="bottom"'),'aviso único e faixa inferior única no DOM (1.11.1)');
-ok(game.includes('mostraPrompt')&&game.includes('fh.catchable||foundT<=0'),'prioridade do aviso: peixe ao alcance > toast > cardume perto');
+ok(game.includes('mostraPrompt')&&game.includes('fh?.catchable||terrWarn||foundT<=0'),'prioridade do aviso: peixe ao alcance > territorio > toast > cardume (etapa5)');
 ok(!game.includes('Cardume por perto! Chegue perto'),'toast de cardume duplicado removido');
 ok(html.includes('id="bt-more"')&&html.includes('id="bt-sec"'),'secundários agrupados no menu Mais');
 ok(ui.includes('btSec.hidden')&&ui.includes('fechaMais'),'menu Mais abre/fecha e fecha ao escolher');

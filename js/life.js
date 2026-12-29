@@ -38,13 +38,21 @@ const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;return tx}
 // deslocamento do passaro i na formacao em V + balanco (puro)
 export function flockBird(i,t){const row=Math.ceil(i/2),side=i%2?1:-1;
 return{x:side*row*2.6,z:-row*2.2,y:Math.sin(t*2.1+i*1.3)*.7,flap:Math.sin(t*9+i*2.1)}}
-export const LIFE_COUNTS={low:{birds:6,crabs:5},med:{birds:10,crabs:8},high:{birds:14,crabs:12}};
+export const LIFE_COUNTS={low:{birds:6,crabs:5,frogs:4},med:{birds:10,crabs:8,frogs:7},high:{birds:14,crabs:12,frogs:10}};
 function geoPassaro(){const v=new Float32Array([
 0,0,.55, -.14,0,-.4, .14,0,-.4,           // corpo
 0,0,.25, -1.25,.12,-.35, -.12,0,-.3,      // asa esquerda
 0,0,.25, .12,0,-.3, 1.25,.12,-.35]);      // asa direita
 const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(v,3));
 g.computeVertexNormals();return g}
+// etapa5 pequeno animal discreto: sapo na margem (longe do caminho,
+// pula p/ a agua se o jogador chegar perto). Sem borboletas.
+const geoSapo=()=>fundir([
+[new T.SphereGeometry(.16,6,4),M(0,.09,0,0,1,.72,1.25)],
+[new T.SphereGeometry(.045,4,3),M(-.07,.2,.1)],
+[new T.SphereGeometry(.045,4,3),M(.07,.2,.1)],
+[new T.SphereGeometry(.09,5,3),M(-.16,.05,-.08,0,1,.5,1.5)],
+[new T.SphereGeometry(.09,5,3),M(.16,.05,-.08,0,1,.5,1.5)]]);
 const geoCaranguejo=()=>fundir([
 [new T.SphereGeometry(.22,6,4),M(0,.1,0,0,1.25,.55,.9)],
 [new T.SphereGeometry(.11,5,3),M(-.3,.08,.16)],
@@ -68,8 +76,10 @@ const birds=new T.InstancedMesh(geoPassaro(),
 new T.MeshBasicMaterial({color:0x33404a,side:T.DoubleSide}),LIFE_COUNTS.high.birds);
 const crabs=new T.InstancedMesh(geoCaranguejo(),
 new T.MeshLambertMaterial({color:0xd96a3a}),LIFE_COUNTS.high.crabs);
-for(const m of[birds,crabs]){m.frustumCulled=false;S.add(m)}
-let crabAnchors=[],crabCheck=0,flockA=0;
+const frogs=new T.InstancedMesh(geoSapo(),
+new T.MeshLambertMaterial({color:0x4e9e4a}),LIFE_COUNTS.high.frogs);
+for(const m of[birds,crabs,frogs]){m.frustumCulled=false;S.add(m)}
+let crabAnchors=[],crabCheck=0,flockA=0,frogAnchors=[],frogCheck=0;
 const update=(dt,p,time)=>{t+=dt;
 if(Math.hypot(p.x-cx,p.z-cz)>8){cx=p.x;cz=p.z;let n=0;for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++){const gx=Math.round(cx/3)+i,gz=Math.round(cz/3)+j,r=rnd(gx,gz);if(n>=N||r>.3)continue;
 const x=gx*3+rnd(gz,gx)*3,z=gz*3+r*9,y=world.H(x,z);if(world.depth(x,z)>0)continue;
@@ -107,9 +117,25 @@ const x=an.x+sc,z=an.z+Math.cos(t*.5+an.ph)*.8;
 o.position.set(x,world.H(x,z)+.02,z);
 o.rotation.set(0,Math.cos(t*.7+an.ph)>0?Math.PI/2:-Math.PI/2,0);
 o.scale.setScalar(.8+(i%3)*.25);o.updateMatrix();crabs.setMatrixAt(i,o.matrix)});
-if(crabAnchors.length)crabs.instanceMatrix.needsUpdate=true};
+if(crabAnchors.length)crabs.instanceMatrix.needsUpdate=true;
+// sapos: ancoras na margem rasa, salto curto periodico, fogem do jogador
+frogCheck-=dt;
+if(frogCheck<=0){frogCheck=3;frogAnchors=[];
+for(let i=0;i<counts.frogs*4&&frogAnchors.length<counts.frogs;i++){
+const a=rnd(i+31,Math.round(p.x/10))*6.283,r=8+rnd(Math.round(p.z/10),i+7)*26;
+const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r,d=world.depth(x,z);
+if(d>=-.04&&d<.18)frogAnchors.push({x,z,ph:i*2.3})}}
+frogs.visible=frogAnchors.length>0;frogs.count=frogAnchors.length;
+frogAnchors.forEach((an,i)=>{const cyc=(t*.45+an.ph)%3,hop=cyc<.45?Math.sin(cyc/.45*Math.PI):0;
+const flee=Math.hypot(an.x-p.x,an.z-p.z)<3.2?1:0;
+const x=an.x+Math.sin(an.ph)*hop*1.1,z=an.z+Math.cos(an.ph)*hop*1.1;
+o.position.set(x,world.H(x,z)+.02+hop*(flee?.55:.3),z);
+o.rotation.set(-hop*.5,an.ph,0);o.scale.setScalar(.9+(i%3)*.2);o.updateMatrix();
+frogs.setMatrixAt(i,o.matrix)});
+if(frogAnchors.length)frogs.instanceMatrix.needsUpdate=true};
 update.setQuality=(q,veg=1)=>{const b=LIFE_COUNTS[q]||LIFE_COUNTS.med;
-counts={birds:Math.round(b.birds*Math.min(1.2,veg)),crabs:b.crabs}};
+counts={birds:Math.round(b.birds*Math.min(1.2,veg)),crabs:b.crabs,frogs:b.frogs}};
 update.stats=()=>({birds:birds.visible?birds.count:0,
-butterflies:0,crabs:crabs.visible?crabs.count:0,calls:2});
+butterflies:0,crabs:crabs.visible?crabs.count:0,
+frogs:frogs.visible?frogs.count:0,calls:3});
 return update}

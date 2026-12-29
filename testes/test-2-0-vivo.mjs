@@ -160,11 +160,11 @@ const rng=seed=>{let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;return 
  const st=life.stats();
  a(st.birds<=LIFE_COUNTS.low.birds&&st.butterflies===0,
   'contagens por perfil, sem borboletas');
- a(st.crabs>0,'caranguejos na praia');a.equal(st.calls,2,'vida = 2 draw calls');
+ a(st.crabs>0,'caranguejos na praia');a(st.frogs>0,'sapos na margem (etapa5)');a.equal(st.calls,3,'vida = 3 draw calls');
  life(.1,{x:0,z:0},.05);a.equal(life.stats().birds,0,'sem bando a noite');
  const b=flockBird(3,2);
  a([b.x,b.z,b.y].every(Number.isFinite),'helpers puros finitos');
- ok('vida ambiente contida (bandos/caranguejos, sem borboletas)')}
+ ok('vida ambiente contida (bandos/caranguejos/sapos, sem borboletas)')}
 
 // --- audio: ambientMix por bioma, incl. vulcao contido
 {const mata=ambientMix({biome:'jungle',day:1,wind:.3});
