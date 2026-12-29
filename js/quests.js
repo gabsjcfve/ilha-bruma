@@ -37,7 +37,7 @@ function farPoint(W,world,rnd,rMin=140,rMax=200){const ps=alive(W);if(!ps.length
 const cx=ps.reduce((s,p)=>s+p.x,0)/ps.length,cz=ps.reduce((s,p)=>s+p.z,0)/ps.length;
 for(let i=0;i<48;i++){const a=rnd()*6.283,r=rMin+rnd()*(rMax-rMin);
 const x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r;
-if(Math.abs(x)>540||Math.abs(z)>540)continue;
+if(Math.abs(x)>860||Math.abs(z)>860)continue;
 if(world.depth(x,z)>.3||world.slope(x,z)>.55||!world.passable(x,z,9))continue;
 if(minDist(W,{x,z})>=rMin*.85)return{x,z}}
 return null}

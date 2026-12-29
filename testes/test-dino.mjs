@@ -35,7 +35,7 @@ const adulto=desiredDistance({len:11,growth:1,aspect:1.8});
 assert.ok(adulto>9&&adulto<12,'adulto grande continua enquadrado');
 assert.ok(Math.abs(desiredDistance({len:4.5,growth:.42,zoom:1.8})/
  desiredDistance({len:4.5,growth:.42,zoom:1})-1.8)<1e-9,'zoom multiplica a distância');
-assert.equal(clampZoom(.1,4.5),.55);ok('zoom do usuário preservado');
+assert.equal(clampZoom(.1,4.5),.42);ok('zoom do usuário preservado');
 assert.ok(eyeHeight(4.5,.42)<1,'mira baixa no filhote');
 assert.ok(desiredDistance({len:20,cave:true})<=7,'caverna continua limitando');
 ok('enquadramento do filhote maior na tela, sem quebrar limites');

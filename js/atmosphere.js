@@ -123,7 +123,7 @@ sun.shadow.map?.dispose();sun.shadow.map=null;camera.far=1400;camera.updateProje
 
 // Som: ver js/audio.js (sistema central). Aqui só imagem.
 // W: estado oficial; p: posição do personagem local; biome: região atual
-function update(W,p,biome,dt){T0+=dt;uni.time.value=T0%3600;
+function update(W,p,biome,dt,under=0){T0+=dt;uni.time.value=T0%3600; // under: 0 seco, 1 camera submersa
 const ang=(W.time-.25)*6.2832,elev=Math.sin(ang),day=smooth((elev+.08)/.35),dusk=clamp(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
 const{cloud:cl=0,rain:rn=0,fog:fg=0,wind=.25,wet=0,bolt=0}=W;
 cave+=((world.caveAt(p.x,p.z)?1:0)-cave)*Math.min(1,dt*2);
@@ -139,31 +139,35 @@ paintEnv(W.time,cl,rn,dir,env);
 // tarefa 6: bruma da manha reforcada — pico mais alto e janela mais larga
 // em volta do amanhecer (antes .55 em .27+-.09, invisivel na clareira);
 // fog.near continua longe o bastante p/ o caminho perto ler limpo
-const local=biome=='swamp'?.6:biome=='jungle'?.22:biome=='river'?.25:biome=='mountain'?.18:0,dawn=clamp(1-Math.abs(W.time-.285)/.115)*.72;
-const thick=clamp(Math.max(fg,local,dawn));uni.haze.value=Math.max(fg,cl*.5,dawn*.55,cave);
+const local=biome=='swamp'?.6:biome=='jungle'||biome=='fernwood'?.22:biome=='river'?.25:biome=='mountain'?.18:0,dawn=clamp(1-Math.abs(W.time-.285)/.115)*.72;
+const thick=clamp(Math.max(fg,local,dawn));uni.haze.value=Math.max(fg,cl*.5,dawn*.55,cave,under);
 const fog=scene.fog;fog.color.copy(horizon.value).lerp(C(env.sun),env.golden*.16);if(biome=='swamp')fog.color.lerp(C(0x7d9a5e),.3*day);if(biome=='jungle')fog.color.lerp(C(0x5d8a68),.28*day);
 // bruma da manha clara (nao escurece o chao: compensa o fechamento da nevoa)
 fog.color.lerp(C(0xe8f2e4),dawn*.3);
 fog.color.lerp(C(0x020304),cave);
 fog.far=q.view*(1-thick*.68)*(1-rn*.22)*(.68+.32*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
+if(under>0){ // submerso legivel: nevoa azul-esverdeada curta, sem preto
+fog.color.lerp(C(0x0d4a56),under*.92);
+fog.far=fog.far*(1-under)+under*(q.view>300?78:q.view>200?62:46);
+fog.near=fog.near*(1-under)+under*2}
 uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;uni.sky.value.copy(horizon.value).lerp(mid.value,.45);
-const open=1-cave*.93,canopy=biome=='jungle'?.82:biome=='forest'?.92:1;
+const open=1-cave*.93,canopy=biome=='jungle'||biome=='fernwood'?.82:biome=='forest'?.92:1;
 const moon=env.moon;sun.color.set(env.sun);
 const grade=gradeAt({time:W.time,cloud:cl,rain:rn,quality:beamName,cave});
 const twi=twilightAt(W.time);
 // sol rasante nao ilumina o chao pelo difuso: no crepusculo o ambiente
 // (hemisferio + rebote quente) carrega a legibilidade; lua mais presente
-sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(1+grade.warm*.14);
+sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(1+grade.warm*.14)*(1-under*.45);
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
 // piso alto no crepusculo/noite (tarefa 1: chao nao pode virar preto)
-hemi.intensity=(.82+.38*day+twi*.95+dawn*.35+(moon?.22:0))*(1-rn*.12)*(1-cave*.82)+flash*4;
+hemi.intensity=((.82+.38*day+twi*.95+dawn*.35+(moon?.22:0))*(1-rn*.12)*(1-cave*.82)+flash*4)*(1-under*.25)+under*.35;
 hemi.color.set(env.hemiSky);hemi.groundColor.set(env.ground);
 uni.light.value=(.26+.68*day*(1-cl*.4))*open;
 uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:Math.max(env.sunI,env.dusk*.55*(1-cl*.8)));
 const sdir=moon?dir.clone().negate():dir;sdir.y=Math.max(sdir.y,.22);
 // sombra acompanha o jogador, presa a grade de texels no espaco da luz
 // (antes: grade de 2 m no mundo, a sombra pulava de 2 em 2 m ao andar)
-const y=world.H(p.x,p.z),texel=shadowTexel(shadowCfg);
+const y=Number.isFinite(p.y)?p.y:world.H(p.x,p.z),texel=shadowTexel(shadowCfg);
 if(texel){_sc.set(p.x,y,p.z);
 _sr.crossVectors(Math.abs(sdir.y)>.95?_sz:_sy,sdir).normalize();
 _su.crossVectors(sdir,_sr);
@@ -172,7 +176,7 @@ _sc.addScaledVector(_su,Math.round(_sc.dot(_su)/texel)*texel-_sc.dot(_su));
 sun.target.position.copy(_sc)}else sun.target.position.set(p.x,y,p.z);
 sun.position.copy(sun.target.position).addScaledVector(sdir,95);
 lamp.intensity=cave*14+(1-day)*(1-cave)*(moon?9:14);
-lamp.color.set(cave>.5?0xffc890:moon?0x9db8e8:0xffc890);lamp.position.set(p.x,y+4,p.z);
+lamp.color.set(cave>.5?0xffc890:moon?0x9db8e8:0xffc890);lamp.position.set(p.x,y+4,p.z);if(under>0)lamp.intensity=Math.max(lamp.intensity,7*under);
 const cx=camera.position.x,cz=camera.position.z,cy=camera.position.y;
 // chuva
 const drops=Math.min(MAXD,Math.round(q.drops*rn))*(cave>.5?0:1),a=rg.attributes.position.array,lx=wind*2.4;rain.visible=drops>0;rg.setDrawRange(0,drops*2);
@@ -181,7 +185,7 @@ rg.attributes.position.needsUpdate=true;
 // partículas em volta do jogador (posição no mundo, repetida numa caixa)
 const wrap=(v,c,s)=>c+((v-c)%s+s*1.5)%s-s/2;
 const fill=(pts,n,fn)=>{const arr=pts.geometry.attributes.position.array,max=arr.length/3;n=Math.min(max,n);for(let i=0;i<n;i++)arr.set(fn(i),i*3);pts.geometry.setDrawRange(0,n);pts.geometry.attributes.position.needsUpdate=true;pts.visible=n>0};
-const wooded=biome=='jungle'||biome=='forest'||biome=='swamp';
+const wooded=biome=='jungle'||biome=='forest'||biome=='swamp'||biome=='fernwood';
 fill(leaves,wooded?Math.round(q.motes*(.35+wind)):0,i=>{const x=wrap(hash(i,5,2)*40+T0*wind*5+Math.sin(T0+i)*1.5,cx,40),z=wrap(hash(i,6,2)*40+T0*wind*1.5,cz,40);return[x,world.H(x,z)+((hash(i,7,2)*12-T0*(.6+wind))%12+12)%12,z]});
 fill(flies,!moon||rn>.1||!(wooded||biome=='river')?0:Math.round(q.motes*.6),i=>{const x=wrap(hash(i,8,2)*34+Math.sin(T0*.4+i)*3,cx,34),z=wrap(hash(i,9,2)*34+Math.cos(T0*.3+i*2)*3,cz,34);return[x,world.H(x,z)+.6+hash(i,1,4)*2+Math.sin(T0+i)*.4,z]});
 mist.material.color.copy(fog.color).lerp(C(0xffffff),.18*day);

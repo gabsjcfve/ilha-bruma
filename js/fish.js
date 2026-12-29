@@ -14,7 +14,7 @@ export const FISH_MIN_DEPTH=1.1;           // profundidade mínima do centro do 
 export const FISH_ORBIT_DEPTH=.5;          // profundidade mínima na órbita do cardume
 export const FISH_FLEE_R=9;                // peixe foge devagar de quem chega perto
 export const FISH_CAP={low:48,med:96,high:999}; // desenhados por perfil (os mais perto)
-const SCHOOLS=16,RESPAWN=50;
+const SCHOOLS=20,RESPAWN=50; // 1.10.0: cardumes tambem nos lugares novos
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 // RNG determinístico (mesmo resultado em qualquer aparelho)
 function mulberry(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -26,8 +26,10 @@ const fields=new WeakMap();
 export function fishField(world){
   let f=fields.get(world);if(f)return f;
   const rnd=mulberry((world.seed^0xF15A)>>>0),schools=[],fish=[];
-  const orbitOk=(x,z,R)=>{let ok=0;for(let i=0;i<24;i++){const a=i/24*6.283;
-    if(world.depth(x+Math.cos(a)*(R+2.6),z+Math.sin(a)*(R+2.6)*.8)>=.3)ok++}return ok>=23};
+  // orbita inteira em agua de verdade (1.10.0: margem nova do recife/canion
+  // deixava peixe a 0,11 m; exige folga em todos os pontos amostrados)
+  const orbitOk=(x,z,R)=>{for(let i=0;i<36;i++){const a=i/36*6.283;
+    if(world.depth(x+Math.cos(a)*(R+3),z+Math.sin(a)*(R+3)*.8)<.42)return false}return true};
   const tryAnchor=(x,z)=>{
     if(schools.length>=SCHOOLS)return false;
     const d=world.depth(x,z);if(d<FISH_MIN_DEPTH||d>7.5||world.level(x,z)<-50)return false;
@@ -50,7 +52,7 @@ export function fishField(world){
     tryAnchor(a[0]+(b[0]-a[0])*t+(rnd()-.5)*6,a[1]+(b[1]-a[1])*t+(rnd()-.5)*6)}
   // 3) resto da ilha (lagoas/pântano/mar raso), longe do centro demais não
   for(let i=0;i<900&&schools.length<SCHOOLS;i++){
-    const a=rnd()*6.283,r=60+rnd()*600;tryAnchor(Math.sin(a)*r,Math.cos(a)*r)}
+    const a=rnd()*6.283,r=60+rnd()*780;tryAnchor(Math.sin(a)*r,Math.cos(a)*r)}
   f={schools,fish};fields.set(world,f);return f;
 }
 export const PALETTE=[0x2fb7a5,0xf2b544,0xef7d54,0x5aa7e8,0xe86a92,0x9acd4f,0x38c8c0,0xf28c3c];
@@ -78,9 +80,10 @@ export function fishPos(world,fish,ft,threats=[]){
   while((fx||fz)&&world.depth(x+fx,z+fz)<.25){fx*=.5;fz*=.5;if(Math.abs(fx)+Math.abs(fz)<.05)fx=fz=0}
   x+=fx;z+=fz;
   const lvl=world.level(x,z),floor=world.H(x,z);
-  // dorso/barbatana fora d'água: a lâmina funda é quase opaca (alpha~.94),
-  // peixe submerso sumiria; nadando na superfície o cardume se vê de longe
-  const y=lvl>-50?Math.max(floor+.35,lvl-.12+Math.sin(ft*1.7+fish.phase*3)*.05):floor+.3;
+  // profundidade varia por peixe (1.10.0): parte do cardume na superficie
+  // (dorso visivel de longe), parte mergulhada p/ pescar nadando fundo
+  const deep=((fish.phase*7.13)%1)*Math.min(2.8,Math.max(0,lvl-floor-.5)*.62);
+  const y=lvl>-50?Math.max(floor+.35,lvl-.12-deep+Math.sin(ft*1.7+fish.phase*3)*.05):floor+.3;
   const r=best<FISH_FLEE_R?Math.atan2(fx+(x2-x)*.6,fz+(z2-z)*.6):Math.atan2(x2-x,z2-z);
   return{x,y,z,r,fleeing:best<FISH_FLEE_R};
 }
@@ -105,7 +108,7 @@ export function catchFish(W,world,eater,{reach:range,threats}={}){
     if(Math.hypot(s.x-eater.x,s.z-eater.z)>maxD+12)continue;
     const p=fishPos(world,f,st.ft,threats||[eater]),d=Math.hypot(p.x-eater.x,p.z-eater.z);
     if(d>maxD)continue;
-    const front=d<2.4||Math.cos(Math.atan2(p.x-eater.x,p.z-eater.z)-eater.r)>.15;
+    const front=(d<2.4||Math.cos(Math.atan2(p.x-eater.x,p.z-eater.z)-eater.r)>.15)&&(!Number.isFinite(eater.y)||Math.abs(p.y-eater.y)<1.8);
     if(front&&d<bd){bd=d;best={...p,id:f.id,size:f.size,gain:fishGain(f.size)}}}
   if(!best)return null;
   st.eaten[best.id]=st.ft+respawnDelay(best.id);

@@ -8,8 +8,8 @@ let n=0;const ok=s=>console.log('ok',++n,s),copy=x=>JSON.parse(JSON.stringify(x)
 let t=Date.now();const w=createWorld(),ms=Date.now()-t,w2=createWorld();
 a.equal(w.fingerprint(),w2.fingerprint());a.deepEqual(w.plants(3,-2,32,2.6),w2.plants(3,-2,32,2.6));a.notEqual(createWorld(SEED+1).fingerprint(),w.fingerprint());ok(`mesma seed gera o mesmo mundo (${w.fingerprint()}, ${ms} ms no Node)`);
 a(!/Math\.(sin|cos|tan|atan2?|pow|exp|log|hypot|random)\b/.test(rd(new URL('../js/world.js',import.meta.url),'utf8').replace(/\/\/.*$/gm,'')));ok('gerador usa só operações iguais em qualquer aparelho');
-a(w.H0.every(Number.isFinite));a(Math.max(...[w.H(-250,-220)])>90);a(w.H(590,590)<-5);let steep=0,flat=0,cells=0;for(let x=-450;x<450;x+=15)for(let z=-450;z<450;z+=15){const s=w.slope(x,z);cells++;if(s>.5)steep++;if(s<.08)flat++}a(steep/cells>.03);a(flat/cells<.6);ok('relevo: serra alta, mar em volta, não é plano');
-const seen=new Set();for(let x=-590;x<590;x+=6)for(let z=-590;z<590;z+=6)seen.add(w.biome(x,z));for(const c of CAVES)seen.add(w.biome(c.x+c.dx*20,c.z+c.dz*20));
+a(w.H0.every(Number.isFinite));a(Math.max(...[w.H(-250,-220)])>90);a(w.H(880,880)<-5,'mar no canto do mapa novo');let steep=0,flat=0,cells=0;for(let x=-450;x<450;x+=15)for(let z=-450;z<450;z+=15){const s=w.slope(x,z);cells++;if(s>.5)steep++;if(s<.08)flat++}a(steep/cells>.03);a(flat/cells<.6);ok('relevo: serra alta, mar em volta, não é plano');
+const seen=new Set();for(let x=-880;x<880;x+=6)for(let z=-880;z<880;z+=6)seen.add(w.biome(x,z));for(const c of CAVES)seen.add(w.biome(c.x+c.dx*20,c.z+c.dz*20));
 for(const b in BIOMES)a(seen.has(b),'bioma ausente: '+b);ok('os '+Object.keys(BIOMES).length+' biomas existem');
 for(const r of RIVERS){for(let i=1;i<r.length;i++)a(r[i][2]<=r[i-1][2],'rio sobe');for(let i=1;i<r.length;i++){const[x0,z0]=r[i-1],[x1,z1]=r[i];if(Math.abs((x0+x1)/2)>500)continue;
 let wet=false;for(let dx=-24;dx<=24&&!wet;dx+=2)for(let dz=-24;dz<=24;dz+=2)if(w.depth((x0+x1)/2+dx,(z0+z1)/2+dz)>.2){wet=true;break}a(wet,'trecho de rio seco em '+x0+','+z0)}}ok('rios descem e têm água em todos os trechos');
@@ -36,8 +36,8 @@ W.p[0].h=1e9;for(let i=0;i<3000;i++){W.p[0].x=W.a[i%W.a.length].x+40;W.p[0].z=W.
 a.equal(kinds.size,Object.keys(WEATHER).length);a(maxStep<.02);ok('7 climas, com mudança gradual')}
 // anfitrião -> convidado
 {let now=1000;const W=newW(w,0,rng(2)),h=Host({getW:()=>W,now:()=>now,join:m=>P(m.k),action:(p,x)=>action(W,p,x,env(w)),maxSpeed,limit:LIMIT,valid:(x,z,p)=>w.passable(x,z,SP[p.k].len)}),g=Guest({now:()=>now});
-let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,10);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
+let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,11);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
 for(let i=0;i<300;i++)sim(W,w,.5,true,rng(i+7));W.wx='forte';const view=g.receive(copy(h.snapshot())).w;for(const k of['time','wx','rain','cloud','fog','wind','wet','bolt'])a.equal(view[k],W[k]);a.deepEqual(view.b,W.b);ok('horário, clima e recursos chegam iguais');
-const size=JSON.stringify(h.snapshot()).length;a(size<9000,size);ok('estado enviado sem geometria ('+size+' bytes)');
+const size=JSON.stringify(h.snapshot()).length;a(size<14000,size);ok('estado enviado sem geometria ('+size+' bytes)');
 const p=W.p[1];Object.assign(p,{x:400,z:100});now+=100;const m={...g.move(p),x:400.5};h.receive(m);a.equal(p.x,400.5);ok('posição além de 300 m é aceita no mapa novo');
 const before=p.x;now+=100;h.receive({...g.move(p),x:tree.x,z:tree.z});a.equal(p.x,before);ok('salto para dentro de árvore é recusado')}

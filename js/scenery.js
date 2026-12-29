@@ -158,7 +158,7 @@ const wl0=WL[k],nw=wl0>-50?clamp(1-(h-wl0)/1.8):0;
 const sv=groundMix(b,{h,ny,nearWater:nw,trail:TRAIL[k],noise:vnoise(x/26,z/26)});
 surfTmp[0]=sv[0];surfTmp[1]=sv[1];surfTmp[2]=sv[2];surfTmp[3]=sv[3];
 const n=hash(i>>3,j>>3,4),n2=hash(i,j,5);
-if(b=='jungle'||b=='forest')c.lerp(d.set(0x6a5636),n*.28);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
+if(b=='jungle'||b=='forest'||b=='fernwood')c.lerp(d.set(0x6a5636),n*.28);if(b=='canyon')c.lerp(d.set(0xd98a52),n*.4);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
 if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
 // musgo e vegetação rala nas encostas da serra
 if(b=='mountain'&&ny>.55&&hash(i>>2,j>>2,11)>.55)c.lerp(d.set(0x5da244),.55);
@@ -280,9 +280,9 @@ const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=tr
 
 // pontos de referência procedurais (1 draw call): arco, cristais, círculo
 // da Árvore Anciã e silhuetas de pico/penhasco/praia/pântano legíveis de longe
-{const geo=solidGeometry('spire',false,0),lm=new T.InstancedMesh(geo,vegMat,96);
-lm.frustumCulled=false;lm.castShadow=true;lm.receiveShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(288).fill(1),3);
-let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=96)return;D.position.set(x,H(x,z)-.4,z);
+{const geo=solidGeometry('spire',false,0),lm=new T.InstancedMesh(geo,vegMat,160);
+lm.frustumCulled=false;lm.castShadow=true;lm.receiveShadow=true;lm.instanceColor=new T.InstancedBufferAttribute(new Float32Array(480).fill(1),3);
+let li=0;const putL=(x,z,rot,rx,rz,sx,sy,tint)=>{if(li>=160)return;D.position.set(x,H(x,z)-.4,z);
 D.rotation.set(rx,rot,rz);D.scale.set(sx,sy,sx);D.updateMatrix();lm.setMatrixAt(li,D.matrix);lm.setColorAt(li,col.setRGB(tint[0],tint[1],tint[2]));li++};
 // Arco de Pedra sobre a trilha ao sul da Clareira do Ninho (pilares colidem: world.props)
 putL(7,-34,.4,0,.14,.95,1.18,[1.85,1.6,1.3]);putL(14,-36,.9,0,-.14,.95,1.18,[1.7,1.5,1.2]);
@@ -290,7 +290,7 @@ putL(10.5,-35,.65,0,1.32,.85,.42,[2,1.75,1.4]);
 putL(4.6,-32.4,.2,0,.3,.55,.6,[1.5,1.35,1.1]);putL(16.4,-37.6,1.1,0,-.3,.55,.6,[1.5,1.35,1.1]);
 // cristais turquesa/violeta: Queda da Bruma, bocas das cavernas, Lago Espelho
 // (no lago, altos o bastante para sair da água) e Coração do Pântano
-for(const[cx,cz,boost]of[[-128,-112,1.25],[238,-140,1.15],[-138,-188,1.15],[66,42,1.9],[240,240,1.3]])
+for(const[cx,cz,boost]of[[-128,-112,1.25],[238,-140,1.15],[-138,-188,1.15],[66,42,1.9],[240,240,1.3],[700,-255,1.2],[-612,-402,1.3],[-578,412,1.1],[690,600,1.2],[90,-785,1.1]])
 for(let i=0;i<7;i++){const a=i*2.4;putL(cx+Math.cos(a)*(1.6+i*.8),cz+Math.sin(a)*(1.6+i*.8),a,(i%3-1)*.22,(i%2?.3:-.3),
 (.3+(i%3)*.15)*boost,(.55+(i%3)*.34)*boost,i%2?[.55,2.3,2.1]:[1.7,1.15,2.5])}
 // círculo de pedras em pé junto à Árvore Anciã

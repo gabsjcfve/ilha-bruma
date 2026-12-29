@@ -22,7 +22,8 @@ import {createPreview} from './preview.js';
 import {initAudio,sfx,volume,uiSound,voice} from './audio.js';
 import {bot} from './bots.js';
 import {createLife} from './life.js';
-import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom} from './camera.js';
+import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,damp,clampZoom,fpEye} from './camera.js';
+import {ensureMotion,stepFly,stepSwim,flyCollide,surfaceAt} from './motion.js';
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
 import {stepSurface,stepBurst,motionFactor,fovFor} from './palette.js';
@@ -71,7 +72,7 @@ setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+
 function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);names[me]=$('nome').value||'Jogador';
 code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
 if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
-net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),modeOf(p.k)),paused:()=>document.hidden,token:old?.token,done:old?.done}):Guest();
+net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,done:old?.done}):Guest();
 peer.on('open',()=>{if(!h)return join();if(on)return;say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old)names=old.names;mine=W.p[0];start()},30)});
 peer.on('connection',c=>{if(!net.accept?.(c.metadata))return c.on('open',()=>{c.send({t:'cheio'});setTimeout(()=>c.close(),500)});conn?.close();hook(c)});
 peer.on('disconnected',()=>!closed&&peer.reconnect());
@@ -89,7 +90,7 @@ addEventListener('pagehide',save);
 $('cod').value=new URLSearchParams(location.search).get('sala')||'';
 // controles
 let ax=0,ay=0,rawX=0,rawY=0,run=0,jid,au;const keys={};
-const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5)});let yaw=0,pitch=.35;
+const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5),pitch:Math.max(-.55,Math.min(1.25,parseFloat(store('bruma-pitch'))||.42)),fp:!!cfg.fp});let yaw=0,pitch=.35,vertHold=0,under=0,hintFly=0,hintSwim=0;
 function start(){if(on)return;on=true;combat.reset();preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake();
 // tutorial só na primeira vez e em quem ainda não jogou
 if(!store('bruma-tut')){const p=meState()||mine;if((p.g||0)<3&&!p.qc)startTutorial();else store('bruma-tut','1')}}
@@ -98,7 +99,10 @@ R.domElement.addEventListener('webglcontextlost',()=>save());
 // chamada vocal: disparada pelo contador sincronizado p.call dentro de audio.sfx (sem duplicar)
 function act(a){au?.resume();uiSound(a=='cfg'||a=='map'?'ok':'click');if(a=='run'){run^=1;return document.querySelector('[data-a=run]').classList.toggle('on',!!run)}if(a=='cfg')return toggleCfg();if(a=='faro')return faro();if(a=='sair')return leave();if(a=='share'){const u=location.origin+location.pathname+'?sala='+code;return navigator.share?navigator.share({text:'Vem pra Ilha Bruma: '+code,url:u}).catch(()=>{}):navigator.clipboard.writeText(u)}
 if(a=='map')return toggleMap();
-{const e=meState()?.e;if(a=='atk'&&on)combat.pressed(e,performance.now()/1000);if(a=='atk'&&e<=10||a=='jump'&&e<=5){found='Sem fôlego: pare de correr um instante.';foundT=2}}if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1}if(net.act(a))send(net.pending())}}
+if(a=='cam'){cfg.fp=cfg.fp?0:1;rig.fp=!!cfg.fp;store('bruma-cfg',JSON.stringify(cfg));found=rig.fp?'Primeira pessoa: arraste p/ olhar, V volta.':'Terceira pessoa.';foundT=2.5;return}
+if(a=='ctr'){rig.recenter((host?W.p[0]:mine).r);store('bruma-pitch',rig.targetPitch);return}
+if(a=='up'||a=='down')return; // segurar: tratado no pointerdown/up
+{const e=meState()?.e;if(a=='atk'&&on)combat.pressed(e,performance.now()/1000);if(a=='atk'&&e<=10||a=='jump'&&e<=5){found='Sem fôlego: pare de correr um instante.';foundT=2}}if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1;if(SP[mine.k].fly&&!mine.air){mine.air=1;mine.vy=4.6}if(SP[mine.k].swim)mine.vy=4.2}if(net.act(a))send(net.pending())}}
 // ação sem botão (tutorial, ovo)
 const request=a=>{if(host)action(W.p[0],a);else if(net.act(a))send(net.pending())};
 // --- combate
@@ -147,6 +151,12 @@ $('perf').onclick=stopPerf;
 $('perf-close').onclick=()=>$('perf-report').hidden=true;
 $('perf-copy').onclick=()=>(navigator.share&&touchUI?navigator.share({text:perfText}):navigator.clipboard.writeText(perfText).then(()=>{$('perf-copy').textContent='Copiado'})).catch(()=>{});
 for(const b of document.querySelectorAll('[data-a]'))b.onpointerdown=()=>act(b.dataset.a);
+// Subir/Descer: segurar (toque ou mouse), sem confundir com joystick/camera
+for(const[a,v]of[['up',1],['down',-1]]){const b=document.querySelector(`[data-a=${a}]`);
+const on2=e=>{e.preventDefault();vertHold=v;b.classList.add('on');au?.resume()};
+const off=()=>{if(vertHold===v)vertHold=0;b.classList.remove('on')};
+b.addEventListener('pointerdown',on2);b.addEventListener('pointerup',off);
+b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)}
 const joy=e=>{const r=$('joy').getBoundingClientRect(),m=r.width*.42;let x=(e.clientX-r.x-r.width/2)/m,y=(e.clientY-r.y-r.height/2)/m,l=Math.hypot(x,y);if(l>1){x/=l;y/=l;l=1}
 $('knob').style.transform=`translate(${x*m}px,${y*m}px)`;const k=l>cfg.dead?(l-cfg.dead)/(1-cfg.dead)/l:0;rawX=x*k;rawY=y*k};
 const joyEnd=e=>{if(e&&e.pointerId!=jid)return;jid=null;rawX=rawY=0;$('knob').style.transform=''};
@@ -154,15 +164,17 @@ $('joy').onpointerdown=e=>{jid=e.pointerId;$('joy').setPointerCapture(jid);joy(e
 // um dedo gira a câmera, dois fazem zoom
 const touch=new Map();const gap=()=>{const[a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 const setZoom=z=>{rig.setZoom(z,SP[(host?W?.p[0]:mine)?.k??0].len);store('bruma-zoom',rig.targetZoom)};
-R.domElement.ondblclick=()=>rig.targetYaw=(host?W.p[0]:mine).r;
+R.domElement.ondblclick=()=>{rig.recenter((host?W.p[0]:mine).r);store('bruma-pitch',rig.targetPitch)};
 R.domElement.onpointerdown=e=>touch.set(e.pointerId,{x:e.clientX,y:e.clientY});
 R.domElement.onwheel=e=>setZoom(rig.targetZoom*(e.deltaY>0?1.12:.89));
 addEventListener('pointermove',e=>{const t=touch.get(e.pointerId);if(!t)return;const dx=e.clientX-t.x,dy=e.clientY-t.y,before=touch.size==2?gap():0;t.x=e.clientX;t.y=e.clientY;
 if(before)setZoom(rig.targetZoom*before/Math.max(1,gap()));else if(touch.size==1)rig.turn(dx,dy,cfg.sens)});
-const lift=e=>touch.delete(e.pointerId);addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
+const lift=e=>{touch.delete(e.pointerId);store('bruma-pitch',rig.targetPitch)};addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 // não deixa o personagem andando sozinho quando o app vai para o fundo
-addEventListener('blur',()=>{joyEnd();touch.clear();for(const k in keys)keys[k]=0});
-onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump'}[e.code];if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
+addEventListener('blur',()=>{joyEnd();touch.clear();vertHold=0;for(const k in keys)keys[k]=0});
+onkeydown=e=>{keys[e.code]=1;if(e.code=='Space')e.preventDefault();
+const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump',KeyV:'cam',KeyG:'ctr'}[e.code];
+if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
 function nearWater(p){for(let r=4;r<200;r+=6)for(let a=0;a<6.28;a+=.3){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(env_.drink({...p,x,z}))return[x,z]}return null}
@@ -182,20 +194,53 @@ m.textContent=st=='ok'?'':st=='erro'?'Prévia 3D indisponível neste aparelho �
 initSpeciesMenu(k=>preview.show(k));preview.show(+$('sp').value||0);
 let pace=0;
 function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;if(!host)mine.jump=Math.max(0,(mine.jump||0)-dt);
+ensureMotion(p,world,modeOf(p.k));
 ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
 let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
 const going=l>.1&&sr.h>0&&!paused;
-// curva suave (bicho grande vira mais devagar)
-if(going){const want=Math.atan2(-x,-y)+yaw;p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*Math.max(8,18-SP[p.k].len*.6)));p.rest=0}
-// água rasa atrasa um pouco; arranca progressivo e freia curto
-const dep=world.depth(p.x,p.z),wade=SP[p.k].fly?1:SP[p.k].swim?(dep>.4?1.15:.8):1-Math.min(.45,dep*.3),top=going?SP[p.k].v*(.7+sr.g*.003)*(p.run?1.7:1)*legs(sr)*l*wade:0;
+// entrada vertical: botoes Subir/Descer segurados ou Espaco/X
+const vert=paused||sr.h<=0?0:vertHold||(keys.Space?1:0)||(keys.KeyX?-1:0);
+p.vert=vert;
+// curva suave (bicho grande e voo em velocidade viram mais devagar)
+if(going){const want=Math.atan2(-x,-y)+yaw;
+const turnRate=(SP[p.k].fly&&p.air?5.5:Math.max(8,18-SP[p.k].len*.6));
+p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*turnRate));p.rest=0}
+// velocidades por modo: voo cruzeiro/impulso, pousado devagar, nado fundo
+const dep=world.depth(p.x,p.z);
+const modeK=SP[p.k].fly?(p.air?(p.run?2.15:1.45):.55):SP[p.k].swim?(dep>.4?(p.run?1.55:1.18):.8):1-Math.min(.45,dep*.3);
+const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK:0;
 pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?Math.max(4,10-SP[p.k].len*.3):16)));
-if(sr.h<=0||paused||(!going&&pace<.4))pace=0;
-if(pace>0)world.move(p,p.x+Math.sin(p.r)*pace*dt,p.z+Math.cos(p.r)*pace*dt,Math.min(9,SP[p.k].len),modeOf(p.k));
+if(sr.h<=0||paused||(!going&&pace<.4&&!p.air))pace=0;
+if(pace>0){const nx=p.x+Math.sin(p.r)*pace*dt,nz=p.z+Math.cos(p.r)*pace*dt;
+if(SP[p.k].fly&&p.air){const[fx,fz,hit]=flyCollide(p,world,nx,nz,1.1);p.x=fx;p.z=fz;
+if(hit)pace*=.55}
+else world.move(p,nx,nz,Math.min(9,SP[p.k].len),
+SP[p.k].fly&&dep<=.25?undefined:modeOf(p.k))}
+// vertical real do jogador (anfitriao e convidado, validado na rede)
+if(SP[p.k].fly){const ev=stepFly(p,world,dt,{vert,forward:pace>2?1:0,stamina:sr.e});
+if(ev.tookOff&&!hintFly){hintFly=1;found='Voando! Segure Subir p/ ganhar altura, Descer p/ pousar.';foundT=4}
+if(ev.landed){found=ev.water?'Pousou na água. Subir decola de novo.':'Pousou.';foundT=2.5}
+if(ev.ceiling&&foundT<.5){found='Altura máxima do voo.';foundT=2}}
+else if(SP[p.k].swim){const ev=stepSwim(p,world,dt,{vert});
+if(ev.submerged&&!hintSwim){hintSwim=1;found='Mergulhando! Subir volta à superfície p/ respirar.';foundT=4}
+if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.';foundT=2.5}}
+else p.y=H(p.x,p.z);
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
 let lastCall=0,focus=null,fishSeen={},prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
+rig.fp=!!cfg.fp;
+if(rig.fp){ // 1a pessoa: olho na cabeca, corpo escondido (loop), olhar livre
+rig.update(dt,desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave}));
+yaw=rig.yaw;pitch=rig.fpPitch;
+const e=fpEye(len,g),fx=Math.sin(q.r),fz=Math.cos(q.r);
+const ex=m.position.x+fx*e.fwd,ez=m.position.z+fz*e.fwd,ey=m.position.y+e.up;
+C.position.set(ex,ey,ez);
+const lx=Math.sin(yaw)*Math.cos(rig.fpPitch),lz=Math.cos(yaw)*Math.cos(rig.fpPitch);
+C.lookAt(ex+lx*10,ey+Math.sin(rig.fpPitch)*10,ez+lz*10);
+motionF=damp(motionF,0,3.4,dt);particles.setStretch(motionF);
+if(Math.abs(C.fov-58)>.03){C.fov=damp(C.fov,58,4,dt);C.updateProjectionMatrix()}
+return}
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
 // foco suavizado com leve antecipação do movimento (não treme, não atrasa)
@@ -207,12 +252,12 @@ const k=1-Math.exp(-dt*9);focus.x+=(tx-focus.x)*k;focus.z+=(tz-focus.z)*k;focus.
 const px=focus.x,pz=focus.z,base=focus.y+eye;
 // colisão: encolhe rápido se terreno/tronco/pedra tapar, volta devagar
 const free=freeDistance({x:px,z:pz,base,yaw:rig.yaw,pitch:pt,desired,minDist:minDistance(len,g),
- heightAt:(x,z)=>Math.max(H(x,z),world.level(x,z)),obstaclesAt:(x,z)=>world.nearby(x,z,3)});
+ heightAt:(x,z)=>H(x,z),obstaclesAt:(x,z)=>world.nearby(x,z,3)}); // sem trava na superficie: camera mergulha junto
 rig.update(dt,free);yaw=rig.yaw;pitch=rig.pitch;
 const fx=Math.sin(yaw),fz=Math.cos(yaw),sh=shoulder(len,g);
 // ombro: câmera levemente ao lado, mira à frente do dino (vê o caminho)
 const cx=px-fx*rig.dist*Math.cos(pt)+fz*sh,cz=pz-fz*rig.dist*Math.cos(pt)-fx*sh;
-let cy=Math.max(H(cx,cz)+.75,world.level(cx,cz)+.55,base+rig.dist*Math.sin(pt));
+let cy=Math.max(H(cx,cz)+.6,base+rig.dist*Math.sin(pt));
 if(cave)cy=Math.min(cy,cave.floor+6.5);
 C.position.set(cx,cy,cz);
 // tarefa 2: mira um pouco mais p/ baixo com a câmera mais alta — o
@@ -222,7 +267,7 @@ C.lookAt(px+fx*len*g*.35,base-rig.dist*.13,pz+fz*len*g*.35);
 // fator suavizado pela velocidade real; FOV abre proporcional,
 // particulas alongam e a vinheta radial aperta nas bordas (blur de
 // borda so no Alto, via CSS). Parado, tudo volta a zero.
-const target=rig.dist>3?motionFactor({speed:vl,max:SP[q.k].v*1.7,run:q.run,quality}):0;
+const target=rig.dist>3?motionFactor({speed:Math.hypot(vl,q.vy||0),max:SP[q.k].v*2.2,run:q.run,quality}):0;
 motionF=damp(motionF,target,target>motionF?2.6:3.4,dt);
 if(motionF<.01)motionF=0;
 particles.setStretch(motionF);
@@ -280,7 +325,19 @@ u.refl.material.opacity=(quality=='high'?.42:.34)*Math.min(1,dep*2.2)*
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastQuest='',hudPrev=null,hudFlash=0;
-function hud(q,o){const n=v=>Math.round(v),stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
+function hud(q,o){const n=v=>Math.round(v);
+// botoes contextuais + indicador de altitude/profundidade
+{const p=host?W.p[0]:mine,vert2=!!(SP[q.k].fly||SP[q.k].swim);
+for(const a of['up','down'])document.querySelector(`[data-a=${a}]`).style.display=vert2?'':'none';
+const camB=document.querySelector('[data-a=cam]');
+camB.classList.toggle('on',!!cfg.fp);
+camB.querySelector('.lbl').textContent=cfg.fp?'3ª pessoa':'1ª pessoa';
+const alt=$('alt');let txt='';
+if(SP[q.k].fly&&Number.isFinite(p.y)){const agl=Math.max(0,p.y-surfaceAt(world,p.x,p.z));
+txt=p.air?'Altitude '+Math.round(agl)+' m':'Pousado · segure Subir p/ decolar'}
+else if(SP[q.k].swim&&Number.isFinite(p.y)){const lvl=world.level(p.x,p.z),dep=lvl>-50?Math.max(0,lvl-p.y):0;
+txt=dep>1.7?'Profundidade '+dep.toFixed(1).replace('.',',')+' m · respiração '+Math.round(q.br??100)+'%':'Na superfície · segure Descer p/ mergulhar'}
+alt.hidden=!txt;if(txt&&alt.textContent!==txt)alt.textContent=txt}const stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
 // painel resumido (item 5): título, progresso+companheiro, lugar/hora/clima;
 // sala/status só no multiplayer ou quando há problema; coordenadas ficam no mapa
@@ -337,10 +394,11 @@ if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
 function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
 if(on&&W&&world){step(dt);
 const p=host?W.p[0]:mine,view=QUALITY[quality].view;
-W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
+W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc,y:mine.y,vy:mine.vy,air:mine.air,br:mine.br}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
 // só carrega, anima e desenha os animais por perto
 const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
-W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
+W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,(a.y??p.y)-(p.y??0),a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.75&&!behind(a,Math.hypot(a.x-p.x,a.z-p.z)))});
+if(meshes[me]?.o)meshes[me].o.visible=!cfg.fp; // 1a pessoa esconde o proprio corpo
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
 {const threats=[...W.p.filter(Boolean),...W.a.filter(a=>FISH_EATERS.includes(a.k)&&a.h>0)];
@@ -377,7 +435,13 @@ uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
-scenery.update(p.x,p.z,yaw,W.b,dt);const atmoOut=atmo.update(W,p,biome,dt);atmoDay=atmoOut.day;
+scenery.update(p.x,p.z,yaw,W.b,dt);
+// camera submersa? nivel da agua no ponto da camera x altura dela
+{const lvl=world.level(C.position.x,C.position.z);
+const target=lvl>-50&&C.position.y<lvl-.15?1:0;
+under+=(target-under)*Math.min(1,dt*5);if(Math.abs(under-target)<.02)under=target;
+$('fx').classList.toggle('uw',under>.4)}
+const atmoOut=atmo.update(W,p,biome,dt,under);atmoDay=atmoOut.day;
 {const gr=atmoOut.grade,key=quality+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
 if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
 R.domElement.style.filter=quality=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
@@ -392,7 +456,7 @@ fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),
 $('bt-legacy').onclick=openLegacy;
 $('bt-tut').onclick=()=>{if(on)startTutorial()};
 $('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
-if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host&&W.p[1])W.p[1].tp=(W.p[1].tp||0)+1}});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

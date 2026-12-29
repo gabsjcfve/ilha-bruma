@@ -51,7 +51,11 @@ folego:'<path d="M3 8h10a3 3 0 1 0-3-3M2 12h14a3 3 0 1 1-3 3M3 16h7"/>',
 // crescimento: broto
 cresc:'<path d="M12 21v-8"/><path d="M12 13C12 9 9 6 4.5 6c0 4.5 3 7 7.5 7z"/><path d="M12 11c0-4 3-6.5 7.5-6.5 0 4.5-3 6.5-7.5 6.5z"/>',
 // corpo: escudo
-corpo:'<path d="M12 3l7 2.5V11c0 5-3 8.5-7 10-4-1.5-7-5-7-10V5.5L12 3z"/>'};
+corpo:'<path d="M12 3l7 2.5V11c0 5-3 8.5-7 10-4-1.5-7-5-7-10V5.5L12 3z"/>',
+up:'<path d="M12 19V6M6 11l6-6 6 6"/>',
+down:'<path d="M12 5v13M6 13l6 6 6-6"/>',
+cam:'<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+ctr:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>'};
 export const ICON_NAMES=Object.keys(P);
 export const icon=(n,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[n]||''}</svg>`;
 // informações do menu de escolha (índice = SP em rules.js / SPECIES em pose.js)
@@ -63,5 +67,5 @@ export const SPECIES_INFO=[
 {n:'Estegossauro',dieta:'Herbívoro',tag:'Placas e espinhos',desc:'Devagar e tranquilo, com cauda perigosa para quem chega perto demais.',vel:2,forca:4,vida:4},
 {n:'Apatossauro',dieta:'Herbívoro',tag:'Gigante gentil',desc:'O maior da ilha: quase nada te ameaça, mas encher essa barriga leva tempo.',vel:2,forca:3,vida:5},
 {n:'Espinossauro',dieta:'Carnívoro',tag:'O pescador de vela',desc:'Maior que o T-Rex, com vela nas costas e focinho de crocodilo. Dono dos rios e do pântano.',vel:3,forca:5,vida:5},
-{n:'Pterodáctilo',dieta:'Carnívoro',tag:'Asas da ilha',desc:'Voa sobre praias, rios e penhascos. Rápido e frágil: caça pelo alto e foge pelo céu.',vel:5,forca:2,vida:2},
-{n:'Plesiossauro',dieta:'Carnívoro',tag:'O pescoço do lago',desc:'Nada nos lagos e rios fundos com quatro nadadeiras. Na terra é lento; na água, manda.',vel:4,forca:3,vida:4}];
+{n:'Pterodáctilo',dieta:'Carnívoro',tag:'Asas da ilha',desc:'Voo de verdade: segure Subir para decolar e ganhar altura, Descer para pousar. Rápido e frágil: caça pelo alto e foge pelo céu.',vel:5,forca:2,vida:2},
+{n:'Plesiossauro',dieta:'Carnívoro',tag:'O pescoço do lago',desc:'Nada na superfície e mergulha fundo com Subir/Descer, pescando no caminho. Na terra não anda; na água, manda.',vel:4,forca:3,vida:4}];

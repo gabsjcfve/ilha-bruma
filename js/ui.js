@@ -2,7 +2,7 @@
 // Fase 4: sem emojis; volumes/gráficos da 1.2 preservados.
 import {icon,SPECIES_INFO} from './icons.js';
 const $=i=>document.getElementById(i);
-export const cfg={dist:1,sens:1,size:1,dead:.1,vol:.8,volAmb:.8,volDino:.9,volFx:.9,volUi:.7,volMusic:.55};
+export const cfg={dist:1,sens:1,size:1,dead:.1,vol:.8,volAmb:.8,volDino:.9,volFx:.9,volUi:.7,volMusic:.55,fp:0};
 try{Object.assign(cfg,JSON.parse(localStorage['bruma-cfg']))}catch{}
 const apply=()=>document.documentElement.style.setProperty('--s',cfg.size);
 const label=(id,ic,text)=>{const b=$(id);if(b)b.innerHTML=icon(ic)+`<span>${text}</span>`};
@@ -39,10 +39,11 @@ label('inst','inst','Instalar app');
 const quest=$('quest');if(quest)quest.onclick=()=>{quest.classList.toggle('open');quest.setAttribute('aria-expanded',quest.classList.contains('open'))};
 const tela=$('tela');if(tela)tela.innerHTML=icon('full');
 const p=$('cfg');p.innerHTML=`<h2>${icon('cfg')}Ajustes</h2>`+
-[['vol','Volume geral (0 desliga)',0,1],['volAmb','Ambiente',0,1],['volDino','Dinossauros',0,1],['volFx','Efeitos',0,1],['volUi','Interface',0,1],['volMusic','Música',0,1],['dist','Distância da câmera',.7,1.6],['sens','Sensibilidade da câmera',.4,2],['size','Tamanho dos controles',.85,1.15],['dead','Zona morta do joystick',0,.3]].map(([k,n,a,b])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${cfg[k]}"></label>`).join('')+
-`<label>Gráficos<select id="q2"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label><div class="cfg-foot"><button id="bt-legacy">Legado e feitos</button><button id="bt-tut">Rever tutorial</button></div><div class="cfg-foot"><button id="bt-perf">Medir desempenho (10 min)</button><button id="bt-report">Último relatório</button></div><div class="cfg-foot"><button id="fs">${icon('full')}Tela cheia</button><button id="ok">${icon('fechar')}Fechar</button></div>`;
+[['vol','Volume geral (0 desliga)',0,1],['volAmb','Ambiente',0,1],['volDino','Dinossauros',0,1],['volFx','Efeitos',0,1],['volUi','Interface',0,1],['volMusic','Música',0,1],['dist','Distância da câmera',.5,2.2],['sens','Sensibilidade da câmera',.4,2],['size','Tamanho dos controles',.85,1.15],['dead','Zona morta do joystick',0,.3]].map(([k,n,a,b])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${cfg[k]}"></label>`).join('')+
+`<label>Primeira pessoa<select id="qfp"><option value="0">Desligada (3ª pessoa)</option><option value="1">Ligada</option></select></label><p class="cfg-help">Câmera: arraste a tela p/ girar 360°, pinça ou roda p/ zoom, toque duplo ou botão Centro p/ recentralizar. Voo/nado: segure Subir/Descer (teclas Espaço/X). 1ª pessoa: botão ou tecla V.</p><label>Gráficos<select id="q2"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label><div class="cfg-foot"><button id="bt-legacy">Legado e feitos</button><button id="bt-tut">Rever tutorial</button></div><div class="cfg-foot"><button id="bt-perf">Medir desempenho (10 min)</button><button id="bt-report">Último relatório</button></div><div class="cfg-foot"><button id="fs">${icon('full')}Tela cheia</button><button id="ok">${icon('fechar')}Fechar</button></div>`;
 p.oninput=e=>{const k=e.target.dataset.k;if(!k)return;cfg[k]=+e.target.value;apply();volume();try{localStorage['bruma-cfg']=JSON.stringify(cfg)}catch{}};
 $('q2').value=quality();$('q2').onchange=e=>setQuality(e.target.value);
+$('qfp').value=String(cfg.fp?1:0);$('qfp').onchange=e=>{cfg.fp=+e.target.value;try{localStorage['bruma-cfg']=JSON.stringify(cfg)}catch{}};
 $('fs').hidden=!document.documentElement.requestFullscreen;
 $('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('ok').onclick=()=>p.style.display='none';apply()}

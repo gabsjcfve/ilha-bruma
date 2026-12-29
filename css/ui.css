@@ -367,3 +367,18 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
  #menu.has-solo .play>*{grid-column:1/-1}
  #menu.has-solo #continuar,#menu.has-solo #solo{grid-column:auto;min-height:44px;font-size:13px;padding:4px;white-space:normal;line-height:1.1}}
 @media(orientation:portrait) and (max-height:680px){#hud.tuting #found{display:none}}
+/* 1.10.0: subir/descer, 1a pessoa, altitude/profundidade, submerso */
+#bt [data-a=ctr]{position:fixed;right:max(8px,var(--sar));width:46px;height:46px;top:max(8px,var(--sat));margin-top:208px}
+#bt [data-a=ctr] span.lbl{display:none}
+#bt [data-a=up]{background:#2e5a6ecc}#bt [data-a=down]{background:#274b5ecc}
+#bt [data-a=cam].on{background:var(--amber);color:#1c1607}
+#alt{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bth)*3*var(--s,1) + 86px + var(--sab));
+ z-index:2;background:#0b1a17cc;border:1px solid var(--line);border-radius:999px;
+ padding:5px 14px;font-size:13px;font-weight:800;color:#dff3e2;pointer-events:none;white-space:nowrap}
+#fx.uw{background:radial-gradient(ellipse at center,rgba(20,110,120,.10) 40%,rgba(6,60,80,.42) 100%),
+ radial-gradient(ellipse at center,transparent 58%,rgba(6,12,8,var(--vig,.3)) 108%)}
+.cfg-help{color:var(--mut);font-size:13px;line-height:1.45;margin:6px 0}
+@media(orientation:landscape) and (max-height:560px){
+ #bt [data-a=ctr]{margin-top:0;top:max(8px,var(--sat));width:44px;height:44px;
+  right:calc(max(8px,var(--sar)) + 200px)}
+ #alt{bottom:calc(66px + var(--sab));left:calc(50vw - 62px)}}

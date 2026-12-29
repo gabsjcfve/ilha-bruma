@@ -1,7 +1,7 @@
 // Direção de arte da Ilha Bruma: paleta viva low-poly (dados puros, testáveis no Node).
 // Fase 2 (visual): cores chapadas e legíveis no celular, sem realismo.
 export const TERRAIN={sea:0x9db38a,beach:0xf2d492,swamp:0x5d7a3a,river:0x5da24a,mountain:0x8d8fa3,
-rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,
+rocky:0xb08968,plain:0x74b843,jungle:0x3f7a34,forest:0x4f9438,clearing:0x63b03c,cave:0x5a5148,canyon:0xb45a38,fernwood:0x2e7a3e,reef:0xe8d9a0,
 // Legibilidade tarefa 2: trilha era laranja saturada (sat .45) e engolia o
 // raptor/T-Rex quentes; vira terra batida clara e dessaturada (sat .24,
 // mesmo brilho) — o dinossauro quente passa a ser a coisa saturada da cena.
@@ -131,6 +131,9 @@ export function groundMix(biome,{h=5,ny=1,nearWater=0,trail=0,noise=.5}={}){
  else if(biome=='mountain'){moss=.4;dirt=.24;stone=.42}
  else if(biome=='rocky'){moss=.14;dirt=.42;stone=.5}
  else if(biome=='cave'){mud=.22;dirt=.3;stone=.85}
+ else if(biome=='canyon'){mud=.06;moss=.05;dirt=.55;stone=.6}
+ else if(biome=='fernwood'){mud=.14+nw*.6;moss=.62;dirt=.3}
+ else if(biome=='reef'){mud=nw*.5;dirt=.34;stone=.1}
  else if(biome=='sea'){mud=.7;moss=.2}
  // margem molhada sempre vira lama/areia molhada, mesmo fora do bioma rio
  mud=Math.max(mud,nw*nw*(biome=='beach'?.5:.9));

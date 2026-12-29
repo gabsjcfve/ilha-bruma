@@ -7,23 +7,39 @@ import {NEST_RANGE} from './legacy.js';
 import {newWeather,stepWeather,WEATHER} from './weather.js';
 import {stepQuests,fillEvent} from './quests.js';
 import {stepFish,wildFishing} from './fish.js';
-export const VERSION=10,LIMIT=800,DAY_SECONDS=600;
+import {ensureMotion,flyStamina,SWIM} from './motion.js';
+// protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
+export const VERSION=11,LIMIT=920,DAY_SECONDS=600;
 // espécie, região de origem
 export const FAUNA=[[3,['jungle','forest'],220],[4,['plain','clearing','forest']],[4,['forest','river']],[5,['plain']],[5,['plain','river']],[1,['river','forest']],[1,['river','swamp']],
 [3,['rocky','forest'],280],[0,['jungle'],120],[0,['rocky','forest'],120],[0,['swamp','jungle'],120],[2,['plain','clearing'],80],[2,['forest','plain'],80],[1,['river','clearing'],60],[1,['beach','forest'],60],
-[1,['clearing','forest','river'],430],[5,['plain','clearing','forest'],420],[2,['clearing','forest'],430],[4,['forest','jungle'],420],[0,['jungle','mountain','forest'],450],[6,['river','swamp'],260],[7,['beach','rocky'],180],[7,['river','beach'],320],[8,['river'],200],[8,['swamp','river'],380]];
-export const newW=(world,k,rnd=Math.random)=>({v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},fish:{ft:0,eaten:{}},p:[P(k),null],
-a:FAUNA.map(([k,b,away])=>{const[x,z]=k==8?waterSpot(world,rnd,away):spot(world,rnd,b,away);return{k,b,away,x,z,r:rnd()*6.28,h:SP[k].hp,m:meatOf(SP[k].hp),age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0}}),
-b:world.bushes.map(()=>100)});
-export const maxSpeed=p=>SP[p.k].v*(.7+p.g*.003)*1.7*legs(p);
+[1,['clearing','forest','river'],430],[5,['plain','clearing','forest'],420],[2,['clearing','forest'],430],[4,['forest','jungle'],420],[0,['jungle','mountain','forest'],450],[6,['river','swamp'],260],[7,['beach','rocky'],180],[7,['river','beach'],320],[8,['river'],200],[8,['swamp','river'],380],
+// fauna dos lugares novos (1.10.0)
+[0,['fernwood'],560],[1,['fernwood','plain'],560],[2,['canyon','rocky'],560],
+[7,['canyon','beach'],520],[7,['fernwood','river'],600],[8,['river'],520]];
+export const newW=(world,k,rnd=Math.random)=>{const p0=ensureMotion(P(k),world,modeOf(k));return{v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},fish:{ft:0,eaten:{}},p:[p0,null],
+a:FAUNA.map(([k,b,away])=>{const[x,z]=k==8?waterSpot(world,rnd,away):spot(world,rnd,b,away);const e={k,b,away,x,z,r:rnd()*6.28,h:SP[k].hp,m:meatOf(SP[k].hp),age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0,vy:0,air:0,br:100};ensureMotion(e,world,modeOf(k));if(k==7){e.air=1;e.y=world.H(x,z)+26}return e}),
+b:world.bushes.map(()=>100)}};
+export const maxSpeed=p=>SP[p.k].v*(.7+p.g*.003)*1.7*legs(p)*(SP[p.k].fly?1.5:SP[p.k].swim?1.15:1);
 export const env=world=>({drink:p=>world.drink(p.x,p.z,SP[p.k].len*.7+1.5),bush:world.bushes,clear:(a,b)=>line(world,a,b),
 nest:p=>nestsOf(world).some(n=>Math.hypot(n.x-p.x,n.z-p.z)<NEST_RANGE),ok:(x,z)=>world.passable(x,z,4)&&world.depth(x,z)<.3,
 swimOk:(x,z)=>world.depth(x,z)>=SWIM_MIN&&world.inSwimNet(x,z)});
 export const nestsOf=world=>(world.props||[]).filter(o=>o.kind=='nest'&&!o.hidden);
 export function sim(W,world,dt,online,rnd=Math.random){W.time=(W.time+dt/DAY_SECONDS)%1;stepWeather(W,dt,rnd);W.v=VERSION;
 // arbustos se recuperam devagar
+while(W.b.length<world.bushes.length)W.b.push(100); // save antigo, mapa novo
 for(let i=0;i<W.b.length;i++)if(W.b[i]<100)W.b[i]=Math.min(100,Math.round((Math.max(0,W.b[i])+dt*.12)*1000)/1000);
 for(const p of W.p)if(p){p.act-=dt;p.cd-=dt;p.hurt-=dt;p.jump=Math.max(0,(p.jump||0)-dt);p.off=p!==W.p[0]&&!online;
+ensureMotion(p,world,modeOf(p.k));
+// folego de voo e respiracao de mergulho (autoritativo no anfitriao)
+if(SP[p.k].fly&&p.h>0)p.e=Math.max(0,Math.min(100,p.e+flyStamina(p.vert||0,p.air)*dt));
+if(SP[p.k].swim&&p.h>0){const lvl=world.level(p.x,p.z);
+p.br=lvl>-50&&p.y<lvl-1.7?Math.max(0,(p.br??100)-SWIM.breathDrain*dt):Math.min(100,(p.br??100)+SWIM.breathGain*dt)}
+if(!modeOf(p.k)&&p.h>0)p.y=world.H(p.x,p.z);
+// terrestre em agua funda (save antigo no mapa novo): volta p/ a margem
+if(!modeOf(p.k)&&p.h>0&&world.depth(p.x,p.z)>world.maxDepth(Math.min(9,SP[p.k].len))+1){
+outer:for(let r=8;r<400;r+=8)for(let i=0;i<16;i++){const a=i/16*6.283,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;
+if(world.passable(x,z,Math.min(9,SP[p.k].len))&&world.depth(x,z)<.3){p.x=x;p.z=z;p.tp=(p.tp||0)+1;break outer}}}
 // plesiossauro em terra (save antigo, ovo no ninho, spawn errado) volta
 // p/ a agua navegavel mais perto: em terra ele nao anda mais
 if(SP[p.k].swim&&p.h>0&&world.depth(p.x,p.z)<SWIM_MIN){const[x,z]=world.nearestSwim(p.x,p.z);p.x=x;p.z=z;p.tp=(p.tp||0)+1}
