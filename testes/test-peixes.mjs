@@ -88,10 +88,10 @@ ok('plesio e espino pescam no ataque, fome sobe, cardume repõe');
 {const W=newW(world,8);delete W.fish;
  sim(W,world,.1,false,()=>.5);
  a(W.fish&&Number.isFinite(W.fish.ft),'fillFish completou o save antigo');
- a.equal(W.v,VERSION);a.equal(VERSION,11);
+ a.equal(W.v,VERSION);a.equal(VERSION,12);
  const salvo=JSON.parse(JSON.stringify(W));
  a(salvo.fish&&salvo.fish.eaten!==undefined,'W.fish sobrevive ao save JSON');
- ok('save antigo abre, protocolo 11')}
+ ok('save antigo abre, protocolo 12')}
 
 // sincronização: snapshot leva só {ft,eaten} (pequeno), sem mudar protocolo
 {const W=newW(world,8);const{W:_,p}=pescador(8);Object.assign(W.p[0],p);

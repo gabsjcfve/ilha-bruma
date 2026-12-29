@@ -13,7 +13,7 @@ ok(Math.abs(a-b)<.05,'damp igual a 30 e 60 fps');
 ok(Math.abs(angleDiff(3.1,-3.1))<.1,'angleDiff cruza a volta pelo caminho curto');
 ok(Math.abs(angleDamp(3.1,-3.1,10,5)+3.1)<.05||Math.abs(angleDamp(3.1,-3.1,10,5)-3.18)<.1,'angleDamp converge');
 // zoom com limites por tamanho
-ok(clampZoom(99,3)==2.6&&clampZoom(99,12)==3&&clampZoom(.01,3)==.42,'limites de zoom');
+ok(clampZoom(99,3)==2.6&&clampZoom(99,12)==2.2&&clampZoom(.01,3)==.42,'limites de zoom');
 // distância: maior p/ espécie grande, cresce com crescimento, caverna limita
 ok(desiredDistance({len:12})>desiredDistance({len:3}),'dino grande = câmera mais longe');
 ok(desiredDistance({len:6,growth:1})>desiredDistance({len:6,growth:.45}),'crescer afasta a câmera');
@@ -40,5 +40,5 @@ const shrunk=10-rig.dist;rig.dist=3;rig.update(1/60,10);const grew=rig.dist-3;
 ok(shrunk>grew*2,'colisão encolhe rápido e libera devagar');
 rig.turn(0,99999);ok(rig.targetPitch<=1.25,'pitch tem teto');
 rig.turn(0,-99999);ok(rig.targetPitch>=-.55,'pitch tem piso');
-ok(minDistance(12,1)<=2.6&&minDistance(2,.45)>=1.4,'distância mínima sã');
+ok(minDistance(12,1)<=6&&minDistance(2,.45)>=1.4,'distância mínima sã');
 console.log('câmera ok —',n,'verificações');

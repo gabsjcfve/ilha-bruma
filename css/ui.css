@@ -481,3 +481,6 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 @media(orientation:landscape) and (max-height:560px) and (max-width:760px){
  :root{--panelw:168px;--joy:84px;--btc:52px;--bth:47px}}
 #bt-more.on{background:var(--amber);color:#1c1607}
+
+/* etapa2 carregamento */
+#boot{margin:.5rem 0}#boot-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}#boot-bar i{display:block;height:100%;width:15%;background:#7fc97f;transition:width .3s}#boot-txt{margin:.35rem 0;font-size:.9em;opacity:.9}#boot-retry{padding:.5rem 1rem;border-radius:10px}

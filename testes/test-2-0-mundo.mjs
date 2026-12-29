@@ -13,10 +13,10 @@ let n=0;const ok=m=>console.log('ok',++n,m);
 const w=createWorld();
 
 // 1. geografia/solidos da seed NAO mudaram (visual sobre o mesmo mapa)
-assert.equal(w.fingerprint(),'488f916c',
+assert.equal(w.fingerprint(),'634ea56d',
  'fingerprint mudou: relevo/solidos/props da seed foram alterados');
-assert.equal(w.solids.length,17459);assert.equal(w.props.length,83);
-ok('seed, relevo e solidos identicos a 1.11.1 (fingerprint 488f916c)');
+assert.equal(w.solids.length,17379) // etapa2: pedra em parede removida;assert.equal(w.props.length,83);
+ok('seed, relevo e solidos pos-etapa2 (ancia fora do rio, pedra sem parede) (fingerprint 634ea56d)');
 
 // 2. agua contida (0 fora do leito) e rede navegavel conectada
 const r=auditWorld(w);

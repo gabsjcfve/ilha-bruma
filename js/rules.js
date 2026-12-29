@@ -43,14 +43,24 @@ if(a=='tut')return tutorialCarcass(W,p,ok,swimOk);
 if(a=='rest')p.rest^=1;if(a=='call'){p.call++;p.loud=2}
 // pulo: arco visual sincronizado pelo estado (posição no chão segue a simulação)
 const jp=moveProfile(p.k,p.g);
-if(a=='jump'&&s.fly&&!p.air&&p.e>5){p.air=1;p.vy=jp.jumpV;p.e-=jp.jumpCost;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
-else if(a=='jump'&&s.swim&&p.e>5){p.vy=jp.jumpV;p.e-=jp.jumpCost;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
-else if(a=='jump'&&!(p.jump>0)&&p.e>5){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e-=jp.jumpCost;p.rest=0}
-if(a=='atk'&&p.e>10&&p.cd<=0){p.cd=ATK_CD;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;
-// mira assistida (toque): sem alvo à frente, vira para o mais próximo ao alcance
-const perto=W.a.filter(t=>t.h>0&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.2&&(!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<reach(p)+5)&&(clear?.(p,t)??true)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
-if(perto[0]&&!perto.some(t=>Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)>.5))p.r=Math.atan2(perto[0].x-p.x,perto[0].z-p.z);p.e-=(p.run?1.8:1)*(7+massOf(p.k,p.g)*6);const hits=[];for(const t of W.a.concat(W.p))if(t&&t!==p&&t.h>0&&inArc(p,t)&&(!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<reach(p)+5)&&t.g===undefined&&(clear?.(p,t)??true)){t.bl=Math.min(60,(t.bl||0)+5);const dmg=rush*[22,14,24,40,22,26,38,16,26][p.k]*Math.min(1.2,Math.max(.3,s.len/SP[t.k].len))*(.5+p.g/100)*power(p)*damageBonus(p);t.h=Math.max(0,t.h-dmg);hits.push([W.a.indexOf(t),Math.max(1,Math.round(dmg)),rush>1?1:0]);if(t.h<=0){t.age=0;fillLegacy(p).rec.kill++}t.hurt=.4;if(p===W.p[0])t.mk=1}
-// acertos deste golpe: o aparelho desenha barra de vida e números
+if(a=='jump'&&s.fly&&!p.air&&p.e>=jp.jumpCost){p.air=1;p.vy=jp.jumpV;p.e=Math.max(0,p.e-jp.jumpCost);p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
+else if(a=='jump'&&s.swim&&p.e>=jp.jumpCost){p.vy=jp.jumpV;p.e=Math.max(0,p.e-jp.jumpCost);p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
+else if(a=='jump'&&!(p.jump>0)&&p.e>=jp.jumpCost){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e=Math.max(0,p.e-jp.jumpCost);p.rest=0}
+const atkCost=(p.run?1.8:1)*(7+massOf(p.k,p.g)*6);
+if(a=='atk'&&p.e>=atkCost&&p.cd<=0){p.cd=ATK_CD;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;
+// etapa2: mira assistida so ate ~104 graus e girando no limite do corpo;
+// tolerancia vertical curta; dano cheio no alvo principal, metade nos demais
+const vTol=Math.min(3.5,reach(p)*.5),vOk=t=>!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<vTol;
+const perto=W.a.filter(t=>t.h>0&&Math.hypot(t.x-p.x,t.z-p.z)<hitRange(p,t)&&vOk(t)&&(clear?.(p,t)??true)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
+if(perto[0]&&!perto.some(t=>Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)>.5)){
+ const want=Math.atan2(perto[0].x-p.x,perto[0].z-p.z),diff=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r));
+ if(Math.cos(diff)>-.25)p.r+=Math.max(-.9,Math.min(.9,diff))}
+p.e=Math.max(0,p.e-atkCost);const hits=[];let mainHit=false;
+for(const t of W.a.concat(W.p))if(t&&t!==p&&t.h>0&&inArc(p,t)&&vOk(t)&&t.g===undefined&&(clear?.(p,t)??true)){
+ t.bl=Math.min(60,(t.bl||0)+5);
+ const dmg=(mainHit?.5:1)*rush*[22,14,24,40,22,26,38,16,26][p.k]*Math.min(1.2,Math.max(.3,s.len/SP[t.k].len))*(.5+p.g/100)*power(p)*damageBonus(p);
+ mainHit=true;t.h=Math.max(0,t.h-dmg);hits.push([W.a.indexOf(t),Math.max(1,Math.round(dmg)),rush>1?1:0]);
+ if(t.h<=0){t.age=0;fillLegacy(p).rec.kill++}t.hurt=.4;if(p===W.p[0])t.mk=1}
 if(hits.length){p.ht=hits;p.hn=(p.hn||0)+1}}
 if(a=='use'){fill(p);const eaten=()=>{p.ec=1.5;p.rest=0;fillLegacy(p).rec.eat++};const water=drink?.(p),food=()=>{if(p.ec>0)return false;if(s.meat){const c=carcass(W,p);if(c){const bite=Math.min(c.m,20*(1+p.g/100));c.m-=bite;p.f=Math.min(100,p.f+25*(bite/(20*(1+p.g/100)))/(1+p.g/150)*(c.age>150?.5:1));eaten();p.kind='eat';p.act=1;return true}}
 else{const i=bush.findIndex(([x,z],i)=>W.b[i]>0&&Math.hypot(x-p.x,z-p.z)<4);if(i>=0){W.b[i]-=25;p.f=Math.min(100,p.f+15/(1+p.g/150));eaten();p.kind='eat';p.act=1;return true}}};
