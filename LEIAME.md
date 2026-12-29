@@ -635,3 +635,31 @@ Referência sugerida: média acima de 30 FPS e queda menor que 15% do primeiro a
 sozinho para segurar o FPS.
 
 Testes novos: `node testes/test-melhorias3.mjs`.
+
+## 1.8.2 — Auditoria visual e correção das animações (sobre a 1.8.1)
+- **Joelhos do IK (js/gait.js)**: o polo saía do joelho atual; com a perna
+  esticada o vetor sumia e o joelho dobrava pro lado errado, com tremor
+  (tricerátopo, estegossauro e apatossauro invertiam patas andando). Polo
+  anatômico estável: cotovelo pra trás, joelho pra frente.
+- **Passada por pata**: o ganho único mantinha a assimetria esquerda/direita
+  dos FBX. Run do tricerátopo ~2,3 m nas quatro patas (antes uma fazia 2,94 m).
+- **Bípede sem IK desnecessário**: sem correção a fazer, o movimento do FBX
+  fica intacto.
+- **Pé direito dos bípedes no Run** flutuava e nunca encostava (raptor
+  0,29 m, parassauro 0,24 m, T-Rex 0,75 m). Apoio suave desce a pata em
+  fase de apoio até encostar (0,24 / 0,20 / 0,61 m).
+- **Idle e Ataque**: a elevação anti-penetração levantava o corpo inteiro e
+  os pés flutuavam. Idle aplica 55%, Ataque 65%; locomoção, morte e pulo
+  integrais.
+- **Pulo duplo**: o clipe já sobe o corpo 1,0–3,4 m e o arco do jogo somava
+  outro tanto. Arco a 45%.
+- **Cauda, cabeça e tronco**: movimento secundário por código no ritmo da
+  passada, amplitude por espécie, balanço de tronco também no Walk.
+- **Diagnóstico** (diagnostico-modelos.html): velocidade, quadro a quadro,
+  fase do clipe, esqueleto, articulações, IK liga/desliga, chão
+  plano/subida/descida/irregular, filhote/adulto, câmeras. A versão antiga
+  nem aplicava o IK.
+- FBX originais intactos; multiplayer, saves e câmera preservados.
+  Relatório completo em docs/AUDITORIA-ANIMACOES.md.
+- Protocolo 9 (o mesmo da 1.8.1) e cache bruma-1.8.2: fechem e reabram o
+  app nos **dois aparelhos** para a mesma versão.

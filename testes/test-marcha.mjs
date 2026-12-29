@@ -9,4 +9,10 @@ assert.ok(Math.abs(syncPhase(.9,.2,.4)-.1)<1e-9);
 // os seis FBX têm os seis clipes
 for(const n of SPECIES){const b=readFileSync(new URL(`../models/${n}.fbx`,import.meta.url)).toString('latin1');
 for(const c of CLIPS)assert.ok(b.includes('_'+c),n+' sem '+c)}
+// auditoria 1.8.1: polo anatomico estavel e ganho por pata no gait.js
+// (o polo tirado do joelho atual virava o joelho dos quadrupedes)
+const gait=readFileSync(new URL('../js/gait.js',import.meta.url),'utf8');
+assert.ok(gait.includes("l.front?-1:1"),'polo anatomico cotovelo/joelho');
+assert.ok(gait.includes('target/Math.max'),'ganho por pata');
+assert.ok(gait.includes('!QUAD[k]'),'bipede sem IK desnecessario/plantar so bipede');
 console.log('marcha ok');

@@ -57,6 +57,10 @@ export const bankAngle=(angVel,speed,visualLen=5)=>(clamp(-angVel*Math.min(speed
 export const jumpDuration=len=>clamp(.62+len*.035,.68,1.05);
 export const jumpHeight=(len,scale=1)=>clamp(len*scale*.34,.35,2.4);
 export const jumpPhase=(remaining,len)=>clamp(1-remaining/jumpDuration(len),0,1);
+// quanto da elevacao anti-penetracao aplicar: no Idle/Ataque ela levanta o
+// corpo inteiro e os pes flutuam (medido: ate 0,5 m no ataque dos bipedes);
+// locomocao/morte/pulo mantem integral p/ nao enterrar no chao
+export const liftScaleFor=n=>n=='Idle'?.55:n=='Attack'||n=='Attack2'?.65:1;
 export function jumpArc(remaining,len,scale=1){
 if(!(remaining>0))return 0;
 return Math.pow(Math.sin(Math.PI*jumpPhase(remaining,len)),1.25)*jumpHeight(len,scale)}
