@@ -4,6 +4,7 @@ import {jumpDuration} from './pose.js';
 import {wound,meatOf,power} from './survival.js';
 import {spot,waterSpot,SWIM_MIN} from './world.js';
 import {ensureMotion,stepFly,stepSwim,flyCollide,surfaceAt,swimBand} from './motion.js';
+import {SpatialGrid,decideEvery} from './graphics.js';
 // habitats entre os quais o pterodactilo selvagem voa (1.10.0)
 export const FLY_HABITATS=[[60,-780],[-640,-430],[700,-255],[690,600],[-140,790],[-578,412],[200,-400],[-336,292]];
 const T=(o)=>({sight:32,hear:45,smell:40,power:10,walk:2,run:6,eat:3,give:10,...o});
@@ -67,10 +68,10 @@ return l.slice().sort((p,q)=>dist(a,p)-dist(a,q))[0]||null}
 // presa/carcaca alcancavel p/ quem so nada: na agua ou na beirinha
 const inReachOfWater=(world,t)=>world.depth(t.x,t.z)>.05||
 [[4,0],[-4,0],[0,4],[0,-4]].some(([dx,dz])=>world.depth(t.x+dx,t.z+dz)>=SWIM_MIN);
-export function decide(W,world,a,live,rnd=Math.random){
+export function decide(W,world,a,live,rnd=Math.random,pool=null){
 live.forEach((t,i)=>t.id??='x'+i);
 const c=TRAITS[a.k],low=a.h<SP[a.k].hp*.45,set=(s,t,dir)=>{a.s=s;a.to=t?{x:t.x,z:t.z}:null;a.tg=t?.id??null;if(dir!==undefined)a.dir=dir};
-const near=live.filter(t=>t!==a&&t.id!==a.id&&t.h>0&&dist(a,t)<150).sort((p,q)=>dist(a,p)-dist(a,q));
+const near=(pool||live).filter(t=>t!==a&&t.id!==a.id&&t.h>0&&dist(a,t)<150).sort((p,q)=>dist(a,p)-dist(a,q));
 const mates=near.filter(t=>t.k===a.k&&t.g===undefined&&dist(a,t)<30),pack=c.pack?mates.length:0;
 const farP=W.p.some(Boolean)&&W.p.every(q=>!q||q.off||dist(a,q)>260);
 const noticed=near.filter(t=>(!farP||t.g!==undefined||t.k===a.k)&&(sees(world,W,a,t)||hears(a,t)));
@@ -96,7 +97,7 @@ const scared=mates.find(t=>t.s=='Fleeing');if(scared)return set('Fleeing',null,s
 const caller=c.alarm&&mates.find(t=>t.loud>0);if(caller)return set('Alert',caller);
 const wary=mates.find(t=>t.s=='Alert'&&t.to&&(t.alertT||0)>0);
 if(wary&&!c.meat){a.alertT=Math.max(0,Math.min(2.5,wary.alertT-.5));return set('Alert',wary.to)}
-if(c.meat){const body=live.filter(t=>t.g===undefined&&t.h<=0&&t.m>0&&dist(a,t)<c.smell&&(modeOf(a.k)!='swim'||inReachOfWater(world,t))).sort((p,q)=>dist(a,p)-dist(a,q))[0];
+if(c.meat){const body=(pool||live).filter(t=>t.g===undefined&&t.h<=0&&t.m>0&&dist(a,t)<c.smell&&(modeOf(a.k)!='swim'||inReachOfWater(world,t))).sort((p,q)=>dist(a,p)-dist(a,q))[0];
 if(body){const rival=noticed.find(t=>TRAITS[t.k].meat&&t.k!==a.k&&size(t)<size(a)&&dist(t,body)<12);
 if(rival&&dist(a,rival)<reach(a)+6)return set('Attacking',rival);
 if(a.hu>30)return set(dist(a,body)<reach(a)+SP[body.k].len*.15?'Feeding':'Investigating',body)}
@@ -156,6 +157,9 @@ if(Math.hypot(a.x-bx,a.z-bz)<v*dt*.3){if((a.stuck=(a.stuck||0)+dt)>1){a.side=-si
 export function ecosystem(W,world,dt,rnd=Math.random){
 W.p.forEach((p,i)=>p&&(p.id='p'+i));W.a.forEach((a,i)=>a.id??='a'+i);
 const players=W.p.filter(p=>p&&!p.off),live=players.concat(W.a);for(const p of players)p.loud-=dt;
+// etapa3: busca espacial das entidades vivas (world.nearby cobre os
+// solidos do terreno; isto cobre animais/jogadores, que se movem)
+const grid=new SpatialGrid(40).rebuild(live),cand=[];
 for(const a of W.a){a.act-=dt;a.hurt-=dt;a.bt=Math.max(0,(a.bt||0)-dt);a.restCd=Math.max(0,(a.restCd||0)-dt);a.alertT=Math.max(0,(a.alertT||0)-dt);a.jump=Math.max(0,(a.jump||0)-dt);a.jcd=Math.max(0,(a.jcd||0)-dt);a.loud-=dt;a.cry-=dt;a.cool-=dt;a.mem-=dt;
 if(a.h<=0){a.s='Dead';a.run=a.rest=0;a.age=(a.age||0)+dt;if((a.m-=dt*.2)<=0){[a.x,a.z]=a.k==8?waterSpot(world,rnd,a.away):spot(world,rnd,a.b,a.away);Object.assign(a,{h:SP[a.k].hp,m:meatOf(SP[a.k].hp),age:0,s:'Idle',tg:null,hunt:0,chase:0,bl:0,hu:20,th:20,vy:0,br:100});ensureMotion(a,world,modeOf(a.k));if(a.k==7){a.air=1;a.y=world.H(a.x,a.z)+26}}continue}
 const c=TRAITS[a.k];a.hu??=rnd()*70;a.th??=rnd()*60;a.st??=100;a.s??='Idle';
@@ -163,10 +167,11 @@ const c=TRAITS[a.k];a.hu??=rnd()*70;a.th??=rnd()*60;a.st??=100;a.s??='Idle';
 if(modeOf(a.k)=='swim'&&world.depth(a.x,a.z)<SWIM_MIN){[a.x,a.z]=world.nearestSwim(a.x,a.z);a.tg=null;a.hunt=0;a.s='Idle'}
 a.hu=Math.min(100,a.hu+dt*(c.meat?.25:.35));a.th=Math.min(100,a.th+dt*.3);
 if(a.bl>0){a.h=Math.max(0,a.h-a.bl*.02*dt);a.bl=Math.max(0,a.bl-dt*.5);if(!a.h){a.age=0;continue}}
-const far=players.every(p=>dist(a,p)>260);
-// longe: decide pouco e anda devagar, mas continua vivendo
+const dPlayer=players.length?Math.min(...players.map(p=>dist(a,p))):9999,far=dPlayer>260;
+// longe: decide pouco e anda devagar, mas continua vivendo (3 faixas)
 ensureMotion(a,world,modeOf(a.k));
-if((a.tk=(a.tk??rnd())-dt)<=0){a.tk=far?3:.25;decide(W,world,a,live,rnd)}
+if((a.tk=(a.tk??rnd())-dt)<=0){a.tk=decideEvery(dPlayer);
+decide(W,world,a,live,rnd,grid.query(a.x,a.z,160,cand))}
 // pterodactilo selvagem: voa entre habitats quando nao esta cacando/fugindo
 if(a.k==7&&(['Idle','Wander'].includes(a.s)||a.s=='Recovering'&&a.st>=55)){
 a.hab??=((a.id?parseInt(a.id.slice(1))||0:0)%FLY_HABITATS.length);
@@ -213,4 +218,4 @@ else if(s=='Chasing'||s=='Attacking'||s=='Stalking'||s=='Investigating')targetY=
 else if(s=='Wander'||s=='Idle'){const cyc=Math.sin((a.bt||0)*.9+idNum(a)*1.7);
 targetY=Math.max(bottom,Math.min(top,lvl-(a.beh=='mergulho'?1.9+cyc*1.1:1.3+cyc*.7)))}
 stepSwim(a,world,dt,{vert:Math.max(-1,Math.min(1,(targetY-a.y)/2.5))})}
-if(!far)for(const o of W.a){const d=dist(a,o),min=(SP[a.k].len+SP[o.k].len)*.2;if(o!==a&&d<min&&d>.01){const x=a.x+(a.x-o.x)/d*dt*2,z=a.z+(a.z-o.z)/d*dt*2;if(modeOf(a.k)||world.depth(x,z)<.8){const ox=a.x,oz=a.z;world.move(a,x,z,Math.min(SP[a.k].len,9),modeOf(a.k));if(!modeOf(a.k)&&world.depth(a.x,a.z)>1.2){a.x=ox;a.z=oz}}}}}}
+if(dPlayer<260)for(const o of grid.query(a.x,a.z,14,cand)){if(o.g!==undefined)continue;const d=dist(a,o),min=(SP[a.k].len+SP[o.k].len)*.2;if(o!==a&&d<min&&d>.01){const x=a.x+(a.x-o.x)/d*dt*2,z=a.z+(a.z-o.z)/d*dt*2;if(modeOf(a.k)||world.depth(x,z)<.8){const ox=a.x,oz=a.z;world.move(a,x,z,Math.min(SP[a.k].len,9),modeOf(a.k));if(!modeOf(a.k)&&world.depth(a.x,a.z)>1.2){a.x=ox;a.z=oz}}}}}}

@@ -59,7 +59,7 @@ const {needs}=await import('../js/survival.js');
 const {ambientMix,volcanoLevel,surfaceFor,footstepProfile,breathProfile}=
  await import('../js/audio.js');
 const {createParticles,PARTICLE_CAPS}=await import('../js/particles.js');
-const {createLife,flockBird,butterflyAt,LIFE_COUNTS}=await import('../js/life.js');
+const {createLife,flockBird,LIFE_COUNTS}=await import('../js/life.js');
 const {fishPos,fishField}=await import('../js/fish.js');
 const {createDrawStats}=await import('../js/perf.js');
 let n=0;const ok=m=>console.log('ok',++n,m);
@@ -151,19 +151,20 @@ const rng=seed=>{let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;return 
  ps.update(30);a.equal(ps.alive(),0,'pool esvazia com o tempo');
  ok('particulas: pooling limitado + ripple/pegada/brasa')}
 
-// --- vida ambiente: bandos/borboletas/caranguejos contidos
+// --- vida ambiente: bandos/caranguejos (borboletas removidas a pedido
+// do Gabriel, 29/12/2026)
 {const scene={kids:[],add(m){this.kids.push(m)}};
  const beach={...world,biome:()=>'beach',depth:()=>.05,H:()=>1};
  const life=createLife(scene,beach);life.setQuality('low');
  for(let i=0;i<60;i++)life(.1,{x:0,z:0},.5);
  const st=life.stats();
- a(st.birds<=LIFE_COUNTS.low.birds&&st.butterflies<=LIFE_COUNTS.low.butterflies,
-  'contagens por perfil');
- a(st.crabs>0,'caranguejos na praia');a.equal(st.calls,3,'vida = 3 draw calls');
+ a(st.birds<=LIFE_COUNTS.low.birds&&st.butterflies===0,
+  'contagens por perfil, sem borboletas');
+ a(st.crabs>0,'caranguejos na praia');a.equal(st.calls,2,'vida = 2 draw calls');
  life(.1,{x:0,z:0},.05);a.equal(life.stats().birds,0,'sem bando a noite');
- const b=flockBird(3,2),f=butterflyAt(2,2);
- a([b.x,b.z,b.y,f.x,f.z,f.y].every(Number.isFinite),'helpers puros finitos');
- ok('vida ambiente contida (bandos/borboletas/caranguejos)')}
+ const b=flockBird(3,2);
+ a([b.x,b.z,b.y].every(Number.isFinite),'helpers puros finitos');
+ ok('vida ambiente contida (bandos/caranguejos, sem borboletas)')}
 
 // --- audio: ambientMix por bioma, incl. vulcao contido
 {const mata=ambientMix({biome:'jungle',day:1,wind:.3});

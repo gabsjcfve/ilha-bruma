@@ -4,10 +4,8 @@ import {waterY,waterQuads,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
 import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS,VOLCANO,volcanoK} from './palette.js';
 
-export const QUALITY={
-low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
-med:{n:'Médio',pr:1.35,view:270,lod:70,far:250,plants:52,step:2.6,shadow:1024,drops:800,motes:90,rays:true,terrain:[130,260]},
-high:{n:'Alto',pr:1.75,view:380,lod:105,far:350,plants:75,step:2.1,shadow:2048,drops:1600,motes:160,rays:true,terrain:[190,360]}};
+export {QUALITY} from './graphics.js';
+import {QUALITY} from './graphics.js';
 const CH=40,CS=CH*CELL,NC=(N-1)/CH,PATCH=32;
 
 export function createScenery(scene,world,uni){
@@ -664,17 +662,17 @@ let last={x:1e9,z:1e9,yaw:9},q=QUALITY.med,pending=[];
 const setNormal=(mat,tex,base,k)=>{const want=k>0?tex:null;
 if(mat.normalMap!==want){mat.normalMap=want;mat.needsUpdate=true}
 mat.normalScale.setScalar(base*k)};
-function setQuality(name){q=QUALITY[name];patches.clear();last.x=1e9;
+function setQuality(name,gfx){q=gfx?.q||QUALITY[name];patches.clear();last.x=1e9;
 windAmpU.value=name=='low'?.55:name=='med'?.85:1; // balanço reduz, não some
-const vq=VOLCANO_Q[name]||VOLCANO_Q.med;
-smokePts.geometry.setDrawRange(0,vq.smoke);
-emberPts.geometry.setDrawRange(0,vq.embers);
+const vq=VOLCANO_Q[name]||VOLCANO_Q.med,partK=gfx?.particles??1;
+smokePts.geometry.setDrawRange(0,Math.round(vq.smoke*partK));
+emberPts.geometry.setDrawRange(0,Math.round(vq.embers*partK));
 const k=NORMAL_SCALE[name]??1;
 setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
 setNormal(rockMat,groundNormal,.85,k);
 printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
 aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
-reflQ=REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
+reflQ=gfx?REFLECT[['low','med','high'][gfx.water]]||REFLECT.med:REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
 streakMat.uniforms.uStrength.value=reflQ.strength;sssU.value=(SSS[name]||SSS.med).leaf;
 for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
 printHead%=printCap;

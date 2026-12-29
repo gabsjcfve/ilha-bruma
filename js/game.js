@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun} from './models.js';
+import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun,modelStats} from './models.js';
+import {resolveGraphics,detectAuto,autoStep,animEvery,createPool,customFromPreset,GFX_MODES} from './graphics.js';
 import {SP,P,modeOf,carcass,moveProfile,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
@@ -40,9 +41,20 @@ const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{v
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
-let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
+let quality=GFX_MODES.includes(store('bruma-q'))?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
+// etapa3: modo (preset/personalizado/automatico) resolve num pacote so;
+// subsistemas recebem o degrau base + o pacote. Qualidade so muda desenho.
+let autoLevel=detectAuto({deviceMemory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,dpr:devicePixelRatio,mobile:matchMedia('(pointer:coarse)').matches});
+let gfx=resolveGraphics(quality,cfg.gfx,autoLevel,QUALITY);
 let world,scenery,atmo,map,env_,life,fishRender,mysteryRender,solo=false,hp=100,gradeKey='';const particles=createParticles(S);
-function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');gradeKey='';const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);life?.setQuality?.(n);setDinoQuality(n);$('q').value=n}
+function setQuality(n){quality=GFX_MODES.includes(n)?n:'med';store('bruma-q',quality);
+if(quality=='custom'&&!cfg.gfx){cfg.gfx=customFromPreset(gfx.q);store('bruma-cfg',JSON.stringify(cfg))}
+gfx=resolveGraphics(quality,cfg.gfx,autoLevel,QUALITY);
+$('fx').classList.toggle('speedblur',gfx.base=='high');gradeKey='';
+maxPr=Math.min(devicePixelRatio,gfx.pr);pr=maxPr;R.setPixelRatio(pr);size();
+scenery?.setQuality(gfx.base,gfx);atmo?.setQuality(gfx.q,R,gfx.base,gfx);
+particles.setQuality(gfx.base,gfx.particles);life?.setQuality?.(gfx.base,gfx.vegetation);
+setDinoQuality(gfx.base);$('q').value=quality;const q2=$('q2');if(q2)q2.value=quality}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);fishRender?.mesh.removeFromParent();fishRender=createFishRender(T,S,world);mysteryRender?.group.removeFromParent();mysteryRender=createMysteryRender(T,S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
@@ -143,7 +155,7 @@ $('egg').onclick=openLegacy;
 let perf=null,perfText='';const PERF_MIN=10;
 function deviceInfo(){const gl=R.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');
 return{'Aparelho':navigator.userAgent,'Tela':innerWidth+'x'+innerHeight+' · densidade '+devicePixelRatio,'Memória / núcleos':(navigator.deviceMemory??'?')+' GB / '+(navigator.hardwareConcurrency??'?'),
-'GPU':x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'não informada','Gráficos':$('q').selectedOptions[0].text}}
+'GPU':x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'não informada','Gráficos':gfx.label}}
 const battery=()=>navigator.getBattery?.().then(b=>({level:Math.round(b.level*100),charging:b.charging})).catch(()=>null)??Promise.resolve(null);
 function startPerf(){if(!on)return;$('cfg').style.display='none';perf={s:createStats(),calls:0,tris:0};const run=perf;
 battery().then(b=>run.b0=b);$('perf').hidden=false;found='Medindo por '+PERF_MIN+' min: jogue normalmente, sem carregador.';foundT=6}
@@ -283,7 +295,7 @@ C.lookAt(px+fx*len*g*.35,base-rig.dist*.13,pz+fz*len*g*.35);
 // fator suavizado pela velocidade real; FOV abre proporcional,
 // particulas alongam e a vinheta radial aperta nas bordas (blur de
 // borda so no Alto, via CSS). Parado, tudo volta a zero.
-const target=rig.dist>3?motionFactor({speed:Math.hypot(vl,q.vy||0),max:SP[q.k].v*2.2,run:q.run,quality}):0;
+const target=rig.dist>3?motionFactor({speed:Math.hypot(vl,q.vy||0),max:SP[q.k].v*2.2,run:q.run,quality:gfx.base}):0;
 motionF=damp(motionF,target,target>motionF?2.6:3.4,dt);
 if(motionF<.01)motionF=0;
 particles.setStretch(motionF);
@@ -298,8 +310,18 @@ if(motionF>.35&&motionT<=0){motionT=.13;const p=host?W.p[0]:mine;
 const fx2=Math.sin(p.r),fz2=Math.cos(p.r),dep=world.depth(p.x,p.z);
 particles.burst(p.x-fx2*SP[q.k].len*.3,H(p.x,p.z)+.15,p.z-fz2*SP[q.k].len*.3,
 dep>.08?'splash':'dust',.8,3,-fx2*vl*.35,-fz2*vl*.35)}}
-function dino(list,i,e,k,dt,sc,show){let d=list[i];if(d&&d.k!==k){S.remove(d.o);d=null}
-if(!d){if(!show)return;d=list[i]={k,o:makeDino(S,k,SP[k].len)};d.o.position.set(e.x,H(e.x,e.z),e.z);
+const dinoPool=createPool(2);let frameNo=0;
+function dino(list,i,e,k,dt,sc,show,dist=0){let d=list[i];
+if(d&&d.k!==k){S.remove(d.o);dinoPool.give(d.k,d);d=list[i]=null}
+// etapa3: longe alem da visao, a malha volta p/ o pool da especie
+// (teto 2) em vez de ficar na cena invisivel; perto de novo, reusa.
+if(d&&!show&&dist>gfx.view*1.25&&list===ai){S.remove(d.o);
+ if(!dinoPool.give(k,d))d.o.traverse(n=>{for(const m of[n.material].flat())m?.dispose?.()});
+ d=list[i]=null;return}
+if(!d){if(!show)return;const pooled=dinoPool.take(k);
+ d=list[i]=pooled||{k,o:makeDino(S,k,SP[k].len)};
+ if(pooled){S.add(d.o);d.o.userData.first=true;d.o.visible=true}
+ d.o.position.set(e.x,H(e.x,e.z),e.z);
 d.o.userData.fx=(type,o,ent,u)=>{const dep=world.depth(o.position.x,o.position.z),wet=dep>.08,sc=Math.max(.5,SP[k].len*.16);
 const x=o.position.x,z=o.position.z,gy=H(x,z),fx=Math.sin(ent.r),fz=Math.cos(ent.r);
 // cinema item 9: superficie da pisada decide poeira x lama x respingo
@@ -326,17 +348,21 @@ const y=surf=='splash'?world.level(x,z):gy;
 particles.burst(x-fx*sc*.6,y,z-fz*sc*.6,b.type,b.scale,b.count,
 -fx*u.v*.16,-fz*u.v*.16)}}}
 if(d.o.visible=show){const dep=world.depth(e.x,e.z),wetF=dep>.04?.85:Math.min(1,W.wet*.75+W.rain*.35);
-animate(d.o,e,dt,sc,H,wetF,dep); // 2.0: profundidade real p/ nado do espinossauro
+// etapa3: animacao em faixas — perto todo quadro, meio a cada 2, longe a
+// cada 4, sempre com o dt acumulado (sem salto nem teleporte visual)
+const u0=d.o.userData;u0.animAcc=(u0.animAcc||0)+dt;
+if(frameNo%animEvery(dist)===(i%animEvery(dist))||u0.first){
+ animate(d.o,e,Math.min(.12,u0.animAcc),sc,H,wetF,dep);u0.animAcc=0}
 // cinema item 7: borrao de reflexo na agua esticado p/ a camera
 const u=d.o.userData;
-if(u.refl){const lvl=world.level(e.x,e.z),on=dep>.05&&lvl>-50&&quality!='low';
+if(u.refl){const lvl=world.level(e.x,e.z),on=dep>.05&&lvl>-50&&gfx.water>0;
 u.refl.visible=on;
 if(on){const ang=Math.atan2(C.position.x-e.x,C.position.z-e.z),dd=ang-d.o.rotation.y;
-const L=SP[k].len*(quality=='high'?2.1:1.7);
+const L=SP[k].len*(gfx.water>1?2.1:1.7);
 u.refl.rotation.y=dd;
 u.refl.position.set(Math.sin(dd)*SP[k].len*.18,(lvl+.04-d.o.position.y)/Math.max(sc,.2),Math.cos(dd)*SP[k].len*.18);
 u.refl.scale.set(SP[k].len*.62,1,L);
-u.refl.material.opacity=(quality=='high'?.42:.34)*Math.min(1,dep*2.2)*
+u.refl.material.opacity=(gfx.water>1?.42:.34)*Math.min(1,dep*2.2)*
 (.82+.18*Math.sin(performance.now()*.004+e.x))}}const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -419,19 +445,40 @@ if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
  const full=[qTxt,eTxt,mysTxt].filter(Boolean).join('. ');
  el.title=full;el.setAttribute('aria-label',full?full+'. Toque para expandir ou recolher.':'Objetivo');
  el.classList.toggle('trunc',[...el.querySelectorAll('.q-main,small')].some(x=>x.scrollHeight>x.clientHeight+1))}}
-function loop(now){requestAnimationFrame(loop);const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;
+// etapa3: diagnostico opcional + automatico em jogo
+let diagT=0,fpsEma=60,fpsSum=0,fpsN=0,pingMs=null,pingT=0,autoT=0,autoCool=0,autoSum=0,autoN=0;
+async function readPing(){try{const pc=conn?.peerConnection;if(!pc?.getStats){pingMs=null;return}
+ const st=await pc.getStats();pingMs=null;
+ st.forEach(r=>{if(r.type=='candidate-pair'&&(r.nominated||r.state=='succeeded')&&Number.isFinite(r.currentRoundTripTime))pingMs=Math.round(r.currentRoundTripTime*1000)})}catch{pingMs=null}}
+function diagFrame(real){if(real>0&&real<1){fpsEma+=(1/real-fpsEma)*.05;fpsSum+=1/real;fpsN++;autoSum+=1/real;autoN++}
+ if(quality=='auto'&&on){autoT+=real;autoCool-=real;
+  if(autoT>4){const avg=autoN?autoSum/autoN:60;autoT=0;autoSum=0;autoN=0;
+   const next=autoCool<=0?autoStep(autoLevel,avg):null;
+   if(next){autoLevel=next;autoCool=10;setQuality('auto')}}}
+ const el=$('diag');if(!el)return;el.hidden=!cfg.diag;if(!cfg.diag)return;
+ diagT-=real;pingT-=real;if(pingT<=0){pingT=2;readPing()}
+ if(diagT>0)return;diagT=.5;
+ const info=R.info.render,active=ai.filter(d=>d&&d.o.visible).length,ms=modelStats();
+ el.textContent=`FPS ${Math.round(fpsEma)} (média ${fpsN?Math.round(fpsSum/fpsN):'—'}) · ping ${pingMs===null?(solo?'solo':'—'):pingMs+' ms'}\n`+
+ `${info.calls} chamadas · ${Math.round(info.triangles/1000)}k triângulos · res ${pr.toFixed(2)}x\n`+
+ `animais ativos ${active}/${W?.a.length??0} · pool ${dinoPool.size()} · ${gfx.label}\n`+
+ `modelos ${ms.loaded}/${ms.total} (${(ms.bytesLoaded/1048576).toFixed(1)}/${(ms.bytesTotal/1048576).toFixed(1)} MB)`}
+function loop(now){requestAnimationFrame(loop);
+// etapa3: limite de FPS do personalizado (30/45/60) segura o quadro inteiro
+if(gfx.fpsCap&&now-t0<1000/gfx.fpsCap-1)return;
+const real=(now-t0)/1000,dt=Math.min(.05,real);t0=now;frameNo++;
 if(on&&W&&world){step(dt);
-const p=host?W.p[0]:mine,view=QUALITY[quality].view;
+const p=host?W.p[0]:mine,view=gfx.view;
 W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc,y:mine.y,vy:mine.vy,air:mine.air,br:mine.br}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
 // só carrega, anima e desenha os animais por perto
 const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
-W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,(a.y??p.y)-(p.y??0),a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.75&&!behind(a,Math.hypot(a.x-p.x,a.z-p.z)))});
+W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,(a.y??p.y)-(p.y??0),a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.75&&!behind(a,Math.hypot(a.x-p.x,a.z-p.z)),d)});
 if(meshes[me]?.o)meshes[me].o.visible=!cfg.fp; // 1a pessoa esconde o proprio corpo
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
 {const threats=[...W.p.filter(Boolean),...W.a.filter(a=>FISH_EATERS.includes(a.k)&&a.h>0)];
-fishRender?.update(dt,W,threats,p,quality);
-mysteryRender?.update(dt,W,W.p[me]||p,quality);
+fishRender?.update(dt,W,threats,p,gfx.base);
+mysteryRender?.update(dt,W,W.p[me]||p,gfx.base);
 // pesca obvia (1.11.0): anel no peixe mais perto, verde = pode morder
 fishHintState=FISH_EATERS.includes(p.k)?fishHint(W,world,p):null;
 if(fishHintState&&fishHintState.near.dist<34){
@@ -482,21 +529,21 @@ const target=lvl>-50&&C.position.y<lvl-.15?1:0;
 under+=(target-under)*Math.min(1,dt*5);if(Math.abs(under-target)<.02)under=target;
 $('fx').classList.toggle('uw',under>.4)}
 const atmoOut=atmo.update(W,p,biome,dt,under);atmoDay=atmoOut.day;
-{const gr=atmoOut.grade,key=quality+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
+{const gr=atmoOut.grade,key=gfx.base+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
 if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
-R.domElement.style.filter=quality=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
+R.domElement.style.filter=gfx.base=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
 $('fx').style.setProperty('--vig',gr.vignette)}}
 foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off)map.explore(o.x,o.z); // descoberta não atropela banner fresco
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me],W.p[me]?.mys?.found||[])}}}
-R.render(S,C);
+R.render(S,C);if(!(on&&W&&world))diagFrame(real);
 if(on&&W&&world){const p=meState();if(p){tutorialFrame(dt);combat.update(dt,{W,p,C,mine:meshes[me]?.o,meshes:ai.map(d=>d&&d.o.visible?d:null),H,now:now/1000,host,world})}
-perfFrame(real*1000)}
+perfFrame(real*1000);diagFrame(real)}
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
 $('bt-legacy').onclick=openLegacy;
 $('bt-tut').onclick=()=>{if(on)startTutorial()};
 $('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
-if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host&&W.p[1])W.p[1].tp=(W.p[1].tp||0)+1}});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,gfx:()=>gfx,pool:()=>dinoPool.size(),models:modelStats,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host&&W.p[1])W.p[1].tp=(W.p[1].tp||0)+1}});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

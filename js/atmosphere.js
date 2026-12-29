@@ -130,8 +130,11 @@ g.fillRect(u-r,vv-r,r*2,r*2);g.restore()}}
 envTex.needsUpdate=true}
 let q={drops:800,motes:90,shadow:1024,rays:true,view:270},lastBolt=null,cave=0,T0=0;
 const _sc=new T.Vector3(),_sr=new T.Vector3(),_su=new T.Vector3(),_sy=new T.Vector3(0,1,0),_sz=new T.Vector3(0,0,1),_bm=new T.Matrix4();
-let shadowCfg=SHADOW.med;
-function setQuality(quality,renderer,name='med'){q=quality;beamName=name;beamAt={x:1e9,z:1e9};shadowCfg=SHADOW[name]||SHADOW.med;
+let shadowCfg=SHADOW.med,fogK=1;
+function setQuality(quality,renderer,name='med',gfx){q=quality;beamName=name;beamAt={x:1e9,z:1e9};
+// etapa3: sombra personalizada reusa extent/bias do degrau equivalente
+shadowCfg=gfx?{...(SHADOW[gfx.shadow>=2048?'high':gfx.shadow>0?'med':'low']),map:gfx.shadow}:SHADOW[name]||SHADOW.med;
+fogK=gfx?.fog??1;
 sun.castShadow=!!shadowCfg.map;renderer.shadowMap.enabled=!!shadowCfg.map;
 if(shadowCfg.map){sun.shadow.mapSize.set(shadowCfg.map,shadowCfg.map);
 const s=shadowCfg.extent;
@@ -179,7 +182,7 @@ fog.color.lerp(mood.fog,.34*day+.1);
 // bruma da manha clara (nao escurece o chao: compensa o fechamento da nevoa)
 fog.color.lerp(C(0xe8f2e4),dawn*.3);
 fog.color.lerp(C(0x020304),cave);
-fog.far=q.view*(1-thick*.68)*(1-rn*.22)*(.68+.32*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
+fog.far=q.view/Math.max(.5,fogK)*(1-thick*.68)*(1-rn*.22)*(.68+.32*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
 if(under>0){ // submerso legivel: nevoa azul-esverdeada curta, sem preto
 fog.color.lerp(C(0x0d4a56),under*.92);
 fog.far=fog.far*(1-under)+under*(q.view>300?78:q.view>200?62:46);
