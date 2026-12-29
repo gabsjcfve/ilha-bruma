@@ -522,7 +522,7 @@ uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,volcano:volcanoK(p.x,p.z),meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
-scenery.update(p.x,p.z,yaw,W.b,dt);
+scenery.update(p.x,p.z,yaw,W.b,dt,{size:SP[q.k].len*scale(q),swimming:world.depth(p.x,p.z)>.35&&!p.air,y:p.y}); // etapa4: esteira exata por porte
 // camera submersa? nivel da agua no ponto da camera x altura dela
 {const lvl=world.level(C.position.x,C.position.z);
 const target=lvl>-50&&C.position.y<lvl-.15?1:0;

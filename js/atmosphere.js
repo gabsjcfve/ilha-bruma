@@ -1,7 +1,7 @@
 // Céu, luz, sombras, névoa, chuva, partículas e som ambiente (tudo derivado do estado oficial).
 import * as T from 'three';
 import {hash,smooth,clamp} from './world.js';
-import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha,gradeAt,twilightAt,biomeMood,gustAt,VOLCANO} from './palette.js';
+import {skyEnv,envStops,SHADOW,shadowTexel,BEAMS,beamStrength,beamAlpha,gradeAt,twilightAt,biomeMood,moodAt,lakeMistAt,wetVisual,lightningAt,gustAt,VOLCANO,volcanoK} from './palette.js';
 import {WEATHER} from './weather.js';
 
 const C=h=>new T.Color(h);
@@ -54,16 +54,20 @@ new T.BufferAttribute(new Float32Array(12*3),3));
 const boltLine=new T.Line(boltGeo,new T.LineBasicMaterial({color:0xeaf2ff,
 transparent:true,opacity:0,depthWrite:false,fog:false}));
 boltLine.frustumCulled=false;boltLine.visible=false;scene.add(boltLine);
-let boltT=0;
+let boltT=0,boltAge=9,boltRestruck=false;
 function strikeBolt(p){const az=Math.random()*6.283,d=320+Math.random()*260,
 bx=p.x+Math.cos(az)*d,bz=p.z+Math.sin(az)*d,by=world.H(p.x,p.z)+150,
 a=boltGeo.attributes.position.array;let x=bx,z=bz;
 for(let i=0;i<12;i++){const t=i/11;
 x+=(Math.random()-.5)*26*(1-t*.5);z+=(Math.random()-.5)*26*(1-t*.5);
 a.set([x,by*(1-t)+Math.max(world.H(bx,bz),0)*t,z],i*3)}
-boltGeo.attributes.position.needsUpdate=true;boltT=.16;boltLine.visible=true}
-// humor do bioma interpolado (transicao suave entre regioes)
-const mood={fog:C(0x86b088),thick:.14,canopy:.9,ground:C(0x40603a)};
+boltGeo.attributes.position.needsUpdate=true;boltT=.42;boltAge=0;
+boltRestruck=false;boltLine.visible=true}
+// humor do bioma interpolado (transicao suave entre regioes); etapa 4:
+// tint/mist/wet/windK tambem interpolam (cor da luz, bruma de lago,
+// poca e abrigo de vento mudam ao cruzar de regiao, sem salto)
+const mood={fog:C(0x86b088),thick:.14,canopy:.9,ground:C(0x40603a),
+tint:C(0xd8f0b8),tintK:.2,mist:.5,wet:.95,windK:.65};
 // Cinema item 10: luz volumetrica falsa — planos aditivos suaves
 // alinhados ao sol, ancorados em arvores reais perto do jogador.
 // Shader desvanece bordas e base (nunca tapa caminho/dino), profundidade
@@ -151,16 +155,33 @@ function update(W,p,biome,dt,under=0){T0+=dt;uni.time.value=T0%3600; // under: 0
 const ang=(W.time-.25)*6.2832,elev=Math.sin(ang),day=smooth((elev+.08)/.35),dusk=clamp(1-Math.abs(elev)/.33)*(elev>-.18?1:0);
 const{cloud:cl=0,rain:rn=0,fog:fg=0,wind=.25,wet=0,bolt=0}=W;
 cave+=((world.caveAt(p.x,p.z)?1:0)-cave)*Math.min(1,dt*2);
-if(lastBolt!==null&&bolt>lastBolt){uni.flash.value=.85;if(cave<.5)strikeBolt(p)}
+if(lastBolt!==null&&bolt>lastBolt){uni.flash.value=.85;boltAge=0;
+boltRestruck=false;if(cave<.5)strikeBolt(p)}
 lastBolt=bolt;
-// 2.0 flash com repique (duas descargas) em vez de decaimento liso
-uni.flash.value=Math.max(0,uni.flash.value-dt*3.4);
-if(boltT>0){boltT-=dt;const on=boltT>.1||boltT<.045;
-boltLine.material.opacity=on?.95:.25;uni.flash.value=Math.max(uni.flash.value,on?.7:.3);
+// etapa 4 relampago refinado: envelope lightningAt (clarao, vale,
+// repique) manda no flash e na opacidade do traco; no repique o
+// traco redesenha em outro ponto (mesmo objeto/draw call de antes)
+boltAge+=dt;
+uni.flash.value=Math.max(0,uni.flash.value-dt*3.4,lightningAt(boltAge)*.85);
+if(boltT>0){boltT-=dt;
+if(!boltRestruck&&boltAge>.1){strikeBolt(p);boltRestruck=true;boltAge=.1;boltT=.32}
+boltLine.material.opacity=Math.min(.95,lightningAt(boltAge)*1.05);
 if(boltT<=0)boltLine.visible=false}
 const flash=uni.flash.value*(1-cave);
-uni.wind.value=wind;uni.wet.value=wet;uni.rain.value=rn;cloud.value=cl;
-uni.gust.value=gustAt(T0,wind,WEATHER[W.wx]?.gust??.4)*(1-cave*.85);
+// humor do bioma (+ overlay vulcanico por proximidade) interpolado
+const volcK=volcanoK(p.x,p.z),bm=volcK>0?moodAt(biome,volcK):biomeMood(biome),
+mk=Math.min(1,dt*.55);
+mood.fog.lerp(C(bm.fog),mk);mood.ground.lerp(C(bm.ground),mk);
+mood.tint.lerp(C(bm.tint),mk);
+for(const f of['thick','canopy','tintK','mist','wet','windK'])
+mood[f]+=(bm[f]-mood[f])*mk;
+uni.wind.value=wind;uni.rain.value=rn;cloud.value=cl;
+// etapa 4 chuva com pocas: uWet visual (curva + propensao do bioma)
+// alimenta poca/reflexo/rugosidade do scenery sem sistema novo;
+// na caverna a chuva nao molha o chao (so umidade residual)
+uni.wet.value=wetVisual(wet,rn,mood.wet)*(1-cave*.65);
+// rajada refinada: mata/pantano abafam, serra/praia/canion canalizam
+uni.gust.value=gustAt(T0,wind,WEATHER[W.wx]?.gust??.4)*mood.windK*(1-cave*.85);
 const dir=uni.sunDir.value.set(Math.cos(ang),elev,.42).normalize();
 const env=skyEnv(W.time,cl,rn);
 zenith.value.set(env.zen);mid.value.set(env.mid);
@@ -170,26 +191,38 @@ paintEnv(W.time,cl,rn,dir,env);
 // tarefa 6: bruma da manha reforcada — pico mais alto e janela mais larga
 // em volta do amanhecer (antes .55 em .27+-.09, invisivel na clareira);
 // fog.near continua longe o bastante p/ o caminho perto ler limpo
-// 2.0 identidade de bioma com transicao suave (palette BIOME_MOOD):
-// cor/densidade da nevoa, dossel e rebote mudam ao cruzar de regiao
-const bm=biomeMood(biome),mk=Math.min(1,dt*.55);
-mood.fog.lerp(C(bm.fog),mk);mood.ground.lerp(C(bm.ground),mk);
-mood.thick+=(bm.thick-mood.thick)*mk;mood.canopy+=(bm.canopy-mood.canopy)*mk;
+// 2.0 identidade de bioma com transicao suave (palette BIOME_MOOD,
+// interpolada acima): cor/densidade da nevoa, dossel e rebote mudam
+// ao cruzar de regiao; etapa 4 soma a bruma de lago ao amanhecer
+// (lakeMistAt x mood.mist — pantano/lago/rio pegam, canion nao),
+// com teto contido p/ o caminho perto continuar legivel
 const dawn=clamp(1-Math.abs(W.time-.285)/.115)*.72;
-const thick=clamp(Math.max(fg,mood.thick,dawn));uni.haze.value=Math.max(fg,cl*.5,dawn*.55,cave,under);
+const lakeMist=lakeMistAt(W.time)*mood.mist*(1-cave);
+const thick=clamp(Math.max(fg,mood.thick,dawn,lakeMist*.62));
+uni.haze.value=Math.max(fg,cl*.5,dawn*.55,lakeMist*.6,cave,under);
 const fog=scene.fog;fog.color.copy(horizon.value).lerp(C(env.sun),env.golden*.16);
 fog.color.lerp(mood.fog,.34*day+.1);
 // bruma da manha clara (nao escurece o chao: compensa o fechamento da nevoa)
 fog.color.lerp(C(0xe8f2e4),dawn*.3);
+fog.color.lerp(C(0xeaf4ee),lakeMist*.28); // vapor claro sobre a agua
 fog.color.lerp(C(0x020304),cave);
 fog.far=q.view/Math.max(.5,fogK)*(1-thick*.68)*(1-rn*.22)*(.68+.32*day)*(1-cave)+cave*55;fog.near=fog.far*(.22-thick*.18)+cave*4;
 if(under>0){ // submerso legivel: nevoa azul-esverdeada curta, sem preto
 fog.color.lerp(C(0x0d4a56),under*.92);
 fog.far=fog.far*(1-under)+under*(q.view>300?78:q.view>200?62:46);
 fog.near=fog.near*(1-under)+under*2}
-uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;uni.sky.value.copy(horizon.value).lerp(mid.value,.45);
+uni.fogColor.value.copy(fog.color);uni.fogNear.value=fog.near;uni.fogFar.value=fog.far;
+// reflexo (agua/poca no scenery) ganha a cor do bioma e um brilho
+// molhado contido — so de dia e fora da caverna: noite nao muda
+uni.sky.value.copy(horizon.value).lerp(mid.value,.45)
+.lerp(mood.tint,mood.tintK*.8*day*(1-cave))
+.multiplyScalar(1+uni.wet.value*.12*day);
 const open=1-cave*.93,canopy=mood.canopy;
 const moon=env.moon;sun.color.set(env.sun);
+// cor propria da luz por bioma (mata esverdeada, canion quente, serra
+// fria, vulcao avermelhado): so com sol e ceu aberto — lua/noite e
+// crepusculo seguem os valores calibrados da 1.6.0
+if(!moon)sun.color.lerp(mood.tint,mood.tintK*day*(1-cl*.55)*(1-cave));
 const grade=gradeAt({time:W.time,cloud:cl,rain:rn,quality:beamName,cave});
 const twi=twilightAt(W.time);
 // sol rasante nao ilumina o chao pelo difuso: no crepusculo o ambiente
@@ -198,7 +231,8 @@ sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
 // piso alto no crepusculo/noite (tarefa 1: chao nao pode virar preto)
 hemi.intensity=((.82+.38*day+twi*.95+dawn*.35+(moon?.22:0))*(1-rn*.12)*(1-cave*.82)+flash*4)*(1-under*.25)+under*.35;
-hemi.color.set(env.hemiSky);hemi.groundColor.set(env.ground).lerp(mood.ground,.45*day);
+hemi.color.set(env.hemiSky).lerp(mood.tint,mood.tintK*.55*day*(1-cave));
+hemi.groundColor.set(env.ground).lerp(mood.ground,.45*day);
 uni.light.value=(.26+.68*day*(1-cl*.4))*open;
 uni.sunCol.value.copy(sun.color).multiplyScalar(moon?.3:Math.max(env.sunI,env.dusk*.55*(1-cl*.8)));
 const sdir=moon?dir.clone().negate():dir;sdir.y=Math.max(sdir.y,.22);
@@ -237,9 +271,18 @@ const ph=(T0*2.2+hash(i,5,71))%1;
 return[x,Math.max(world.H(x,z),world.level(x,z))+.06+Math.sin(ph*3.14)*.22,z]});
 fill(flies,!moon||rn>.1||!(wooded||biome=='river')?0:Math.round(q.motes*.6),i=>{const x=wrap(hash(i,8,2)*34+Math.sin(T0*.4+i)*3,cx,34),z=wrap(hash(i,9,2)*34+Math.cos(T0*.3+i*2)*3,cz,34);return[x,world.H(x,z)+.6+hash(i,1,4)*2+Math.sin(T0+i)*.4,z]});
 mist.material.color.copy(fog.color).lerp(C(0xffffff),.18*day);
-// camadas baixas de bruma acompanham o pico do amanhecer (tarefa 6)
-mist.material.opacity=.08+dawn*.09+mood.thick*.07;
-fill(mist,cave>.5?0:Math.round((biome=='swamp'||dawn>.25?70:dawn>.1||fg>.3?45:mood.thick>.18?34:biome=='river'?24:0)*(q.motes>50?1:.5)),i=>{const x=wrap(hash(i,2,6)*150+T0*(.5+gust*1.6),cx,150),z=wrap(hash(i,3,6)*150+T0*gust*.5,cz,150);return[x,Math.max(world.H(x,z),world.level(x,z))+1.4+hash(i,4,6)*2,z]});
+// camadas baixas de bruma acompanham o pico do amanhecer (tarefa 6);
+// etapa 4: ao amanhecer elas pousam sobre a lamina do lago/rio
+// (procura agua em poucos candidatos deterministicos do mesmo pool
+// de 70 pontos — nenhum ponto/draw call novo, so posicao)
+mist.material.opacity=Math.min(.2,.08+dawn*.09+mood.thick*.07+lakeMist*.07);
+fill(mist,cave>.5?0:Math.round((biome=='swamp'||dawn>.25||lakeMist>.15?70:dawn>.1||fg>.3||mood.mist>.65?45:mood.thick>.18?34:biome=='river'?24:0)*(q.motes>50?1:.5)),i=>{
+let x=wrap(hash(i,2,6)*150+T0*(.5+gust*1.6),cx,150),z=wrap(hash(i,3,6)*150+T0*gust*.5,cz,150);
+if(lakeMist>.05)for(let k=0;k<4;k++){const ax=wrap(hash(i,12+k,6)*150+T0*(.5+gust*1.6),cx,150),
+az=wrap(hash(i,22+k,6)*150+T0*gust*.5,cz,150);
+if(world.level(ax,az)>-50){x=ax;z=az;break}}
+const wl=world.level(x,z);
+return[x,(wl>-50&&lakeMist>.05?wl+.7+hash(i,4,6)*1.2:Math.max(world.H(x,z),wl)+1.4+hash(i,4,6)*2),z]});
 fill(spray,Math.hypot(p.x+140,p.z+120)<200?60:0,i=>{const t=(T0*(.5+hash(i,1,8))+hash(i,2,8))%1,an=hash(i,3,8)*6.28;return[-139+Math.cos(an)*t*6,17.5+Math.sin(t*3.14)*4*hash(i,4,8),-119+Math.sin(an)*t*6]});
 // feixes volumetricos falsos (item 10): forca por horario/clima/bioma
 const beamS=beamStrength({time:W.time,cloud:cl,rain:rn,biome,quality:beamName,cave});

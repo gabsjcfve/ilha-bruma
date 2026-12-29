@@ -400,31 +400,95 @@ for(const o of solids){mixIn(o.x*100);mixIn(o.z*100);mixIn(SOLID_KINDS.indexOf(o
 for(const o of props){mixIn(o.x*100);mixIn(o.z*100);mixIn(PROP_KINDS.indexOf(o.kind)+3)}
 for(const[x,z]of bushes){mixIn(x*100);mixIn(z*100)}for(let k=0;k<N*N;k+=97)mixIn(H0[k]*100);return(f>>>0).toString(16)}
 // plantas decorativas de um bloco (sob demanda, sem colisão, mas iguais nos dois aparelhos)
+// Etapa 4 (mundo visual): distribuição por bioma+altitude sem cara aleatória.
+// Campos determinísticos (só noise/hash/smooth/clamp, sem sin/cos/random):
+// grove = manchas de ~80 m (bosque denso x clareira), micro = tufos de
+// ~17 m (agrupamento fino), alt = altitude, nearW = margem seca perto da
+// água, edge = borda de trilha (só planta baixa e rala: corredor legível).
+// Densidade média cai ~10% onde era tapete uniforme e sobe nos núcleos;
+// escala cresce no núcleo do bosque e encolhe no alto/na trilha (teto 1,4
+// e piso 0,65 preservados; shrink de palette.js continua mandando).
 function plants(cx,cz,size,step){const out=[];const n=Math.floor(size/step);
 for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=cx*1000+i,b=cz*1000+j,x=cx*size+(i+hash(a,b,seed+40))*step,z=cz*size+(j+hash(a,b,seed+41))*step;
 if(Math.abs(x)>905||Math.abs(z)>905||TRAIL[idx(x,z)])continue;
 const h=H(x,z),wl=level(x,z),wet=wl-h,q=hash(a,b,seed+42),p=noise(seed+43,x/13,z/13),biom=biome(x,z);let kind=null;
+const grove=noise(seed+47,x/41,z/41),micro=noise(seed+48,x/8.5,z/8.5);
+const alt=smooth((h-16)/26),hi=smooth((h-30)/18);
+let nearW=wl>0;
+if(!nearW)for(const d of[[9,0],[-9,0],[0,9],[0,-9]]){const l=level(x+d[0],z+d[1]);if(l>0&&h<l+4){nearW=true;break}}
+const edge=nearTrail(x,z);
+const meadow=clamp((grove-.25)*1.9,0,1),gap=clamp((.65-grove)*2.1,0,1);
 if(biom=='cave'){ // boca da caverna: cogumelos e samambaia na sombra úmida
- if(q<.1)kind='mushroom';else if(q<.16)kind='fern';else continue}
-else if(wet>0){if(wl>0&&wet<.7&&q<.42)kind='reeds';else if(wl>0&&wet<2.5&&q>.82&&p>.4)kind='lily';else if(q>.96)kind='pebbles'}
-else if(wet>-.7&&wl>0&&slope(x,z)<=1)kind=q<.44?'reeds':q<.62?'shore':q<.78?'broad':q<.84?'flower':null;
-else if(slope(x,z)>.85)kind=q<.14?'pebbles':q<.17?'mushroom':null;
-// 2.0: sub-bosque mais denso onde é mata (manchas p mandam), cogumelo/
-// broto pré-histórico na sombra, transição praia-floresta e tufo seco
-// no cânion. Só decorativo: posição/escala determinísticas por bloco.
-else if(biom=='jungle')kind=q<.3*(.4+p)?'fern':q<.46?'broad':q<.57?'bush':q<.76?'grass':q<.83?'litter':q<.86?'roots':q<.89?'twigs':q<.92?'mushroom':q<.95?'sprout':null;
-else if(biom=='forest')kind=q<.23*(.3+p*1.4)?'fern':q<.34?'bush':q<.41?'flower':q<.67?'grass':q<.74?'litter':q<.77?'twigs':q<.8?'roots':q<.83?'mushroom':q<.86?'sprout':null;
-else if(biom=='plain')kind=q<.24+.6*p?'grass':q<.37+.6*p?'flower':q>.97?'bush':q>.94?'sprout':null;
-else if(biom=='clearing')kind=q<.66?'grass':q<.81?'flower':q>.95?'fern':q>.92?'sprout':null;
-else if(biom=='swamp')kind=q<.33?'reeds':q<.48?'broad':q<.56?'roots':q<.66?'fern':q<.71?'mushroom':null;
-else if(biom=='river')kind=q<.28?'fern':q<.5?'broad':q<.58?'flower':q<.74?'grass':q<.78?'pebbles':q<.82?'sprout':null;
-else if(biom=='mountain'||biom=='rocky')kind=q<.14?'pebbles':q<.14+.15*p?'grass':q<.2+.15*p?'flower':q>.97?'bush':null;
-else if(biom=='beach')kind=q<.09+.1*p?'shore':q<.16+.1*p?'broad':q>.95?'pebbles':q>.92?'twigs':q>.9?'flower':null;
-else if(biom=='fernwood')kind=q<.56?'fern':q<.72?'broad':q<.84?'grass':q<.9?'flower':q<.94?'sprout':q<.97?'mushroom':null;
-else if(biom=='canyon')kind=q<.32?'pebbles':q<.46?'shore':q<.52?'bush':q<.56?'grass':null;
-else if(biom=='reef')kind=q<.24?'shore':q<.36?'grass':q<.43?'pebbles':q<.47?'broad':null;
+ if(q<.12)kind='mushroom';else if(q<.19)kind='fern';else continue}
+else if(wet>0){ // dentro d'água: taboa em tufos na margem rasa, vitória-régia em manchas
+ if(wl>0&&wet<.7&&q<.46*(.35+micro))kind='reeds';
+ else if(wl>0&&wet<2.5&&q>.82&&micro>.45)kind='lily';
+ else if(q>.97)kind='pebbles'}
+else if(wet>-.7&&wl>0&&slope(x,z)<=1){ // margem: faixa de taboa, depois areia/folha larga
+ const c1=.42*(.5+micro*.8),c2=c1+.16,c3=c2+.16*(.5+grove);
+ kind=q<c1?'reeds':q<c2?'shore':q<c3?'broad':q<c3+.05?'flower':q<c3+.11?'grass':null}
+else if(slope(x,z)>.85)kind=q<.13?'pebbles':q<.13+.04*alt?'shore':q<.16+.04*alt?'mushroom':null;
+// mata: núcleo de bosque (samambaia/folha larga/serapilheira/cogumelo) e
+// clareira interna (capim/flor); no alto a samambaia cede p/ capim e pedra
+else if(biom=='jungle'){let c=clamp(.3*(.3+1.2*grove),.04,.44)*(1-.55*alt)+(nearW?.05:0);
+ kind=q<c?'fern':q<(c+=.19*(.45+micro)+(nearW?.05:0))?'broad':q<(c+=.09)?'bush':
+ q<(c+=.17*(1.15-grove*.5)+.1*alt)?'grass':q<(c+=.07*(.5+grove))?'litter':
+ q<(c+=.03)?'roots':q<(c+=.03)?'twigs':q<(c+=.035*(.4+grove))?'mushroom':
+ q<(c+=.03)?'sprout':q<c+.04*alt?'pebbles':null}
+else if(biom=='forest'){let c=clamp(.24*(.25+1.3*grove),.03,.36)*(1-.5*alt)+(nearW?.04:0);
+ kind=q<c?'fern':q<(c+=.1*(.5+micro))?'bush':q<(c+=.18*gap*(.5+micro))?'flower':
+ q<(c+=.24)?'grass':q<(c+=.06*(.5+grove))?'litter':q<(c+=.03)?'twigs':
+ q<(c+=.03)?'roots':q<(c+=.035*(.4+grove))?'mushroom':q<(c+=.03)?'sprout':
+ q<c+.04*alt?'pebbles':null}
+// campo aberto: capim contínuo, flor em manchas de prado, arbusto em moitas
+else if(biom=='plain'){let c=.34*meadow+(nearW?.04:0);
+ kind=q<c?'flower':q<(c+=.55)?'grass':q<(c+=.05*clamp((micro-.45)*2.4,0,1))?'bush':
+ q<(c+=.025)?'sprout':q<(c+=.015)?'litter':q<c+.01?'twigs':null;
+ if(kind=='grass'&&alt>.45&&micro>.55)kind='shore'} // planalto seco: tufo dourado
+else if(biom=='clearing'){let c=.06+.3*meadow;
+ kind=q<c?'flower':q<(c+=.6)?'grass':q<(c+=.04*(1-micro))?'fern':
+ q<(c+=.03)?'sprout':q<c+.015?'bush':null}
+// pântano: taboa em tufos, folha larga nos montículos secos, raiz exposta
+else if(biom=='swamp'){let c=.34*(.35+1.1*micro);
+ kind=q<c?'reeds':q<(c+=.15*(wet<-.5?1.3:.6))?'broad':q<(c+=.08)?'roots':
+ q<(c+=.09*(.5+grove))?'fern':q<(c+=.05)?'mushroom':q<c+.05?'grass':null}
+// margem de rio: samambaia/folha larga coladas na água, prado afastado dela
+else if(biom=='river'){let c=.24*(.5+grove)+(nearW?.05:0);
+ kind=q<c?'fern':q<(c+=.2*(nearW?1.25:.7))?'broad':q<(c+=nearW?.06:0)?'reeds':
+ q<(c+=.03+.12*gap)?'flower':q<(c+=.16)?'grass':q<(c+=.05)?'pebbles':q<c+.04?'sprout':null}
+// serra/pedreira por altitude: flor e arbusto embaixo, pedra e tufo seco no topo
+else if(biom=='mountain'||biom=='rocky'){let c=.1+.12*hi;
+ kind=q<c?'pebbles':q<(c+=(.18*p+(biom=='rocky'?.05:0))*(1-hi*.45))?'grass':
+ q<(c+=.1*meadow*(1-hi*.75))?'flower':q<(c+=.06*hi)?'shore':
+ q<(c+=(biom=='rocky'?.06:.03)*(1-hi*.6)*(micro>.5?1:.3))?'bush':q<c+.02*(1-alt)?'mushroom':null}
+// praia: tufo de areia em manchas, folha larga só na linha de vegetação
+else if(biom=='beach'){let c=.2*(.3+1.2*micro);
+ kind=q<c?'shore':q<(c+=.1*clamp((grove-.45)*2.4,0,1))?'broad':
+ q<(c+=.05*clamp((grove-.4)*2,0,1))?'grass':q<(c+=.04)?'pebbles':
+ q<(c+=.035)?'twigs':q<c+.012?'flower':null}
+// samambaias gigantes: mar de samambaia com clareiras de folha larga/flor
+else if(biom=='fernwood'){let c=clamp(.52*(.55+.8*grove),.2,.68);
+ kind=q<c?'fern':q<(c+=.15)?'broad':q<(c+=.1*(1.2-grove*.6))?'grass':
+ q<(c+=.03+.1*gap)?'flower':q<(c+=.045)?'sprout':q<c+.035?'mushroom':null}
+// cânion: pedra e tufo seco; verde só perto da água do rio
+else if(biom=='canyon'){let c=.27*(.6+.7*micro)+.05*hi;
+ kind=q<c?'pebbles':q<(c+=.14)?'shore':q<(c+=.07*(nearW?1:.25))?'bush':
+ q<(c+=.04*(nearW?1.4:.6))?'grass':q<(c+=.03)?'twigs':q<c+(nearW?.015:0)?'flower':null}
+else if(biom=='reef'){let c=.22*(.4+micro);
+ kind=q<c?'shore':q<(c+=.1*grove)?'grass':q<(c+=.07)?'pebbles':
+ q<(c+=.05*clamp((grove-.4)*2.2,0,1))?'broad':q<c+.03?'twigs':null}
+// borda de trilha: nada alto encostado no caminho, só tapete baixo e ralo
+if(kind&&edge&&kind!='reeds'&&kind!='lily'&&kind!='pebbles'&&kind!='litter'&&kind!='grass'&&kind!='shore')
+ kind=q<.55?(biom=='beach'||biom=='canyon'||biom=='mountain'||biom=='rocky'||biom=='reef'?'shore':'grass'):null;
 if(kind){let s=.65+hash(a,b,seed+44)*.75;
 if(biom=='fernwood'&&kind=='fern')s=Math.min(1.4,s*1.3); // samambaia gigante também no chão
+if(kind=='fern'||kind=='broad')s*=.85+.35*grove; // núcleo do bosque mais alto
+else if(kind=='grass'||kind=='flower')s*=.9+.25*micro;
+else if(kind=='reeds')s*=wet>0?1.12:.92;
+else if(kind=='bush')s*=.88+.3*micro;
+if(alt>.5&&(kind=='grass'||kind=='shore'||kind=='flower'))s*=1-.22*alt; // alto = baixo
+if(edge)s*=.82;
+s=clamp(s,.65,1.4);
 out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}}
 return out}
 return{seed,H0,WL,TURB,TRAIL,NAV,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body,inSwimNet,nearestSwim}}
