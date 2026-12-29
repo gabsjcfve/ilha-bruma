@@ -382,3 +382,17 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
  #bt [data-a=ctr]{margin-top:0;top:max(8px,var(--sat));width:44px;height:44px;
   right:calc(max(8px,var(--sar)) + 200px)}
  #alt{bottom:calc(66px + var(--sab));left:calc(50vw - 62px)}}
+/* ---------- pesca óbvia + mistérios (1.11.0) ---------- */
+#prompt{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(6px,var(--sat)) + 96px);
+ z-index:3;max-width:92vw;padding:8px 14px;border-radius:999px;text-align:center;
+ background:#0b2a1ee8;border:1.5px solid #53e06a88;color:#dff5e2;font-weight:800;font-size:14px;
+ box-shadow:0 6px 18px #0009;pointer-events:none}
+#prompt.ready{background:#14532de8;border-color:#53e06a;color:#fff;animation:prompt-pulse .7s ease-in-out infinite alternate}
+@keyframes prompt-pulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.06)}}
+#bt [data-a=atk].fish-ready{outline:3px solid #53e06a;outline-offset:2px;animation:tut-pulse .6s ease-in-out infinite alternate}
+#quest .q-mys{color:#ffe9a8}
+@media(orientation:portrait){
+ #prompt{top:calc(max(6px,var(--sat)) + 104px + var(--panelh,112px))}}
+@media(orientation:landscape) and (max-height:560px){
+ #prompt{left:calc(50vw + 24px);font-size:13px}}
+@media(prefers-reduced-motion:reduce){#prompt.ready,#bt [data-a=atk].fish-ready{animation:none}}

@@ -7,6 +7,7 @@ import {NEST_RANGE} from './legacy.js';
 import {newWeather,stepWeather,WEATHER} from './weather.js';
 import {stepQuests,fillEvent} from './quests.js';
 import {stepFish,wildFishing} from './fish.js';
+import {stepMysteries} from './mysteries.js';
 import {ensureMotion,flyStamina,SWIM} from './motion.js';
 // protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
 export const VERSION=11,LIMIT=920,DAY_SECONDS=600;
@@ -44,4 +45,4 @@ if(world.passable(x,z,Math.min(9,SP[p.k].len))&&world.depth(x,z)<.3){p.x=x;p.z=z
 // p/ a agua navegavel mais perto: em terra ele nao anda mais
 if(SP[p.k].swim&&p.h>0&&world.depth(p.x,p.z)<SWIM_MIN){const[x,z]=world.nearestSwim(p.x,p.z);p.x=x;p.z=z;p.tp=(p.tp||0)+1}
 if(p.off||p.h<=0)continue;needs(p,dt,{time:W.time,wet:W.wx!==undefined&&/chuva|tempest/i.test(WEATHER[W.wx].n),cave:!!world.caveAt(p.x,p.z),water:world.depth(p.x,p.z)>.3})}
-ecosystem(W,world,dt,rnd);stepFish(W,world,dt);wildFishing(W,world,dt);fillEvent(W);stepQuests(W,world,dt,rnd)}
+ecosystem(W,world,dt,rnd);stepFish(W,world,dt);wildFishing(W,world,dt);fillEvent(W);stepQuests(W,world,dt,rnd);stepMysteries(W,world)}

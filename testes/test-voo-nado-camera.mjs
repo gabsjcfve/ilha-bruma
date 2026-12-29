@@ -107,18 +107,19 @@ let subiu=false;for(let i=0;i<400;i++){const ev=stepSwim(p,w,.05,{vert:-1});if(e
 a.ok(subiu||p.y>lvl-2,'sem respiracao forca a subida');
 a.equal(p.h,100,'sem punicao de vida');
 ok('nado: superficie, mergulho, fundo, respiracao leve')}
-// pescar mergulhando: peixe fundo so pega perto da profundidade dele
+// pescar mergulhando (1.11.0: alcance vertical generoso — superficie pega
+// peixe fundo e vice-versa; de muito acima da agua, nao)
 {const W=newW(w,8,rng(5));W.fish.ft=10;const field=fishField(w);
 a.ok(field.schools.length>=18,'cardumes: '+field.schools.length);
 let fundo=null;
 for(const f of field.fish){const pos=fishPos(w,f,10,[]);
- if(w.level(pos.x,pos.z)-pos.y>2.2){fundo={f,pos};break}}
+ if(w.level(pos.x,pos.z)-pos.y>1.4){fundo={f,pos};break}}
 a.ok(fundo,'existe peixe mergulhado');
 for(const f of field.fish)if(f.id!==fundo.f.id)W.fish.eaten[f.id]=110;
-const eater={k:8,x:fundo.pos.x,z:fundo.pos.z,r:0,h:100,y:w.level(fundo.pos.x,fundo.pos.z)-.4};
-a.ok(!catchFish(W,w,eater),'da superficie nao pega peixe fundo');
-eater.y=fundo.pos.y;
-a.ok(catchFish(W,w,eater),'mergulhando na profundidade dele pega');
+const eater={k:8,x:fundo.pos.x,z:fundo.pos.z,r:0,h:100,y:w.level(fundo.pos.x,fundo.pos.z)+4};
+a.ok(!catchFish(W,w,eater),'de muito acima da agua nao pega peixe');
+eater.y=w.level(fundo.pos.x,fundo.pos.z)-.4;
+a.ok(catchFish(W,w,eater),'da superficie pega peixe fundo (vertical generoso)');
 ok('pesca mergulhando com alcance vertical')}
 // ataque com altura coerente
 {const W=newW(w,7,rng(9));const p=W.p[0];p.x=0;p.z=0;p.y=80;p.air=1;p.e=100;

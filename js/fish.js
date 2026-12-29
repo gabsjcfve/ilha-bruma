@@ -12,9 +12,11 @@ import {LAKES,RIVERS} from './world.js';
 export const FISH_EATERS=[6,8];            // espinossauro, plesiossauro
 export const FISH_MIN_DEPTH=1.1;           // profundidade mínima do centro do cardume
 export const FISH_ORBIT_DEPTH=.5;          // profundidade mínima na órbita do cardume
-export const FISH_FLEE_R=9;                // peixe foge devagar de quem chega perto
+export const FISH_FLEE_R=7;                // peixe foge devagar de quem chega perto
+export const FISH_RANGE_BONUS=3.4;         // alcance da mordida pescadora (alem do reach)
+export const FISH_VERT=3.4;                // alcance vertical: superficie pega peixe fundo e vice-versa
 export const FISH_CAP={low:48,med:96,high:999}; // desenhados por perfil (os mais perto)
-const SCHOOLS=20,RESPAWN=50; // 1.10.0: cardumes tambem nos lugares novos
+const SCHOOLS=26,RESPAWN=50; // 1.11.0: cardume de margem em cada lago + centro/rios/mar
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 // RNG determinístico (mesmo resultado em qualquer aparelho)
 function mulberry(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -30,10 +32,10 @@ export function fishField(world){
   // deixava peixe a 0,11 m; exige folga em todos os pontos amostrados)
   const orbitOk=(x,z,R)=>{for(let i=0;i<36;i++){const a=i/36*6.283;
     if(world.depth(x+Math.cos(a)*(R+3),z+Math.sin(a)*(R+3)*.8)<.42)return false}return true};
-  const tryAnchor=(x,z)=>{
+  const tryAnchor=(x,z,spacing=42)=>{
     if(schools.length>=SCHOOLS)return false;
     const d=world.depth(x,z);if(d<FISH_MIN_DEPTH||d>7.5||world.level(x,z)<-50)return false;
-    if(schools.some(s=>Math.hypot(s.x-x,s.z-z)<42))return false;
+    if(schools.some(s=>Math.hypot(s.x-x,s.z-z)<spacing))return false;
     let R=3+rnd()*4;while(R>2.2&&!orbitOk(x,z,R))R*=.75;
     if(!orbitOk(x,z,R))return false;
     const s={x,z,R,w:(.10+rnd()*.10)*(rnd()<.5?-1:1),phase:rnd()*6.283,
@@ -43,14 +45,27 @@ export function fishField(world){
       size:.78+rnd()*.58,phase:rnd()*6.283,orbitR:.8+rnd()*1.6,
       orbitW:(.35+rnd()*.45)*(rnd()<.5?-1:1)});
     return true};
-  // 1) um cardume em cada lago (perto do centro, com tentativas em volta)
-  for(const L of LAKES)for(let i=0;i<24&&!tryAnchor(L.x+(rnd()-.5)*L.r*.7,L.z+(rnd()-.5)*L.r*.7);i++);
-  // 2) ao longo dos rios (trechos fundos o bastante)
+  // 1) cardume de MARGEM em cada lago (1.11.0): o espinossauro vadeia ate
+  // ~2,07 m de profundidade; cardume so no centro fundo era inalcancavel
+  // p/ ele (Lago Espelho: peixe mais perto a 28 m da margem vadeavel).
+  // Ancora onde a profundidade e ~1,7 m: ele entra na agua e alcanca.
+  for(const L of LAKES){
+    const cands=[];
+    for(let i=0;i<260;i++){const a=rnd()*6.283,r=L.r*(.35+rnd()*.85);
+      const x=L.x+Math.sin(a)*r,z=L.z+Math.cos(a)*r,d=world.depth(x,z);
+      if(d<1.15||d>2.35||world.level(x,z)<-50)continue;
+      cands.push([Math.abs(d-1.7),x,z])}
+    cands.sort((a,b)=>a[0]-b[0]);
+    for(const[,x,z]of cands.slice(0,40))if(tryAnchor(x,z,26))break;
+    // 2) cardume de centro (plesiossauro) quando cabe longe do de margem
+    for(let i=0;i<24&&!tryAnchor(L.x+(rnd()-.5)*L.r*.7,L.z+(rnd()-.5)*L.r*.7,26);i++);
+  }
+  // 3) ao longo dos rios (trechos fundos o bastante)
   for(let i=0;i<260&&schools.length<SCHOOLS;i++){
     const river=RIVERS[(rnd()*RIVERS.length)|0],seg=(rnd()*(river.length-1))|0,t=rnd();
     const[a,b]=[river[seg],river[seg+1]];
     tryAnchor(a[0]+(b[0]-a[0])*t+(rnd()-.5)*6,a[1]+(b[1]-a[1])*t+(rnd()-.5)*6)}
-  // 3) resto da ilha (lagoas/pântano/mar raso), longe do centro demais não
+  // 4) resto da ilha (lagoas/pântano/mar raso), longe do centro demais não
   for(let i=0;i<900&&schools.length<SCHOOLS;i++){
     const a=rnd()*6.283,r=60+rnd()*780;tryAnchor(Math.sin(a)*r,Math.cos(a)*r)}
   f={schools,fish};fields.set(world,f);return f;
@@ -74,7 +89,7 @@ export function fishPos(world,fish,ft,threats=[]){
   let[x,z]=at(ft);const[x2,z2]=at(ft+.12);
   let fx=0,fz=0,best=FISH_FLEE_R;
   for(const t of threats){const d=Math.hypot(x-t.x,z-t.z);
-    if(d<best&&d>.01){best=d;const push=(FISH_FLEE_R-d)/FISH_FLEE_R*2.8;
+    if(d<best&&d>.01){best=d;const push=(FISH_FLEE_R-d)/FISH_FLEE_R*1.6;
       fx=(x-t.x)/d*push;fz=(z-t.z)/d*push}}
   // fuga não joga o peixe na margem: encurta o empurrão até voltar p/ a água
   while((fx||fz)&&world.depth(x+fx,z+fz)<.25){fx*=.5;fz*=.5;if(Math.abs(fx)+Math.abs(fz)<.05)fx=fz=0}
@@ -82,7 +97,7 @@ export function fishPos(world,fish,ft,threats=[]){
   const lvl=world.level(x,z),floor=world.H(x,z);
   // profundidade varia por peixe (1.10.0): parte do cardume na superficie
   // (dorso visivel de longe), parte mergulhada p/ pescar nadando fundo
-  const deep=((fish.phase*7.13)%1)*Math.min(2.8,Math.max(0,lvl-floor-.5)*.62);
+  const deep=((fish.phase*7.13)%1)*Math.min(2.0,Math.max(0,lvl-floor-.5)*.45); // 1.11.0: mais perto da superficie, visivel
   const y=lvl>-50?Math.max(floor+.35,lvl-.12-deep+Math.sin(ft*1.7+fish.phase*3)*.05):floor+.3;
   const r=best<FISH_FLEE_R?Math.atan2(fx+(x2-x)*.6,fz+(z2-z)*.6):Math.atan2(x2-x,z2-z);
   return{x,y,z,r,fleeing:best<FISH_FLEE_R};
@@ -97,28 +112,50 @@ export function nearestFish(W,world,x,z,maxD=1e9,threats=[]){
     if(d<bd){bd=d;best={...p,id:f.id,size:f.size,dist:d}}}
   return best;
 }
-// captura por ataque: espécie pescadora, peixe vivo ao alcance e à frente
-// (ou colado, em qualquer direção). Marca o respawn e devolve o ganho.
-export function catchFish(W,world,eater,{reach:range,threats}={}){
+// peixe capturavel mais perto (sem comer): mesma regra p/ ataque, botao
+// Comer/Beber e o indicador "ao alcance" do HUD — o que o anel verde
+// promete e exatamente o que a mordida pega. Alcance generoso (1.11.0):
+// horizontal reach+3,4 m, vertical 3,4 m (superficie x mergulho, filhote
+// idem) e cone largo (colado pega em qualquer direcao).
+export function findCatch(W,world,eater,{reach:range,threats}={}){
   if(!FISH_EATERS.includes(eater.k)||eater.h<=0)return null;
-  const st=fillFish(W),maxD=range??reach(eater)+1.8;
+  const st=fillFish(W),maxD=range??reach(eater)+FISH_RANGE_BONUS;
   let best=null,bd=1e9;
   for(const f of fishField(world).fish){if(!fishAlive(W,f.id))continue;
     const s=fishField(world).schools[f.school];
     if(Math.hypot(s.x-eater.x,s.z-eater.z)>maxD+12)continue;
     const p=fishPos(world,f,st.ft,threats||[eater]),d=Math.hypot(p.x-eater.x,p.z-eater.z);
     if(d>maxD)continue;
-    const front=(d<2.4||Math.cos(Math.atan2(p.x-eater.x,p.z-eater.z)-eater.r)>.15)&&(!Number.isFinite(eater.y)||Math.abs(p.y-eater.y)<1.8);
-    if(front&&d<bd){bd=d;best={...p,id:f.id,size:f.size,gain:fishGain(f.size)}}}
+    const front=(d<5||Math.cos(Math.atan2(p.x-eater.x,p.z-eater.z)-eater.r)>-.2)
+      &&(!Number.isFinite(eater.y)||Math.abs(p.y-eater.y)<FISH_VERT);
+    if(front&&d<bd){bd=d;best={...p,id:f.id,size:f.size,dist:d,gain:fishGain(f.size)}}}
+  return best;
+}
+export const fishInRange=(W,world,eater)=>findCatch(W,world,eater);
+// dica p/ HUD/anel: peixe mais perto + se ja da p/ morder
+export function fishHint(W,world,p){
+  if(!FISH_EATERS.includes(p.k)||p.h<=0)return null;
+  const near=nearestFish(W,world,p.x,p.z,60,[p]);
+  if(!near)return null;
+  const c=findCatch(W,world,p);
+  return{near,catchable:!!c,catchFish:c};
+}
+// captura por ataque: marca o respawn e devolve o ganho.
+export function catchFish(W,world,eater,opts={}){
+  const best=findCatch(W,world,eater,opts);
   if(!best)return null;
+  const st=fillFish(W);
   st.eaten[best.id]=st.ft+respawnDelay(best.id);
   return best;
 }
-// jogador pescou: fome proporcional ao tamanho (mesma escala da carcaça)
+// jogador pescou: fome proporcional ao tamanho (mesma escala da carcaça);
+// no evento Lago generoso o peixe vale metade a mais.
 export function playerCatch(W,world,p){
   const c=catchFish(W,world,p);if(!c)return null;
+  if(W.ev?.k=='lago')c.gain=Math.round(c.gain*1.5);
   p.f=cl(p.f+c.gain/(1+(p.g||0)/150),0,100);
-  p.kind='eat';p.act=1;p.fishN=(p.fishN||0)+1;p.fishGain=c.gain;
+  p.kind='eat';p.act=1;p.ec=Math.max(p.ec||0,1.5);
+  p.fishN=(p.fishN||0)+1;p.fishGain=c.gain;
   p.fishX=Math.round(c.x*10)/10;p.fishZ=Math.round(c.z*10)/10;
   return c;
 }
@@ -138,7 +175,7 @@ export function wildFishing(W,world,dt){
     if(!f)continue;
     if(a.k==6&&world.depth(f.x,f.z)>2.4)continue;
     if(a.k==8&&world.depth(a.x,a.z)<.25&&f.dist>25)continue;
-    if(f.dist<=reach(a)+1.6){
+    if(f.dist<=reach(a)+2.2){
       const c=catchFish(W,world,a,{reach:reach(a)+1.8,threats:[...threats,a]});
       if(c){a.hu=Math.max(0,a.hu-c.gain*2.4);a.kind='eat';a.act=1;
         a.fishN=(a.fishN||0)+1;a.fishGain=c.gain;a.fishCd=7;a.s='Idle';a.tk=0}
@@ -201,12 +238,26 @@ export function createFishRender(T,S,world){
     mesh.setColorAt(i,base)});
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   S.add(mesh);
-  let clock=null,shown=[],selT=0,cap=FISH_CAP.med;
+  // indicador de alcance (1.11.0): anel na superficie + seta sobre o peixe
+  // mais perto; amarelo = cardume perto, verde pulsante = pode morder.
+  const markMat=new T.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,fog:false});
+  const ring=new T.Mesh(new T.RingGeometry(.82,1,28),markMat);
+  ring.rotation.x=-Math.PI/2;
+  const arrow=new T.Mesh(new T.ConeGeometry(.42,1.1,4),markMat);
+  arrow.rotation.x=Math.PI;
+  const marker=new T.Group();marker.add(ring,arrow);marker.visible=false;
+  marker.renderOrder=5;S.add(marker);
+  let clock=null,shown=[],selT=0,cap=FISH_CAP.med,markState=0;
   const tris=geo.attributes.position.count/3;
   return{
     mesh,
-    stats:()=>({total,shown:mesh.count,cap,trisPerFish:tris,calls:1,
+    stats:()=>({total,shown:mesh.count,cap,trisPerFish:tris,calls:1+(marker.visible?2:0),
       schools:field.schools.length}),
+    // state: 0 some, 1 cardume perto (amarelo), 2 ao alcance (verde)
+    mark(x,y,z,state){markState=state;
+      marker.visible=state>0;
+      if(state>0){marker.position.set(x,y,z);
+        markMat.color.setHex(state==2?0x53e06a:0xffd23a)}},
     field,
     // W pode ser o do anfitrião ou o snapshot do convidado; threats são os
     // pescadores por perto (fuga), focus é o jogador local (corte por perfil)
@@ -216,6 +267,9 @@ export function createFishRender(T,S,world){
       if(clock===null||Math.abs(clock-st.ft)>1.5)clock=st.ft; // (re)sincroniza
       else clock+=dt,clock+=(st.ft-clock)*Math.min(1,dt*2);   // extrapola suave
       uni.uTime.value=clock;
+      if(marker.visible){const pul=markState==2?2.5+Math.sin(clock*7)*.45:2.1+Math.sin(clock*3)*.2;
+        ring.scale.setScalar(pul);arrow.position.y=2.3+Math.sin(clock*4)*.3;
+        arrow.rotation.y=clock*2.2}
       selT-=dt;
       if(selT<=0){selT=.25; // escolhe os mais perto do jogador p/ o perfil
         shown=field.fish.filter(f=>fishAlive({fish:st},f.id))
@@ -231,7 +285,7 @@ export function createFishRender(T,S,world){
         o.position.set(p.x,p.y,p.z);
         o.rotation.set(0,p.r+Math.sin(clock*3.5+f.phase*3)*.10,
           Math.sin(clock*2.2+f.phase*5)*.12);
-        o.scale.setScalar(f.size*(.35+.65*born));
+        o.scale.setScalar(f.size*1.3*(.35+.65*born)); // 1.11.0: peixe maior, visivel
         o.updateMatrix();mesh.setMatrixAt(n++,o.matrix);
         // fase da cauda acompanha o peixe desenhado nesta vaga
         phase.setX(n-1,f.phase);
