@@ -22,7 +22,7 @@ ok(['--sat','--sab','--sal','--sar'].every(v=>css.includes(`env(safe-area-inset`
 ok(css.includes('min-height:44px'),'alvo de toque mínimo de 44px');
 ok(css.includes('100dvh'),'menu usa altura dinâmica (barra do navegador não empurra)');
 ok(/@media\(orientation:portrait\)/.test(css)&&/@media\(orientation:landscape\) and \(max-height:560px\)/.test(css),'layouts próprios de retrato e paisagem');
-ok(/#quest \.q-main\{[^}]*-webkit-line-clamp:2/.test(css),'objetivo quebra em até 2 linhas com reticências');
+ok(/#quest \.q-main\{-webkit-line-clamp:1\}/.test(css),'objetivo compacto em 1 linha com reticências (1.11.1)');
 ok(/#quest small\{[^}]*-webkit-line-clamp:1/.test(css),'evento em 1 linha com reticências');
 ok(css.includes('#quest.open .q-main'),'tocar expande objetivo/evento por completo');
 ok(ui.includes("quest.classList.toggle('open')")&&ui.includes('aria-expanded'),'toque alterna expansão do objetivo');
@@ -35,8 +35,14 @@ ok(ui.includes('d.title=s.desc'),'descrição da espécie completa acessível (t
 ok(/<button id="panel-more"[^>]*aria-expanded="false"/.test(html),'painel tem setinha de expandir (aria-expanded)');
 ok(ui.includes("p.classList.toggle('open')")&&css.includes('#panel.open #panel-more'),'toque expande/recolhe o painel');
 ok(css.includes('#panel-more{')&&css.includes('width:44px;height:44px'),'setinha é alvo de toque de 44px');
-ok(game.includes('showExtra')&&game.includes("classList.contains('open')"),'resto do painel só expandido, ao mudar ou ficar baixo');
-ok(game.includes("['vida','Vida'")&&game.includes("['fome','Fome'")&&game.includes("['sede','Sede'"),'vida, fome e sede sempre visíveis');
+ok(game.includes('const showExtra=aberto;'),'detalhe do painel só expandido no toque, sem flash automático (1.11.1)');
+ok(game.includes("['vida','Vida'")&&game.includes("['fome','Fome'")&&game.includes("['sede','Sede'")&&game.includes("['energia','Energia'"),'vida, fome, sede e energia sempre visíveis em barras finas');
+ok(html.includes('id="notice"')&&html.includes('id="bottom"'),'aviso único e faixa inferior única no DOM (1.11.1)');
+ok(game.includes('mostraPrompt')&&game.includes('fh.catchable||foundT<=0'),'prioridade do aviso: peixe ao alcance > toast > cardume perto');
+ok(!game.includes('Cardume por perto! Chegue perto'),'toast de cardume duplicado removido');
+ok(html.includes('id="bt-more"')&&html.includes('id="bt-sec"'),'secundários agrupados no menu Mais');
+ok(ui.includes('btSec.hidden')&&ui.includes('fechaMais'),'menu Mais abre/fecha e fecha ao escolher');
+ok(css.includes('#quest:not(.open) .q-ev:not(.urgent){display:none}'),'evento não urgente só no objetivo expandido');
 ok(!css.includes('#bt .lbl{max-width:100%;overflow:hidden'),'rótulo de botão sem reticências (Comer/Beber inteiro)');
 ok(ui.includes("'Comer<br>Beber'"),'Comer/Beber em duas linhas, sem corte');
 ok(!/#bars \.mini label\{[^}]*overflow:hidden/.test(css),'mini sem corte (p/ Jovem inteiro)');

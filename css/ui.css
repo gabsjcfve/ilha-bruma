@@ -396,3 +396,88 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 @media(orientation:landscape) and (max-height:560px){
  #prompt{left:calc(50vw + 24px);font-size:13px}}
 @media(prefers-reduced-motion:reduce){#prompt.ready,#bt [data-a=atk].fish-ready{animation:none}}
+/* ---------- HUD limpo (1.11.1) ----------
+   Print do Gabriel: painel enorme, dois avisos duplicados sobrepostos,
+   missao por cima do aviso de superficie, 14 botoes na tela.
+   Novo desenho: essencial compacto sempre; detalhe no toque; UM aviso
+   por vez (#notice, prioridade no jogo); altitude/profundidade + objetivo
+   numa faixa unica (#bottom); secundarios no menu "Mais" (#bt-sec);
+   primarios grandes no canto do polegar; centro livre. */
+:root{--panelw:186px;--joy:96px;--btc:56px;--bth:50px}
+#panel{padding:7px 10px;background:#0b1a17b8}
+#st .st-title{font-size:13px;min-height:0;padding-right:40px;line-height:1.2}
+#bars{margin-top:5px;padding-top:5px}
+#bars .bar{margin:2px 0;gap:5px}
+#bars .bar .ic{width:13px;height:13px}
+#bars .bar i{height:6px}
+#bars .bar em{width:25px;font-size:10.5px}
+#bars .alerts{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;
+ background:#c94f3840;border:1px solid #ff8a6a66;color:#ffd9cc;font-size:11px}
+#compass{width:min(220px,42vw);height:26px}
+/* aviso unico: toast e prompt de pesca dividem o mesmo lugar */
+#notice{position:fixed;z-index:3;left:50%;transform:translateX(-50%);
+ top:calc(max(6px,var(--sat)) + 38px);width:max-content;max-width:min(92vw,560px);
+ display:flex;justify-content:center;pointer-events:none}
+#found,#prompt{position:static;transform:none;width:auto;max-width:100%;
+ font-size:13.5px;padding:6px 14px;border-radius:999px}
+#prompt{top:auto}
+@keyframes prompt-pulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+/* faixa inferior unica: chip de altitude/profundidade sobre o objetivo */
+#bottom{position:fixed;z-index:2;left:50%;transform:translateX(-50%);
+ bottom:calc(12px + var(--sab));width:min(92vw,520px);
+ display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#alt{position:static;transform:none;bottom:auto;font-size:12px;padding:4px 12px}
+#quest{position:relative;left:auto;transform:none;bottom:auto;width:fit-content;
+ max-width:100%;min-height:44px;padding:6px 24px 6px 14px;font-size:12.5px;
+ pointer-events:auto}
+#quest .q-main{-webkit-line-clamp:1}
+#quest:not(.open) .q-ev:not(.urgent){display:none}
+#quest .q-more{display:block;position:absolute;right:8px;top:5px;font-size:12px}
+#quest.open .q-more{transform:rotate(180deg)}
+#hud.tuting #notice,#hud.tuting #bottom{display:none}
+#joy{background:#0b1a1740}
+/* botoes: primarios no canto; secundarios no menu "Mais" */
+#bt{grid-template-columns:repeat(3,calc(var(--btc)*var(--s,1)));
+ grid-template-areas:"more use run" "jump up down" "atk atk atk"}
+#bt-more{grid-area:more;background:#0b1a17b3}
+#bt [data-a=use]{grid-area:use}#bt [data-a=run]{grid-area:run}
+#bt [data-a=jump]{grid-area:jump}#bt [data-a=up]{grid-area:up}
+#bt [data-a=down]{grid-area:down}#bt [data-a=atk]{grid-area:atk}
+#bt #bt-sec{position:absolute;right:0;bottom:calc(100% + 8px);z-index:4;
+ display:grid;grid-template-columns:repeat(4,56px);gap:6px;padding:8px;
+ background:#0b1a17e6;border:1px solid var(--line);border-radius:16px;
+ box-shadow:0 12px 32px #0009}
+#bt #bt-sec[hidden]{display:none}
+#bt #bt-sec button{position:static;width:auto;height:50px;margin:0}
+#bt #bt-sec button span.lbl{display:block}
+#bt :is([data-a=map],[data-a=cfg]){position:fixed;right:max(8px,var(--sar));
+ width:44px;height:44px;top:max(8px,var(--sat));margin:0}
+#bt [data-a=cfg]{margin-top:50px}
+#bt :is([data-a=map],[data-a=cfg]) span.lbl{display:none}
+#perf{top:calc(max(8px,var(--sat)) + 102px)}
+@media(orientation:portrait){
+ #notice{left:max(8px,var(--sal));right:max(8px,var(--sar));transform:none;width:auto;
+  top:calc(max(6px,var(--sat)) + 50px + var(--panelh,104px))}
+ #bottom{left:max(8px,var(--sal));right:max(8px,var(--sar));transform:none;width:auto;
+  bottom:calc(var(--bth)*3*var(--s,1) + 32px + var(--sab))}
+ #compass{width:min(220px,58vw)}}
+@media(orientation:portrait) and (max-width:380px){
+ :root{--panelw:min(172px,58vw);--joy:88px;--btc:52px;--bth:48px}
+ #bottom{bottom:calc(var(--bth)*3*var(--s,1) + 26px + var(--sab))}}
+@media(orientation:landscape) and (max-height:560px){
+ :root{--panelw:178px;--joy:88px;--btc:54px;--bth:48px}
+ #bt{grid-template-columns:repeat(4,calc(var(--btc)*var(--s,1)));
+  grid-template-areas:"more use run jump" "up down atk atk"}
+ #compass{width:min(220px,calc(100vw - var(--panelw) - 132px));
+  left:calc(50vw + (var(--panelw) - 104px)/2)}
+ #notice{left:calc(var(--panelw) + 16px + var(--sal));right:104px;transform:none;width:auto;
+  top:calc(max(6px,var(--sat)) + 38px)}
+ #found,#prompt{font-size:13px}
+ #bottom{left:calc(var(--joy)*var(--s,1) + 34px + var(--sal));
+  right:calc(var(--btc)*4*var(--s,1) + 26px + var(--sar));transform:none;width:auto;
+  bottom:calc(8px + var(--sab))}
+ #quest{font-size:12px}
+ #perf{top:calc(max(8px,var(--sat)) + 102px)}}
+@media(orientation:landscape) and (max-height:560px) and (max-width:760px){
+ :root{--panelw:168px;--joy:84px;--btc:52px;--bth:47px}}
+#bt-more.on{background:var(--amber);color:#1c1607}
