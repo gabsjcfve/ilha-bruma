@@ -12,7 +12,7 @@ if(step=='atk'){const ac=p.ac||0;if(t.ac===null)t.ac=ac;ok=ac>t.ac}
 if(!ok)return null;t.i++;return step}
 export const tutorialDone=t=>t.i>=STEPS.length;
 export function tutorialText(step,k,touch=true){const meat=SP[k].meat,use=touch?'Comer/Beber':'Comer/Beber (tecla E)';
-return{walk:['Andar',touch?'Arraste o círculo à esquerda. Arraste a tela para girar a câmera.':'Use W A S D. Arraste o mouse para girar a câmera.'],
+return{walk:['Andar',(touch?'Arraste o círculo à esquerda. Arraste a tela para girar a câmera.':'Use W A S D. Arraste o mouse para girar a câmera.')+(k==7?' Segure Subir para voar e Descer para pousar.':k==8?' Segure Descer para mergulhar e Subir para voltar.':'')],
 drink:['Beber','Vá até a beira da água doce e toque em '+use+'.'],
 eat:['Comer',k==8?'Nade até um cardume e toque em Atacar para pescar um peixe — ou coma uma carcaça com '+use+'.':k==6?'Ataque um peixe nos rios e lagos para pescar — ou coma uma carcaça com '+use+'.':meat?'Chegue perto da carcaça e toque em '+use+'.':'Encoste num arbusto com frutas e toque em '+use+'.'],
 atk:['Atacar','Toque em Atacar'+(touch?'':' (tecla F)')+'. O anel no botão mostra a recarga.']}[step]}

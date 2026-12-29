@@ -3,6 +3,9 @@ import {SP,reach,modeOf} from './rules.js';
 import {jumpDuration} from './pose.js';
 import {wound,meatOf,power} from './survival.js';
 import {spot,waterSpot,SWIM_MIN} from './world.js';
+import {ensureMotion,stepFly,stepSwim,flyCollide,surfaceAt,swimBand} from './motion.js';
+// habitats entre os quais o pterodactilo selvagem voa (1.10.0)
+export const FLY_HABITATS=[[60,-780],[-640,-430],[700,-255],[690,600],[-140,790],[-578,412],[200,-400],[-336,292]];
 const T=(o)=>({sight:32,hear:45,smell:40,power:10,walk:2,run:6,eat:3,give:10,...o});
 // pack: caça em grupo; herd: manada; terr: raio defendido; eat: ritmo de pasto
 export const TRAITS=[T({meat:1,pred:1,herd:1,pack:1,sight:40,smell:90,power:11,walk:3,run:10,give:12}),T({herd:1,alarm:1,sight:38,hear:70,power:6,walk:2.5,run:8}),
@@ -94,14 +97,18 @@ for(const off of[0,.5,1.1,1.8,-.5,-1.1,-1.8,3]){const r=dir+off*side,x=a.x+Math.
 const mode=modeOf(a.k);if(mode!='fly'&&mode!='swim'&&(world.depth(x,z)>Math.min(1.2,world.maxDepth(len))||(world.slope?.(x,z)??0)>.9)||mode=='swim'&&world.depth(x,z)<SWIM_MIN&&world.depth(a.x,a.z)>=SWIM_MIN||mode!='fly'&&world.nearby?.(x,z,4).some(o=>o.r>.4&&Math.hypot(o.x-x,o.z-z)<o.r+1))continue;
 a.r+=Math.atan2(Math.sin(r-a.r),Math.cos(r-a.r))*Math.min(1,dt*7);
 // anda para onde o corpo aponta (sem escorregar de lado) e freia na curva fechada
-const ox=a.x,oz=a.z,vv=v*Math.max(.15,Math.cos(r-a.r));if(world.move(a,a.x+Math.sin(a.r)*vv*dt,a.z+Math.cos(a.r)*vv*dt,len,mode)){if(mode||world.depth(a.x,a.z)<=1.2)break;a.x=ox;a.z=oz}}
+const ox=a.x,oz=a.z,vv=v*Math.max(.15,Math.cos(r-a.r));
+const nx=a.x+Math.sin(a.r)*vv*dt,nz=a.z+Math.cos(a.r)*vv*dt;
+if(mode=='fly'&&a.air){const[fx,fz]=flyCollide(a,world,nx,nz,1.1);a.x=fx;a.z=fz;break}
+const groundedFly=mode=='fly'&&world.depth(a.x,a.z)<=.25;
+if(world.move(a,nx,nz,len,groundedFly?undefined:mode)){if(mode||world.depth(a.x,a.z)<=1.2)break;a.x=ox;a.z=oz}}
 // preso: troca o lado do desvio e contorna
 if(Math.hypot(a.x-bx,a.z-bz)<v*dt*.3){if((a.stuck=(a.stuck||0)+dt)>1){a.side=-side;a.detour=2;a.stuck=0}}else a.stuck=0}
 export function ecosystem(W,world,dt,rnd=Math.random){
 W.p.forEach((p,i)=>p&&(p.id='p'+i));W.a.forEach((a,i)=>a.id??='a'+i);
 const players=W.p.filter(p=>p&&!p.off),live=players.concat(W.a);for(const p of players)p.loud-=dt;
 for(const a of W.a){a.act-=dt;a.hurt-=dt;a.jump=Math.max(0,(a.jump||0)-dt);a.jcd=Math.max(0,(a.jcd||0)-dt);a.loud-=dt;a.cry-=dt;a.cool-=dt;a.mem-=dt;
-if(a.h<=0){a.s='Dead';a.run=a.rest=0;a.age=(a.age||0)+dt;if((a.m-=dt*.2)<=0){[a.x,a.z]=a.k==8?waterSpot(world,rnd,a.away):spot(world,rnd,a.b,a.away);Object.assign(a,{h:SP[a.k].hp,m:meatOf(SP[a.k].hp),age:0,s:'Idle',tg:null,hunt:0,chase:0,bl:0,hu:20,th:20})}continue}
+if(a.h<=0){a.s='Dead';a.run=a.rest=0;a.age=(a.age||0)+dt;if((a.m-=dt*.2)<=0){[a.x,a.z]=a.k==8?waterSpot(world,rnd,a.away):spot(world,rnd,a.b,a.away);Object.assign(a,{h:SP[a.k].hp,m:meatOf(SP[a.k].hp),age:0,s:'Idle',tg:null,hunt:0,chase:0,bl:0,hu:20,th:20,vy:0,br:100});ensureMotion(a,world,modeOf(a.k));if(a.k==7){a.air=1;a.y=world.H(a.x,a.z)+26}}continue}
 const c=TRAITS[a.k];a.hu??=rnd()*70;a.th??=rnd()*60;a.st??=100;a.s??='Idle';
 // plesiossauro selvagem encalhado/spawn errado volta p/ a rede navegavel
 if(modeOf(a.k)=='swim'&&world.depth(a.x,a.z)<SWIM_MIN){[a.x,a.z]=world.nearestSwim(a.x,a.z);a.tg=null;a.hunt=0;a.s='Idle'}
@@ -109,19 +116,45 @@ a.hu=Math.min(100,a.hu+dt*(c.meat?.25:.35));a.th=Math.min(100,a.th+dt*.3);
 if(a.bl>0){a.h=Math.max(0,a.h-a.bl*.02*dt);a.bl=Math.max(0,a.bl-dt*.5);if(!a.h){a.age=0;continue}}
 const far=players.every(p=>dist(a,p)>260);
 // longe: decide pouco e anda devagar, mas continua vivendo
+ensureMotion(a,world,modeOf(a.k));
 if((a.tk=(a.tk??rnd())-dt)<=0){a.tk=far?2:.25;decide(W,world,a,live,rnd)}
+// pterodactilo selvagem: voa entre habitats quando nao esta cacando/fugindo
+if(a.k==7&&['Idle','Wander','Recovering'].includes(a.s)){
+a.hab??=((a.id?parseInt(a.id.slice(1))||0:0)%FLY_HABITATS.length);
+let[hx,hz]=FLY_HABITATS[a.hab];
+if(Math.hypot(hx-a.x,hz-a.z)<45){a.hab=(a.hab+1)%FLY_HABITATS.length;[hx,hz]=FLY_HABITATS[a.hab]}
+a.s='Wander';a.to={x:hx,z:hz};a.tg=null}
 if(a.s=='Fleeing'&&a.ps!='Fleeing'&&!(a.jcd>0)&&!(a.jump>0)){a.jump=jumpDuration(SP[a.k].len);a.jc=(a.jc||0)+1;a.jcd=14}a.ps=a.s;
 let t=a.tg?live.find(t=>t.id===a.tg&&t!==a):null;if(a.tg&&(!t||t.h<=0&&a.s!='Feeding'&&a.s!='Investigating')){a.tg=null;a.hunt=0;a.tk=0;a.s='Idle';t=null}const s=a.s;
 if(s=='Chasing'||s=='Attacking'&&c.meat)a.chase=(a.chase||0)+dt;else a.chase=Math.max(0,(a.chase||0)-dt);let v=0,dir=a.r;
 if(s=='Fleeing'){v=c.run;dir=a.dir}else if(s=='Chasing'){v=c.run}else if(s=='Stalking'){v=c.walk*.7}else if(s=='Investigating'){v=c.walk*1.3}else if(s=='Wander'){v=c.walk}
 if(a.to&&(v&&s!='Fleeing'||s=='Alert'||s=='Attacking'))dir=angle(a,t&&s!='Wander'?t:a.to);
 if(s=='Alert'||s=='Attacking')a.r=dir;
-if(s=='Attacking'&&t&&t.h>0){if(dist(a,t)>reach(a)+size(t)*.2)v=c.run*(c.charge||1);else if(a.act<=0&&line(world,a,t))hit(a,t,rnd)}
+if(s=='Attacking'&&t&&t.h>0){if(dist(a,t)>reach(a)+size(t)*.2||(Number.isFinite(t.y)&&Number.isFinite(a.y)&&Math.abs(t.y-a.y)>reach(a)+5))v=c.run*(c.charge||1);else if(a.act<=0&&line(world,a,t))hit(a,t,rnd)}
 if(s=='Grazing'){const q=world.bushes?.[a.bush],left=W.b[a.bush]||0;
 if(q&&left>0&&Math.hypot(q[0]-a.x,q[1]-a.z)<reach(a)+1){const bite=Math.min(left,a.hu,dt*c.eat);W.b[a.bush]=left-bite;a.hu-=bite;a.act=1;a.kind='eat';if(W.b[a.bush]<=0){a.s='Idle';a.tk=0}}else{a.s='Idle';a.tk=0}}
 if(s=='Drinking'&&fresh(world,a.x,a.z,reach(a))){a.th=Math.max(0,a.th-dt*8);a.act=1;a.kind='drink'}
 if(s=='Feeding'&&t&&t.m>0){const bite=Math.min(t.m,dt*3);t.m-=bite;a.hu=Math.max(0,a.hu-bite*3);a.act=1;a.kind='eat'}
 if(a.st<=0)v=Math.min(v,c.walk);a.run=v>=c.run?1:0;a.rest=s=='Resting'||s=='Recovering'?1:0;
 a.st=Math.max(0,Math.min(100,a.st+dt*(a.run?-7:a.rest?10:4)));
+if(a.k==7&&a.air)v*=1.55; // cruzeiro de voo
 if(v&&!a.rest)walk(a,world,dir,far?v*.5:v,dt);
+// vertical real: voo (decola, plana, pousa p/ comer/beber/descansar)
+// e nado (superficie p/ beber, mergulho p/ cacar/fugir)
+if(a.k==7){const surf=surfaceAt(world,a.x,a.z);
+const land=['Feeding','Drinking','Resting'].includes(s);
+let targetY;
+if(land)targetY=surf;
+else if(s=='Fleeing')targetY=surf+36;
+else if(s=='Chasing'||s=='Attacking'||s=='Stalking')targetY=(t&&Number.isFinite(t.y)?t.y:surf)+3;
+else targetY=surf+26+((a.hab||0)%3)*9;
+const vert=!a.air?(land?0:1):Math.max(-1,Math.min(1,(targetY-a.y)/7));
+stepFly(a,world,dt,{vert,forward:v>1?1:0,stamina:a.st});
+a.st=Math.max(0,Math.min(100,a.st+dt*(a.air?(vert>0?-6:-1.2):6)))}
+if(a.k==8){const[bottom,top,lvl]=swimBand(a,world);
+let targetY=top;
+if(s=='Fleeing')targetY=bottom+.4;
+else if(s=='Chasing'||s=='Attacking'||s=='Stalking'||s=='Investigating')targetY=Math.max(bottom,Math.min(top,lvl-2.4));
+else if(s=='Wander')targetY=Math.max(bottom,Math.min(top,lvl-1.6));
+stepSwim(a,world,dt,{vert:Math.max(-1,Math.min(1,(targetY-a.y)/2.5))})}
 if(!far)for(const o of W.a){const d=dist(a,o),min=(SP[a.k].len+SP[o.k].len)*.2;if(o!==a&&d<min&&d>.01){const x=a.x+(a.x-o.x)/d*dt*2,z=a.z+(a.z-o.z)/d*dt*2;if(modeOf(a.k)||world.depth(x,z)<.8){const ox=a.x,oz=a.z;world.move(a,x,z,Math.min(SP[a.k].len,9),modeOf(a.k));if(!modeOf(a.k)&&world.depth(a.x,a.z)>1.2){a.x=ox;a.z=oz}}}}}}

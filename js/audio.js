@@ -52,7 +52,7 @@ export function voiceProfile(k,kind='chamada',peak=.5){
   harm:v.harm.map(a=>a/harmSum*.62),total:body*.74+sub+noise}}
 export const surfaceFor=(biome,depth,slope=0)=>
  depth>.12?'agua':biome=='cave'?'caverna':biome=='beach'?'areia':biome=='swamp'?'lama':
- biome=='jungle'||biome=='forest'?'vegetacao':slope>.55?'pedra':'terra';
+ biome=='jungle'||biome=='forest'||biome=='fernwood'?'vegetacao':slope>.55?'pedra':'terra';
 // perfil puro do passo: cada superfície tem assinatura própria; animal maior
 // = som mais grave, longo e pesado (peso em escala log, gigante ≠ T-Rex);
 // correndo = mais forte e curto. Pico sempre abaixo de 0,55.
@@ -81,7 +81,7 @@ export function impactProfile(kind,len=4){
  return{f:180,peak:.25,total:.25}}
 // mistura ambiente alvo (0..1 por camada) — pura, testável
 export function ambientMix({biome='clearing',day=1,rain=0,wind=.25,cave=0,waterNear=0,falls=0}={}){
- const wooded=biome=='jungle'||biome=='forest'||biome=='river',open=1-cave;
+ const wooded=biome=='jungle'||biome=='forest'||biome=='river'||biome=='fernwood',open=1-cave;
  const dawn=day>.15&&day<.55?1.25:1; // amanhecer/entardecer: coro de pássaros
  return{
   vento:(.12+wind*.75)*open*(wooded?1:.7),

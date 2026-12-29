@@ -21,7 +21,7 @@ a.equal(store.loadSolo(st).code,'SOLO');a.equal(store.loadRoom(st,Date.now()).co
 {a.equal(store.loadSolo({[store.SOLO]:'{quebrado'}),null);a.equal(store.loadSolo({[store.SOLO]:'{"W":{}}'}),null);
 const cheio={set x(v){}};a.equal(store.write(new Proxy(cheio,{set(){throw Error('quota')}}),true,{}),false);ok('save corrompido ou armazenamento cheio não derrubam o jogo')}
 
-{const W=fresh(0),p=W.p[0],t=W.a[1];Object.assign(p,{r:0,g:50});Object.assign(t,{x:p.x,z:p.z+4,h:40});
+{const W=fresh(0),p=W.p[0],t=W.a[1];Object.assign(p,{r:0,g:50});Object.assign(t,{x:p.x,z:p.z+4,h:40,y:p.y});
 action(W,p,'atk',e);a.equal(p.cd,ATK_CD);a.equal(p.hn,1);a.equal(p.ht[0][0],1);a.equal(p.ht[0][1],Math.round(40-t.h));a.equal(pickTarget(W,p,null,0),1);ok('golpe registra alvo e dano')}
 {const W=fresh(0),p=W.p[0];action(W,p,'atk',e);a.equal(p.hn,undefined);a.equal(pickTarget(W,p,null,0),-1);
 a.equal(cooldownLeft(10+ATK_CD,10),1);a.equal(cooldownLeft(10,11),0);ok('golpe no vazio não mostra número; recarga vai de 1 a 0')}
@@ -47,11 +47,12 @@ a.deepEqual([p.gen,p.anc,p.rec.kill],[2,[0,2],7]);ok('morrer e renascer não per
 a.ok(q.g-10>(p.g-10)*1.45);ok('bônus de geração tem teto e acelera o crescimento')}
 {const p={...P(5),g:80,anc:[0,1,2,3,4,6,7,8]};a.equal(raised(p).length,9);a.ok(isLegend(p));
 const q=fillLegacy(P(0));q.rec.places=PLACES.map(l=>l.n);a.equal(featList(q).find(f=>f.id=='places').level,3);ok('feitos e Lenda da Ilha')}
-{const W=fresh(0),p=W.p[0],l=PLACES[0];Object.assign(p,{x:l.x,z:l.z});W.time=.9;sim(W,world,.05,true,()=>.5);a.ok(p.rec.places.includes(l.n));
+{const W=fresh(0),p=W.p[0],l=PLACES[1]; // Queda da Bruma (Lago Espelho resgata terrestre da agua funda)
+Object.assign(p,{x:l.x,z:l.z});W.time=.9;sim(W,world,.05,true,()=>.5);a.ok(p.rec.places.includes(l.n));
 W.time=.3;sim(W,world,.05,true,()=>.5);a.equal(p.rec.night,1);ok('lugares e noites contam sozinhos')}
 {let W=fresh(0),now=1000;const h=Host({getW:()=>W,join:m=>P(m.k),action:(p,a)=>action(W,p,a,e),maxSpeed:()=>10,now:()=>now}),g=Guest({now:()=>now});
 h.receive({t:'oi',k:0},()=>{});const q=W.p[1],nest=nestsOf(world)[0];Object.assign(q,{x:nest.x,z:nest.z,g:80,qch:1,h:100});
-g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,10);ok('convidado põe o ovo pelo protocolo')}
+g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,11);ok('convidado põe o ovo pelo protocolo')}
 
 {const s=createStats();for(let i=0;i<60*120;i++)s.add(1000/60,1);for(let i=0;i<30*120;i++)s.add(1000/30,.8);
 const r=s.summary();a.ok(r.drop>30&&r.prDrop>15&&r.low1<31);a.match(report(r,{}),/queda forte/);

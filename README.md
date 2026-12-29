@@ -5,8 +5,12 @@ multiplayer para duas pessoas por código de sala. PWA instalável, sem build.
 
 **Jogar:** https://gabsjcfve.github.io/ilha-bruma/
 
-Seis espécies (raptor, parassauro, tricerátopo, T-Rex, estegossauro,
-apatossauro), ilha de 1,2 km gerada por seed, ecossistema com IA por estados,
+Nove espécies (raptor, parassauro, tricerátopo, T-Rex, estegossauro,
+apatossauro, espinossauro, pterodáctilo que voa de verdade e plesiossauro
+que nada e mergulha), ilha de 1,84 km gerada por seed com lugares nomeados
+nas bordas (Planalto das Samambaias, Cânion Vermelho, Cratera do Véu,
+Praia dos Ossos, Recife Azul, Ilhotas Gêmeas), câmera 360° com zoom e
+primeira pessoa, ecossistema com IA por estados,
 fome/sede/crescimento/ferimentos, ciclo dia/noite, sete climas e áudio
 100% sintetizado e posicional (ambiente por bioma, voz própria por espécie).
 
@@ -23,6 +27,8 @@ node testes/test-survival.mjs
 node testes/test-ai.mjs
 cd testes && node test-world.mjs
 node testes/test-melhorias3.mjs  # tutorial, combate, legado, save, medidor
+node testes/test-voo-nado-camera.mjs  # voo, nado, câmera, mapa, protocolo 11
+node testes/qa-voo-nado.mjs      # QA headless jogando + capturas
 ```
 
 ## Publicar

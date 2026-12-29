@@ -83,7 +83,7 @@ if(e.h<=0)return{clip:'Death',once:true};
 if(e.jump>0)return{clip:'Jump',once:true,key:e.jc||0};
 if(e.act>0&&e.kind=='atk')return{clip:'Attack',once:true,key:e.ac};
 const fx=e.hurt>0?'hurt':e.act>0&&e.kind=='eat'?'eat':e.act>0&&e.kind=='drink'?'drink':e.rest?'lie':'';
-return{clip:moving&&!e.rest?(e.run?'Run':'Walk'):'Idle',fx}}
+return{clip:e.air?'Run':moving&&!e.rest?(e.run?'Run':'Walk'):'Idle',fx}} // voando: batida de asas mesmo planando
 // velocidade pelo ALVO (e não pelo resíduo da interpolação): pacotes de rede
 // chegam a cada ~80 ms e faziam a passada acelerar e frear entre eles
 export function trackSpeed(s,x,z,dt){

@@ -200,11 +200,14 @@ export function animate(o,e,dt,scale,H,wet=0){const u=o.userData,dx=e.x-o.positi
 const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
 const ground=H(o.position.x,o.position.z),air=jumpArc(e.jump,u.len,scale)*.45,visual=u.len*scale;
-// voo/nado: paira sobre o terreno (pterodáctilo) ou flutua na água
-// (plesiossauro acompanha o nível via wet>0; em terra arrasta baixo)
+// altitude real (1.10.0): e.y manda; sem e.y (save antigo) paira/flutua
 const hover=e.h<=0?0:u.k==7?visual*.22*(e.rest?.25:1):u.k==8?(wet>.05?visual*.1:visual*.02):0;
-o.position.y=ground+air+hover;
-if(u.blob){const ca=contactAO(air);u.blob.material.opacity=ca.opacity;u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);u.blob.position.y=(.045-air-hover)/Math.max(scale,.2)}
+const targetY=Number.isFinite(e.y)?e.y+air:ground+air+hover;
+o.position.y=jump?targetY:o.position.y+(targetY-o.position.y)*damp(14);
+if(u.blob){const hgt=Math.max(0,o.position.y-ground),ca=contactAO(hgt);
+u.blob.material.opacity=ca.opacity*Math.max(.12,1-hgt/60);
+u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);
+u.blob.position.y=(ground+.045-o.position.y)/Math.max(scale,.2)}
 // pouso: poeira/respingo uma vez + agachamento residual curto
 if(u.wasJump>0&&!(e.jump>0)&&!jump){u.fx?.('land',o,e,u);u.landT=.16}
 u.wasJump=e.jump||0;u.landT=Math.max(0,u.landT-dt);
@@ -225,8 +228,11 @@ const sizeRate=clampN(14/Math.max(visual,2),2.2,6);
 u.lean+=(clampN(u.acc*.012,-.07,.09)-u.lean)*damp(4); // arranca inclinando p/ frente, freia p/ trás
 const jumpPitch=e.jump>0?Math.cos(Math.PI*jumpPhase(e.jump,u.len))*.16*clampN(6/Math.max(visual,2),.5,1):0;
 o.rotation.order='YXZ';
-o.rotation.x+=(slopePitch+u.lean-jumpPitch-o.rotation.x)*damp(sizeRate);
-const rollTarget=jump?0:bankAngle(u.ang,u.v,visual)+Math.max(-.18,Math.min(.18,side))*.45;
+// voo/nado: focinho segue a velocidade vertical; no chao, o declive
+const vertPitch=e.air?Math.max(-.55,Math.min(.6,-(e.vy||0)*.05)):
+u.k==8&&Number.isFinite(e.y)?Math.max(-.5,Math.min(.5,-(e.vy||0)*.07)):null;
+o.rotation.x+=((vertPitch??(slopePitch+u.lean-jumpPitch))-o.rotation.x)*damp(sizeRate);
+const rollTarget=jump?0:bankAngle(u.ang,u.v,visual)*(e.air?2.3:1)+Math.max(-.18,Math.min(.18,side))*.45*(e.air?0:1);
 u.roll+=(rollTarget-u.roll)*damp(sizeRate+.5);o.rotation.z=u.roll;
 o.scale.setScalar(scale);
 // derrapagem: parou de repente correndo -> poeira uma vez
@@ -261,7 +267,7 @@ if(e.hurt>0&&!(u.wasHurt>0)&&!dead){u.recoil=1;u.hitstop=Math.max(u.hitstop,hits
 u.wasHurt=e.hurt||0;u.recoil*=Math.exp(-dt*7);
 // passos: poeira correndo no seco, respingo na água rasa; cadência = meia
 // passada medida da espécie (um pé de cada vez), não um número genérico
-if(u.moving&&!air&&!dead){u.stepAcc+=moved;const stride=visual*strideFactor(u.k,u.gait)*.5;
+if(u.moving&&!air&&!dead&&!e.air&&!(u.k==8&&wet>.05)){u.stepAcc+=moved;const stride=visual*strideFactor(u.k,u.gait)*.5;
 if(u.stepAcc>stride){u.stepAcc=0;u.fx?.(u.gait=='Run'?'run':'step',o,e,u)}}
 // comer/beber: respingo/folha no ritmo da bicada/gole, pelo pool existente
 u.fxT-=dt;

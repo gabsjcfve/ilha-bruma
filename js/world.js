@@ -1,14 +1,15 @@
 // Mundo determinístico, sem DOM (testável no Node).
 // Só usa + - * / , Math.sqrt, Math.floor e Math.imul: o resultado é idêntico no Android e no iPhone.
 // Não usar Math.sin/cos/pow/hypot/random aqui.
-export const SEED=20261,HALF=800,CELL=2,N=HALF*2/CELL+1;
+// 1.10.0: mapa de 1,84 km (era 1,6 km), mesma seed, geografia nova nas bordas
+export const SEED=20261,HALF=920,CELL=2,N=HALF*2/CELL+1;
 // profundidade minima p/ o plesiossauro nadar: abaixo disso e margem/terra
 // e ele nao entra (nem arrastando). O vau das trilhas tem 0,45 m e as
 // selas entre celulas do canal caem a ~0,3 m na profundidade continua
 // (nivel da celula vizinha x terreno interpolado): 0,25 m atravessa a
 // rede inteira sem deixar sair p/ a margem seca.
 export const SWIM_MIN=.25;
-export const BIOMES={sea:'Mar',beach:'Praia',swamp:'Pântano Afogado',river:'Margens e águas',mountain:'Serra da Bruma',rocky:'Pedreiras do Leste',plain:'Planície dos Gigantes',jungle:'Mata Fechada',forest:'Floresta',clearing:'Clareira',cave:'Caverna'};
+export const BIOMES={sea:'Mar',beach:'Praia',swamp:'Pântano Afogado',river:'Margens e águas',mountain:'Serra da Bruma',rocky:'Pedreiras do Leste',plain:'Planície dos Gigantes',jungle:'Mata Fechada',forest:'Floresta',clearing:'Clareira',cave:'Caverna',canyon:'Cânion Vermelho',fernwood:'Samambaias Gigantes',reef:'Recife Azul'};
 export const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 export const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t,len=(x,z)=>Math.sqrt(x*x+z*z);
@@ -18,7 +19,7 @@ return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),fx),mix(hash(ix,iz+1,s),hash(ix+1,i
 const fbm=(s,x,z,o=3)=>{let v=0,a=.5,t=0;for(let i=0;i<o;i++){v+=noise(s+i,x,z)*a;t+=a;a*=.5;x*=2.03;z*=2.03}return v/t};
 const region=(x,z,cx,cz,r)=>smooth(1-len(x-cx,z-cz)/r);
 
-export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3},{n:'Lagoa das Garças',x:470,z:60,r:38,level:7,depth:4},{n:'Lagoa do Vulcão',x:-370,z:300,r:14,level:48,depth:4}];
+export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3},{n:'Lagoa das Garças',x:470,z:60,r:38,level:7,depth:4},{n:'Lagoa do Vulcão',x:-370,z:300,r:14,level:48,depth:4},{n:'Lago do Planalto',x:620,z:500,r:30,level:24.5,depth:4},{n:'Lago do Cânion',x:590,z:-250,r:20,level:20,depth:3.5},{n:'Lago da Cratera',x:-640,z:-430,r:34,level:30,depth:6}];
 // pontos: x, z, nível da água, meia largura
 // Rede de agua navegavel (plesiossauro): Lago Alto -> queda -> Lago
 // Espelho -> rio do sul/pantano -> mar; tributario do Poco das
@@ -42,7 +43,14 @@ export const RIVERS=[
 [[470,60,7,6],[405,84,6.2,5],[335,52,5.6,5],[262,82,5.1,5],[192,58,4.7,5],[128,72,4.3,6],[92,66,4,7]],
 // corrego do Vulcao: sai da lagoa da cratera (48) por uma ravina e desce
 // ao Poco das Samambaias (6), como a queda do Lago Alto
-[[-370,300,48,3.5],[-332,293,46,3],[-292,283,42,3.5],[-252,271,27,4],[-218,261,10,4.5],[-194,256,6.8,5.5],[-178,252,6.3,6],[-170,250,6,6]]];
+[[-370,300,48,3.5],[-332,293,46,3],[-292,283,42,3.5],[-252,271,27,4],[-218,261,10,4.5],[-194,256,6.8,5.5],[-178,252,6.3,6],[-170,250,6,6]],
+// rio do Planalto: do Lago do Planalto (24,5) ao mar do sudeste, em degraus
+[[620,500,24.5,4],[655,565,20,4.5],[695,640,13,5],[735,725,6,6],[752,752,2.5,7],[772,782,0,10],[830,835,0,13]],
+// rio do Canion: corta o Canion Vermelho e desagua no mar do leste
+[[590,-250,20,5],[655,-282,15,7],[725,-315,9,8],[805,-350,3,9],[895,-388,0,13]],
+// corrego do Veu: sai do Lago da Cratera (30), cai na Cachoeira do Veu
+// e desagua no mar do noroeste
+[[-640,-430,30,4],[-688,-398,24,4],[-725,-368,15,5],[-770,-328,7,6],[-830,-288,2,8],[-905,-252,0,12]]];
 export const TRAILS=[
 [[4,-20],[-10,-45],[-32,-76],[-70,-130],[-110,-175],[-150,-190]],
 [[4,-20],[60,-40],[140,-70],[215,-130],[246,-146]],
@@ -50,16 +58,27 @@ export const TRAILS=[
 [[4,-20],[10,60],[30,150],[84,198],[170,215],[230,230]],
 [[140,-70],[260,10],[360,50],[428,62]],
 [[-170,120],[-260,220],[-290,270],[-332,296]],
-[[30,150],[60,300],[100,420],[120,520]]];
+[[30,150],[60,300],[100,420],[120,520]],
+// trilhas novas (1.10.0): pontes de terra ate os lugares da borda
+[[430,380],[520,460],[600,520],[640,560]],
+[[430,150],[520,-60],[580,-200],[640,-270],[700,-300]],
+[[-330,-80],[-450,-260],[-540,-360],[-600,-405],[-640,-430]],
+[[-60,448],[-90,580],[-115,690],[-140,780]],
+[[-480,-60],[-500,220],[-540,360],[-600,425],[-655,465]],
+[[200,-400],[160,-560],[110,-680],[85,-770],[150,-765]]];
 // boca (x,z), direção unitária para dentro, comprimento e meia largura
-export const CAVES=[{n:'Gruta das Pedreiras',x:250,z:-148,dx:.8,dz:-.6,len:42,w:7},{n:'Fenda da Serra',x:-150,z:-196,dx:-.8,dz:-.6,len:36,w:6.5}];
-export const CLEARINGS=[[4,-20,30],[-200,60,24],[-90,190,28],[-60,-190,22],[150,-20,30],[-330,-80,20],[430,150,46],[90,450,34],[-480,-60,30]];
+export const CAVES=[{n:'Gruta das Pedreiras',x:250,z:-148,dx:.8,dz:-.6,len:42,w:7},{n:'Fenda da Serra',x:-150,z:-196,dx:-.8,dz:-.6,len:36,w:6.5},{n:'Gruta do Véu',x:-652,z:-348,dx:-.55,dz:-.83,len:38,w:6}];
+export const CLEARINGS=[[4,-20,30],[-200,60,24],[-90,190,28],[-60,-190,22],[150,-20,30],[-330,-80,20],[430,150,46],[90,450,34],[-480,-60,30],[690,600,42],[-140,790,40],[85,-785,30],[700,-255,36]];
 export const LANDMARKS=[
 {n:'Clareira do Ninho',x:4,z:-20},{n:'Lago Espelho',x:78,z:68},{n:'Queda da Bruma',x:-140,z:-120},{n:'Pico da Serra',x:-250,z:-220},
 {n:'Gruta das Pedreiras',x:250,z:-148},{n:'Fenda da Serra',x:-150,z:-196},{n:'Árvore Anciã',x:-200,z:60},{n:'Coração do Pântano',x:232,z:232},
 {n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448},
 {n:'Lagoa das Garças',x:424,z:62},{n:'Campo das Flores',x:430,z:150},{n:'Vulcão Adormecido',x:-336,z:292},
-{n:'Terras do Sul',x:90,z:450},{n:'Costa do Poente',x:-480,z:-60}];
+{n:'Terras do Sul',x:90,z:450},{n:'Costa do Poente',x:-480,z:-60},
+{n:'Planalto das Samambaias',x:690,z:600},{n:'Cânion Vermelho',x:700,z:-255},
+{n:'Cratera do Véu',x:-612,z:-402},{n:'Cachoeira do Véu',x:-725,z:-368},
+{n:'Gruta do Véu',x:-652,z:-348},{n:'Praia dos Ossos',x:-140,z:790},
+{n:'Recife Azul',x:-578,z:412},{n:'Ilhotas Gêmeas',x:90,z:-785}];
 export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
 export const PROP_KINDS=['bones','nest'];
 export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
@@ -115,7 +134,41 @@ const cliff=smooth((x+40)/120)*smooth((-z-230)/100);
 // de ~120 m em volta da ilha inteira e a praia comia a floresta costeira
 const beach=smooth((r-.79)/.07)*(1-cliff);h=mix(h,.9+(r<.88?(.88-r)*14:(.92-r)*4),beach);
 h+=cliff*smooth((r-.62)/.2)*20;
-return mix(h,-13,smooth((r-mix(.9,.93,cliff))/mix(.16,.025,cliff)))}
+h=mix(h,-13,smooth((r-mix(.9,.93,cliff))/mix(.16,.025,cliff)));
+// ---- lugares novos da borda (1.10.0): lobos de terra sobre o mar,
+// ligados por pontes de terra/vau (todo marco alcancavel a pe) ----
+const lobe=(cx,cz,rr,top,flat=.5)=>{if(len(x-cx,z-cz)>rr*1.5)return;const d=len(x-cx,z-cz)/(rr*(.86+fbm(seed+31,x/70,z/70)*.28));
+if(d<1.3){const prof=smooth((1.08-d)/.5);
+const inner=top+(fbm(seed+32,x/46,z/46)-.5)*4;
+h=Math.max(h,mix(-13,inner,prof))}};
+const bridge=(ax,az,bx,bz,w,top)=>{const d=segDist(x,z,[ax,az],[bx,bz])[0];
+if(d<w*2.2)h=Math.max(h,mix(-13,top+(fbm(seed+33,x/40,z/40)-.5)*2,smooth((w*1.35-d)/(w*.9))))};
+lobe(640,540,235,27,.55);           // Planalto das Samambaias (SE)
+lobe(700,-300,215,31,.5);           // Canion Vermelho (E)
+lobe(-640,-430,205,45,.45);         // Cratera do Veu (NO)
+lobe(-140,790,175,3.2,.6);          // Praia dos Ossos (S)
+lobe(60,-800,92,7.5,.5);lobe(195,-758,70,5.5,.5); // Ilhotas Gemeas (N)
+// degraus do canion: terraco avermelhado em patamares
+{const c=region(x,z,700,-300,215);if(c>0&&h>3){const t=h;
+h=mix(t,Math.floor(t/5)*5+smooth((t%5)/5*2.2-1.2)*5,.75*c)}}
+// tigela da cratera: fundo plano onde fica o Lago da Cratera
+{const d=len(x+640,z+430)/205;if(d<.62)h=mix(h,31.5,smooth((.55-d)/.22))}
+// Recife Azul (SO): anel raso em volta de uma lagoa funda
+{const d=len(x+660,z-470);
+if(d<190){const ring=mix(-9,.9,smooth(1-Math.abs(d-108)/40));
+h=Math.max(h,ring);
+if(d<82)h=Math.min(h,mix(-6.5,h,smooth((d-58)/24)))}}
+// canal do recife: abertura ao sul ligando a lagoa ao mar (rede de agua)
+{const d=segDist(x,z,[-660,470],[-645,650])[0];
+if(d<30)h=Math.min(h,mix(-4.5,h,smooth((d-13)/17)))}
+// pontes de terra e vaus (largura, altura do topo)
+bridge(430,380,610,525,52,15);
+bridge(470,-150,640,-275,48,14);
+bridge(-430,-290,-590,-400,44,17);
+bridge(-70,540,-125,720,40,2.6);
+bridge(-500,350,-592,438,34,1.1);
+bridge(150,-590,92,-745,30,.9);bridge(92,-765,175,-752,26,.9);
+return h}
 
 const caves=CAVES.map(c=>({...c,floor:Math.max(3,relief(c.x,c.z))}));
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){
@@ -131,7 +184,9 @@ for(const r of RIVERS)for(let s=1;s<r.length;s++){const a=r[s-1],b=r[s],m=40;
 if(rx<Math.min(a[0],b[0])-m||rx>Math.max(a[0],b[0])+m||rz<Math.min(a[1],b[1])-m||rz>Math.max(a[1],b[1])+m)continue;
 const[d,t]=segDist(rx,rz,a,b),w=mix(a[3],b[3],t);if(d-w<best){best=d-w;bl=mix(a[2],b[2],t);bw=w}}
 if(best<16){const d=best+bw;
-if(best<0){const q=d/bw;h=Math.min(h,bl-.3-(.65+bw*.14)*(1-q*q));if(trail<5)h=Math.max(h,bl-.45)}
+if(best<0){const q=d/bw,bed=bl-.3-(.65+bw*.14)*(1-q*q);
+h=Math.min(h,bed);if(h<bed-1.6)h=bed-1.6; // leito nao vira trincheira no fundo do mar
+if(trail<5)h=Math.max(h,bl-.45)}
 else{ // margem com perfil proprio (overhaul): a mistura antiga mal
 // levantava terreno abaixo do nivel e a agua vazava pela margem.
 // Agora o piso da margem sobe do leito ate bl+.9 em ~5 m e a imposicao
@@ -204,7 +259,7 @@ const qi=q%N;if(Math.abs(qi-ci)>1)continue;NAV[q]=1;stack[sp++]=q}}}
 const inSwimNet=(x,z)=>NAV[idx(x,z)]===1;
 // ponto navegavel da rede mais perto de (x,z): resgate de quem nasceu ou
 // encalhou em terra. Varre caixas crescentes; so roda no encalhe.
-function nearestSwim(x,z){for(let r=16;r<=1600;r*=2){let best=null,bd=1e18;
+function nearestSwim(x,z){for(let r=16;r<=2600;r*=2){let best=null,bd=1e18;
 const i0=Math.max(0,Math.floor((x-r+HALF)/CELL)),i1=Math.min(N-1,Math.ceil((x+r+HALF)/CELL));
 const j0=Math.max(0,Math.floor((z-r+HALF)/CELL)),j1=Math.min(N-1,Math.ceil((z+r+HALF)/CELL));
 for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*N+i;
@@ -222,6 +277,9 @@ if(wl>h-.6&&wl>0)return'river';
 for(const d of[[9,0],[-9,0],[0,9],[0,-9]]){const l=level(x+d[0],z+d[1]);if(l>0&&h<l+4)return'river'}
 // praia e faixa costeira baixa (overhaul): h<3 longe do centro pintava
 // areia e palmeira em baixada interior sem mar por perto
+if(region(x,z,-660,470,175)>.18&&h<3.2)return'reef';
+if(region(x,z,700,-300,215)>.22&&h>2.5)return'canyon';
+if(region(x,z,640,540,235)>.26&&h>4)return'fernwood';
 if(h<1.9&&len(x,z)>520)return'beach';
 if(h>34||region(x,z,-250,-220,300)>.42)return'mountain';
 if(region(x,z,275,-130,190)>.22)return'rocky';
@@ -242,9 +300,12 @@ mountain:[.3,[['araucaria',34],['rock',30],['rock2',22],['spire',7],['dead',7]]]
 rocky:[.34,[['rock',34],['rock2',30],['spire',12],['araucaria',14],['dead',10]]],
 plain:[.05,[['small',30],['cycad',30],['rock',18],['dead',10],['araucaria',12]]],
 beach:[.14,[['palm',62],['rock',18],['rock2',20]]],
-clearing:[.03,[['rock2',50],['fallen',50]]]};
+clearing:[.03,[['rock2',50],['fallen',50]]],
+canyon:[.3,[['rock',34],['spire',22],['rock2',26],['dead',10],['cycad',8]]],
+fernwood:[.8,[['cycad',38],['tall2',26],['ancient',8],['small',18],['fallen',10]]],
+reef:[.16,[['palm',44],['rock2',36],['rock',20]]]};
 const nearTrail=(x,z)=>TRAIL[idx(x,z)]||TRAIL[idx(x+3,z)]||TRAIL[idx(x-3,z)]||TRAIL[idx(x,z+3)]||TRAIL[idx(x,z-3)];
-const G=7,G2=Math.floor(750/G);
+const G=7,G2=Math.floor(905/G);
 for(let j=-G2;j<G2;j++)for(let i=-G2;i<G2;i++){
 const x=(i+.1+hash(i,j,seed+20)*.8)*G,z=(j+.1+hash(i,j,seed+21)*.8)*G,h=H(x,z),wl=level(x,z),b=biome(x,z),t=TABLE[b];
 if(!t||nearTrail(x,z)||len(x+200,z-60)<14)continue;
@@ -257,7 +318,7 @@ let pick=hash(i,j,seed+24)*t[1].reduce((s,e)=>s+e[1],0),kind=t[1][0][0];for(cons
 const wetMax=kind=='swamp'||kind=='dead'?.55:kind=='fallen'?.35:kind=='small'?.15:-.2;
 if(wet>wetMax)continue;
 if(slope(x,z)>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
-const s=.7+hash(i,j,seed+25)*.65;
+let s=.7+hash(i,j,seed+25)*.65;if(b=='fernwood'&&(kind=='cycad'||kind=='tall2'))s*=2.1; // samambaias gigantes
 add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s,b})}
 // pontos únicos: Árvore Anciã, pedras na margem da cachoeira e paredes das cavernas
 add({x:-200,z:60,kind:'ancient',s:2.1,rot:1,tint:.5,r:BASE.ancient*2.1,b:'clearing'});
@@ -273,25 +334,32 @@ const propSpot=(x,z)=>!nearTrail(x,z)&&depth(x,z)<.15&&slope(x,z)<.55&&
 farFrom(x,z,LANDMARKS.map(l=>[l.x,l.z]),16)&&farFrom(x,z,CAVES.map(c=>[c.x,c.z]),26)&&
 farFrom(x,z,TRAILS.flat(),9)&&nearby(x,z,7).length<2;
 function scatterProps(kind,count,biomes,rBase,seedOff){let placed=0;
-for(let n=0;placed<count&&n<6000;n++){const x=hash(n,3,seed+seedOff)*920-460,z=hash(n,4,seed+seedOff)*920-460,b=biome(x,z);
+for(let n=0;placed<count&&n<6000;n++){const x=hash(n,3,seed+seedOff)*1700-850,z=hash(n,4,seed+seedOff)*1700-850,b=biome(x,z);
 if(!biomes.includes(b)||!propSpot(x,z))continue;
 if(b=='beach'&&hash(n,8,seed+seedOff)>.3)continue; // ossada é marco de planície/pedreira, não só de praia
 const s=.85+hash(n,5,seed+seedOff)*.7;
 add({x,z,kind,s,rot:hash(n,6,seed+seedOff)*6.283,tint:hash(n,7,seed+seedOff),r:rBase*s,b,prop:true},props);placed++}}
-scatterProps('bones',26,['plain','rocky','beach','clearing','forest'],2.1,60);
-scatterProps('nest',20,['clearing','plain','forest','river'],1.15,70);
+scatterProps('bones',40,['plain','rocky','beach','clearing','forest','canyon','reef'],2.1,60);
+scatterProps('nest',28,['clearing','plain','forest','river','fernwood','reef'],1.15,70);
 // marcos fixos: ossada gigante na Planície dos Gigantes e ninho junto à
 // Clareira do Ninho (deslocados do centro: não tapam spawn nem objetivo)
 add({x:58,z:202,kind:'bones',s:2.3,rot:.7,tint:.2,r:4.6,b:biome(58,202),prop:true,landmark:true},props);
 add({x:-16,z:-40,kind:'nest',s:1.7,rot:2.1,tint:.6,r:1.9,b:biome(-16,-40),prop:true,landmark:true},props);
+// Praia dos Ossos: cemiterio de ossadas; Ilhotas: ninhos; Planalto: ancia
+for(let i=0;i<9;i++){const x=-190+hash(i,1,seed+80)*110,z=740+hash(i,2,seed+80)*95;
+if(depth(x,z)<.15)add({x,z,kind:'bones',s:1.4+hash(i,3,seed+80)*1.6,rot:hash(i,4,seed+80)*6.283,tint:.25,r:3,b:biome(x,z),prop:true,landmark:i<3},props)}
+add({x:70,z:-792,kind:'nest',s:1.6,rot:1,tint:.5,r:1.8,b:biome(70,-792),prop:true,landmark:true},props);
+add({x:190,z:-748,kind:'nest',s:1.4,rot:3,tint:.4,r:1.6,b:biome(190,-748),prop:true},props);
+add({x:668,z:588,kind:'ancient',s:2.4,rot:.6,tint:.45,r:BASE.ancient*2.4,b:'fernwood'});
+add({x:-612,z:-402,kind:'spire',s:2.2,rot:1.2,tint:.3,r:4.4,b:'mountain'});
 // pilares do Arco de Pedra colidem (o desenho é do scenery, fora da trilha)
 add({x:7,z:-34,kind:'lmrock',s:1,rot:0,tint:0,r:1.3,b:'river',prop:true,hidden:true},props);
 add({x:14,z:-36,kind:'lmrock',s:1,rot:0,tint:0,r:1.3,b:'river',prop:true,hidden:true},props);
 
 // arbustos comestíveis (estado oficial em W.b)
 const bushes=[[18,-4],[-14,-34],[26,-38],[-22,-6]];
-const edible={jungle:1,forest:1,plain:1,clearing:1,river:1,swamp:1};
-for(let n=0;bushes.length<240&&n<9000;n++){const x=hash(n,1,seed+30)*940-470,z=hash(n,2,seed+30)*940-470;
+const edible={jungle:1,forest:1,plain:1,clearing:1,river:1,swamp:1,fernwood:1,canyon:1};
+for(let n=0;bushes.length<300&&n<14000;n++){const x=hash(n,1,seed+30)*1700-850,z=hash(n,2,seed+30)*1700-850;
 if(edible[biome(x,z)]&&depth(x,z)<.1&&slope(x,z)<.7)bushes.push([x,z])}
 
 function nearby(x,z,r){const out=[],i0=Math.floor((x-r)/S),i1=Math.floor((x+r)/S),j0=Math.floor((z-r)/S),j1=Math.floor((z+r)/S);
@@ -330,7 +398,7 @@ for(const[x,z]of bushes){mixIn(x*100);mixIn(z*100)}for(let k=0;k<N*N;k+=97)mixIn
 // plantas decorativas de um bloco (sob demanda, sem colisão, mas iguais nos dois aparelhos)
 function plants(cx,cz,size,step){const out=[];const n=Math.floor(size/step);
 for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=cx*1000+i,b=cz*1000+j,x=cx*size+(i+hash(a,b,seed+40))*step,z=cz*size+(j+hash(a,b,seed+41))*step;
-if(Math.abs(x)>560||Math.abs(z)>560||TRAIL[idx(x,z)])continue;
+if(Math.abs(x)>905||Math.abs(z)>905||TRAIL[idx(x,z)])continue;
 const h=H(x,z),wl=level(x,z),wet=wl-h,q=hash(a,b,seed+42),p=noise(seed+43,x/13,z/13),biom=biome(x,z);let kind=null;
 if(biom=='cave')continue;
 if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.45)kind='lily';else if(q>.97)kind='pebbles'}
@@ -344,6 +412,9 @@ else if(biom=='swamp')kind=q<.3?'reeds':q<.45?'broad':q<.52?'roots':q<.6?'fern':
 else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.53?'flower':q<.68?'grass':q<.72?'pebbles':null;
 else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass':q>.98?'bush':null;
 else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
+else if(biom=='fernwood')kind=q<.5?'fern':q<.68?'broad':q<.8?'grass':q<.86?'flower':null;
+else if(biom=='canyon')kind=q<.3?'pebbles':q<.42?'grass':q<.47?'bush':null;
+else if(biom=='reef')kind=q<.2?'shore':q<.3?'grass':q<.36?'pebbles':null;
 if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
 return out}
 return{seed,H0,WL,TURB,TRAIL,NAV,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body,inSwimNet,nearestSwim}}
@@ -351,7 +422,7 @@ return{seed,H0,WL,TURB,TRAIL,NAV,H,level,depth,slope,biome,caveAt,caves,solids,p
 // ponto livre determinado pelo gerador de aleatórios informado
 // spawn do nadador: agua funda DENTRO da rede principal (nunca pocinha
 // isolada de pantano/lagoa costeira, de onde nao sairia nadando)
-export function waterSpot(world,rnd,away){for(let i=0;i<600;i++){const x=rnd()*1200-600,z=rnd()*1200-600;
+export function waterSpot(world,rnd,away){for(let i=0;i<600;i++){const x=rnd()*1760-880,z=rnd()*1760-880;
 if(world.depth(x,z)>.7&&world.inSwimNet(x,z)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[78,68]}
-export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*1300-650,z=rnd()*1300-650;
+export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*1760-880,z=rnd()*1760-880;
 if((!biomes||biomes.includes(world.biome(x,z)))&&world.depth(x,z)<.2&&world.slope(x,z)<.6&&world.passable(x,z,8)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[4,-20]}

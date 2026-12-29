@@ -36,7 +36,7 @@ for(const d of W.a){
   assert.ok(w.passable(d.x,d.z,Math.min(9,SP[d.k].len),modeOf(d.k)),SP[d.k].n+' nasceu preso');
   if(d.k==8)assert.ok(w.depth(d.x,d.z)>.5,'plesiossauro fora da água funda');
 }
-assert.ok(W.a.some(a=>a.k==6)&&W.a.filter(a=>a.k==7).length==2&&W.a.filter(a=>a.k==8).length==2);
+assert.ok(W.a.some(a=>a.k==6)&&W.a.filter(a=>a.k==7).length==4&&W.a.filter(a=>a.k==8).length==3);
 ok('fauna nova nasce em habitat válido (plesiossauro em água funda)');
 // movimento por meio: voa sobre água funda, nada nela, terrestre não
 const fly={x:78,z:5},swim={x:78,z:20},land={x:78,z:5}; // nadador começa na água (só nada)
@@ -48,7 +48,7 @@ ok('voo e nado atravessam água funda; terrestre continua barrado');
 assert.equal(SPECIES_COUNT,9);
 assert.ok(isLegend({...P(6),g:80,anc:[0,1,2,3,4,5,7,8]}));
 for(const k of[6,7,8])assert.ok(ACTIONS.includes('egg'+k));
-assert.equal(VERSION,10);
+assert.equal(VERSION,11);
 ok('legado de 9 espécies, ovos novos no protocolo v10');
 // ataque das espécies novas causa dano
 for(const k of[6,7,8]){

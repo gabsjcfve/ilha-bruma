@@ -3,8 +3,8 @@
 // costa, sem bioma nem marco não descoberto) p/ o mapa servir desde o começo.
 import {HALF,LANDMARKS,BIOMES,clamp} from './world.js';
 // cores do mapa na paleta da Fase 2 (js/palette.js)
-const COL={sea:'#2f7fd0',beach:'#f2d492',swamp:'#5d7a3a',river:'#5da24a',mountain:'#8d8fa3',rocky:'#b08968',plain:'#74b843',jungle:'#3f7a34',forest:'#4f9438',clearing:'#63b03c',cave:'#5a5148'};
-const G=30,CELLM=HALF*2/G,R=300;
+const COL={sea:'#2f7fd0',beach:'#f2d492',swamp:'#5d7a3a',river:'#5da24a',mountain:'#8d8fa3',rocky:'#b08968',plain:'#74b843',jungle:'#3f7a34',forest:'#4f9438',clearing:'#63b03c',cave:'#5a5148',canyon:'#b45a38',fernwood:'#2e7a3e',reef:'#e8d9a0'};
+const G=36,CELLM=HALF*2/G,R=340;
 export function createMap(world,canvas,compass,key){
 const base=document.createElement('canvas');base.width=base.height=R;const outline=document.createElement('canvas');outline.width=outline.height=R;
 {const g=base.getContext('2d'),o=outline.getContext('2d');
