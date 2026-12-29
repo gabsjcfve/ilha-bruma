@@ -383,9 +383,13 @@ alt.hidden=!txt;if(txt&&alt.textContent!==txt)alt.textContent=txt}
 // 1.11.1 aviso unico (#notice) com prioridade, nunca dois sobrepostos:
 // peixe ao alcance > aviso temporario > cardume por perto
 {const pr=$('prompt'),fd=$('found'),fh=fishHintState;
+// etapa5: aviso de territorio (animal encarando e chamando) no aviso
+// unico, abaixo do peixe ao alcance e acima do cardume
+const terrWarn=W.a?.some(a=>a.h>0&&a.s=='Alert'&&a.kind=='call'&&[2,3,4,6,8].includes(a.k)&&Math.hypot(a.x-q.x,a.z-q.z)<48);
 const ptxt=fh&&fh.catchable?'🐟 Peixe ao alcance! Toque em ATACAR para pescar'
+ :terrWarn?'⚠ Território defendido — recue ou prepare-se'
  :fh&&fh.near.dist<26?'🐟 Cardume a '+Math.round(fh.near.dist)+' m — chegue perto até o anel ficar verde':'';
-const mostraPrompt=!!ptxt&&(!!fh.catchable||foundT<=0);
+const mostraPrompt=!!ptxt&&(!!fh?.catchable||terrWarn||foundT<=0);
 pr.hidden=!mostraPrompt;pr.classList.toggle('ready',!!(fh&&fh.catchable));
 if(mostraPrompt&&pr.textContent!==ptxt)pr.textContent=ptxt;
 fd.textContent=!mostraPrompt&&foundT>0?found:'';
@@ -472,7 +476,7 @@ const p=host?W.p[0]:mine,view=gfx.view;
 W.p.forEach((q,i)=>{if(!q)return;const e=i==me&&!host?{...q,x:mine.x,z:mine.z,r:mine.r,run:mine.run,jump:mine.jump,jc:mine.jc,y:mine.y,vy:mine.vy,air:mine.air,br:mine.br}:q;dino(meshes,i,e,q.k,dt,scale(q),i==me||Math.hypot(q.x-p.x,q.z-p.z)<view)});
 // só carrega, anima e desenha os animais por perto
 const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
-W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,(a.y??p.y)-(p.y??0),a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.75&&!behind(a,Math.hypot(a.x-p.x,a.z-p.z)),d)});
+W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,(a.y??p.y)-(p.y??0),a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.sc??youngScale(i,a.k))*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.75&&!behind(a,Math.hypot(a.x-p.x,a.z-p.z)),d)});
 if(meshes[me]?.o)meshes[me].o.visible=!cfg.fp; // 1a pessoa esconde o proprio corpo
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);

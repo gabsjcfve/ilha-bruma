@@ -1,7 +1,7 @@
 // Estado oficial do mundo e simulação do anfitrião (sem DOM, testável no Node).
 import {SP,reach,P,modeOf} from './rules.js';
 import {needs,wound,legs,meatOf} from './survival.js';
-import {ecosystem,line} from './ai.js';
+import {ecosystem,line,youngScale} from './ai.js';
 import {spot,waterSpot,SWIM_MIN} from './world.js';
 import {NEST_RANGE} from './legacy.js';
 import {newWeather,stepWeather,WEATHER} from './weather.js';
@@ -36,7 +36,9 @@ export const FAUNA=[[3,['jungle','forest'],220],[4,['plain','clearing','forest']
 [0,['fernwood'],560],[1,['fernwood','plain'],560],[2,['canyon','rocky'],560],
 [7,['canyon','beach'],520],[7,['fernwood','river'],600],[8,['river'],520]];
 export const newW=(world,k,rnd=Math.random)=>{const p0=ensureMotion(P(k),world,modeOf(k));return{v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},fish:{ft:0,eaten:{}},p:[p0,null],
-a:FAUNA.map(([k,b,away])=>{const[x,z]=k==8?waterSpot(world,rnd,away):spot(world,rnd,b,away);const e={k,b,away,x,z,r:rnd()*6.28,h:SP[k].hp,m:meatOf(SP[k].hp),age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0,vy:0,air:0,br:100};ensureMotion(e,world,modeOf(k));if(k==7){e.air=1;e.y=world.H(x,z)+26}return e}),
+a:FAUNA.map(([k,b,away],i)=>{const[x,z]=k==8?waterSpot(world,rnd,away):spot(world,rnd,b,away);
+// etapa5: filhote selvagem nas manadas/bando (escala derivada do indice)
+const sc=youngScale(i,k),e={k,b,away,x,z,r:rnd()*6.28,sc,h:SP[k].hp*sc,m:meatOf(SP[k].hp)*sc,age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0,vy:0,air:0,br:100};ensureMotion(e,world,modeOf(k));if(k==7){e.air=1;e.y=world.H(x,z)+26}return e}),
 b:world.bushes.map(()=>100)}};
 export const maxSpeed=p=>SP[p.k].v*(.7+p.g*.003)*1.7*legs(p)*(SP[p.k].fly?1.5:SP[p.k].swim?1.15:1);
 export const env=world=>({drink:p=>world.drink(p.x,p.z,SP[p.k].len*.7+1.5),bush:world.bushes,clear:(a,b)=>line(world,a,b),
