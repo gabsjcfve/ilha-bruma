@@ -4,10 +4,9 @@
 // opcionais: save antigo sem eles continua válido (fillQuests completa).
 // Tudo viaja no snapshot do anfitrião: os dois aparelhos veem o mesmo.
 import {SP} from './rules.js';
-import {LANDMARKS} from './world.js';
+import {PLACES,fillLegacy,trackLegacy,canLay} from './legacy.js';
 import {stage,STAGES,meatOf} from './survival.js';
-export const PLACES=[...LANDMARKS.filter(l=>l.n!='Clareira do Ninho'),
-{n:'Arco de Pedra',x:10,z:-35},{n:'Cristais do Lago',x:66,z:42}];
+export {PLACES};
 export const EVENTS={
 migracao:{n:'Migração da manada',dur:140,txt:'Herbívoros atravessam a Planície dos Gigantes',x:30,z:170},
 frutas:{n:'Chuva de frutas',dur:120,txt:'Os arbustos frutificam depressa em toda a ilha',x:4,z:-20},
@@ -137,14 +136,14 @@ function clearMarks(W){for(const a of W.a){delete a.alfa;delete a.trexEv;delete 
 function announce(W,text,celebrate=false){for(const p of W.p)if(p&&!p.bot&&p.h>0){fillQuests(p);msg(p,text);if(celebrate)p.qc++}}
 function endEvent(W,rnd,world){const ev=fillEvent(W),k=ev.k;
 if(k=='ninho'){const won=(ev.eggs??0)>0;
-if(won&&ev.seen){for(const p of W.p)if(p&&!p.bot&&p.h>0){fillQuests(p);
+if(won&&ev.seen){for(const p of W.p)if(p&&!p.bot&&p.h>0){fillQuests(p);fillLegacy(p).rec.nest++;
 p.g=cl(p.g+1.5);p.h=cl(p.h+10);p.e=cl(p.e+30);
 const novo=ach(p,'Guardião do ninho');
 msg(p,'O ninho sobreviveu! Os ovos estão a salvo (+crescimento, +vida)'+(novo?' · Conquista: '+novo:''));p.qc++}}
 else if(won)announce(W,'Os ovos do ninho sobreviveram sozinhos desta vez.');
 else announce(W,'Os predadores levaram os ovos do ninho… sem punição: a ilha segue.')}
 if(k=='alfa'&&!W.a.some(a=>a.alfa&&a.h>0)&&W.a.some(a=>a.alfa)){
-for(const p of W.p)if(p&&!p.bot&&p.h>0){fillQuests(p);p.g=cl(p.g+1.5);p.h=cl(p.h+10);
+for(const p of W.p)if(p&&!p.bot&&p.h>0){fillQuests(p);fillLegacy(p).rec.alpha++;p.g=cl(p.g+1.5);p.h=cl(p.h+10);
 const novo=ach(p,'Caçador do alfa');
 msg(p,'O predador alfa caiu! (+crescimento, +vida)'+(novo?' · Conquista: '+novo:''));p.qc++}}
 if(k=='trex'&&!W.a.some(a=>a.trexEv&&a.h>0)&&W.a.some(a=>a.trexEv))
@@ -188,4 +187,6 @@ if(p.h<=0){p.q=null;continue}
 if(p.off)continue;
 if(!p.q)p.q=nextObjective(W,p,rnd);
 else if(done(W,p,rnd)){reward(W,p,objectiveText(p.q),rnd);p.q=nextObjective(W,p,rnd)}
-evolution(p)}}
+evolution(p);trackLegacy(p,W.time);
+// avisa uma vez quando o objetivo de longo prazo abre
+if(canLay(p)&&!p.layTold){p.layTold=1;msg(p,'Sua linhagem pode seguir: vá a um ninho e ponha um ovo (veja Ajustes → Legado).')}}}

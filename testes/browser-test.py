@@ -12,6 +12,7 @@ async def main():
         
         b=await p.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
         cx=await b.new_context(viewport={'width':520,'height':640},service_workers='block');errs=[]
+        await cx.add_init_script("localStorage['bruma-tut']='1'")  # sem tutorial neste roteiro
         if TH:
             await cx.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**',lambda r:r.fulfill(path=os.path.join(TH,r.request.url.split('three@0.160.0/')[1]),content_type='text/javascript',headers={'Access-Control-Allow-Origin':'*'}))
         await cx.route('**/peerjs.min.js',lambda r:r.fulfill(path=ROOT+'/testes/fake-peer.js',content_type='text/javascript'))
@@ -34,6 +35,7 @@ async def main():
                 print(k,clip,'base',round(low,2))
         print('diagnóstico ok')
         h=await page();await h.goto(U+'index.html?debug');await h.select_option('#q','low');await h.click('#criar');await h.wait_for_function('window.bruma&&bruma().W',timeout=60000)
+        await h.wait_for_function('window.bruma&&bruma().W',timeout=60000);await h.click('#panel-more')  # a sala só aparece no painel aberto
         await h.wait_for_function("document.querySelector('#st').textContent.includes('Sala ')",timeout=60000);code=(await h.inner_text('#st')).split('Sala ')[1][:6]
         g=await page();await g.goto(U+'index.html?debug');await g.fill('#cod',code);await g.click('#entrar')
         for pg in (h,g):await pg.wait_for_function('window.bruma&&bruma().meshes.filter(m=>m&&m.o.userData.d).length==2',timeout=120000)
@@ -78,6 +80,6 @@ async def main():
         await g.wait_for_function("window.bruma&&bruma().meshes[1]?.o.userData.c?.cur=='Death'",timeout=120000);print('reconexão mantém a morte')
         await h.screenshot(path='/tmp/shots/jogo.png')
         await g.close();await h.evaluate("bruma().W.time=.6");await h.wait_for_timeout(2500);await h.reload();await h.click('#retomar')
-        await h.wait_for_function('window.bruma&&bruma().W&&bruma().W.time>=.6&&bruma().W.v===7',timeout=60000);print('retomar sala mantém horário e mundo')
+        await h.wait_for_function('window.bruma&&bruma().W&&bruma().W.time>=.6&&bruma().W.v===8',timeout=60000);print('retomar sala mantém horário e mundo')
         print('erros:',errs[:5]);await b.close();assert not errs
 asyncio.run(main())

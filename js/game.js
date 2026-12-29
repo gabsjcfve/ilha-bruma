@@ -4,12 +4,18 @@ import {SP,P,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
 import {eventInfo,objectiveText} from './quests.js';
-import {newW,sim,env,maxSpeed,LIMIT,VERSION} from './sim.js';
+import {newW,sim,env,nestsOf,maxSpeed,LIMIT,VERSION} from './sim.js';
 import {createScenery,QUALITY} from './scenery.js';
 import {createAtmosphere} from './atmosphere.js';
 import {createMap} from './map.js';
+import * as store_ from './save.js';
+import {createCombat} from './combat.js';
+import {newTutorial,stepTutorial,tutorialDone,tutorialText,STEPS,HIGHLIGHT} from './tutorial.js';
+import {canLay} from './legacy.js';
+import {createLegacyUI} from './legacyui.js';
+import {createStats,report} from './perf.js';
 import {WEATHER} from './weather.js';
-import {Host,Guest,fresh,MAXQ} from './net.js';
+import {Host,Guest,MAXQ} from './net.js';
 import {cfg,initUI,toggleCfg,initSpeciesMenu} from './ui.js';
 import {icon} from './icons.js';
 import {createPreview} from './preview.js';
@@ -37,12 +43,16 @@ function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('sp
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
+const WAYS=['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'];
+const heading=(p,x,z)=>WAYS[((Math.round((Math.atan2(x-p.x,z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(x-p.x,z-p.z))+' m';
+const meState=()=>host?W?.p[0]:W?.p[1];
 const scale=p=>(.42+p.g*.0062);
 const action=(p,a)=>act_(W,p,a,env_);
 // rede
 let net,retry,closed=false,paused=false,guestTp=-1;
-const SAVE='bruma-sala4',saved=()=>{try{const v=JSON.parse(localStorage[SAVE]);if(fresh(v))return v;localStorage.removeItem(SAVE)}catch{}return null};
-const save=()=>{if(host&&on&&!closed)try{localStorage[SAVE]=JSON.stringify({at:Date.now(),code,W,token:net.token,done:net.done,names})}catch{}};
+const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
+let saveFailed=false;
+const save=()=>{if(host&&on&&!closed)saveFailed=!store_.write(localStorage,solo,{at:Date.now(),code,W,token:net.token,done:net.done,names})};
 const send=m=>{if(m&&conn?.open)conn.send(m)};
 function hook(c){conn=c;got=Date.now();c.on('data',m=>{if(c!==conn)return;got=Date.now();
 if(host){if(m.t=='tchau')return net.bye();if(m.t=='oi')names[1]=String(m.name).slice(0,12);net.receive(m,x=>c.send({...x,host:names[0]}))}
@@ -54,9 +64,9 @@ else{const o=W?.p[0];W=v.w;paused=v.paused;const q=W.p[1];if(q){if(q.tp!==guestT
 c.on('open',()=>{if(!host)c.send({t:'oi',k:mine.k,name:names[1]})})}
 let mine=P(0);
 function join(){if(closed)return;if(peer.disconnected)return peer.reconnect();conn?.close();hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
-function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('nome').value||'Jogador','Companheiro (bot)'];net=Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,token:old?.token,done:old?.done});say('Gerando a ilha…');
-setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';start()},30)}
-function open(h,old){if(old?.code=='SOLO')return playSolo(old);host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);names[me]=$('nome').value||'Jogador';
+function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('nome').value||old?.names?.[0]||'Jogador','Companheiro (bot)'];if(!old)store_.eraseSolo(localStorage);net=Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,token:old?.token,done:old?.done});say('Gerando a ilha…');
+setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';start();save()},30)}
+function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);names[me]=$('nome').value||'Jogador';
 code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
 if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
 net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len)),paused:()=>document.hidden,token:old?.token,done:old?.done}):Guest();
@@ -65,22 +75,75 @@ peer.on('connection',c=>{if(!net.accept?.(c.metadata))return c.on('open',()=>{c.
 peer.on('disconnected',()=>!closed&&peer.reconnect());
 peer.on('error',e=>{if(e.type=='unavailable-id'&&!on){say(old?'Reabrindo a sala…':'Gerando outro código…');retry=setTimeout(()=>open(h,old),old?3000:0);return}say(e.type=='peer-unavailable'?'Sala não encontrada ou anfitrião fora do jogo.':'Falha de conexão: '+e.type)})}
 const full=()=>{const d=document.documentElement;if(!document.fullscreenElement)d.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})};
-$('solo').onclick=()=>{full();playSolo()};$('criar').onclick=()=>{full();open(true)};$('entrar').onclick=()=>{full();open(false)};
+$('solo').onclick=()=>{if(savedSolo()&&!confirm('Começar um jogo novo apaga o progresso solo salvo. Continuar?'))return;full();playSolo()};
+if(savedSolo()){$('continuar').hidden=false;$('menu').classList.add('has-solo');$('continuar').onclick=()=>{const v=savedSolo();if(v){full();playSolo(v)}else say('Não foi possível ler o progresso salvo.')}}$('criar').onclick=()=>{full();open(true)};$('entrar').onclick=()=>{full();open(false)};
 if(!document.documentElement.requestFullscreen)$('tela').hidden=true;$('tela').onclick=full;
 if(saved()){$('retomar').hidden=false;$('retomar').onclick=()=>{const v=saved();v?open(true,v):say('A sala salva expirou (6 h).')}}
-function leave(){if(!confirm(host?'Encerrar a sala para os dois?':'Sair da sala?'))return;closed=true;send({t:host?'fim':'tchau'});if(host)localStorage.removeItem(SAVE);setTimeout(()=>location.reload(),400)}
+function leave(){if(!confirm(solo?'Voltar ao menu? Seu progresso solo fica salvo.':host?'Encerrar a sala para os dois?':'Sair da sala?'))return;
+if(solo){save();if(saveFailed&&!confirm('Não consegui salvar neste aparelho. Sair mesmo assim?'))return}
+closed=true;send({t:host?'fim':'tchau'});if(host&&!solo)localStorage.removeItem(store_.ROOM);setTimeout(()=>location.reload(),solo?0:400)}
 document.addEventListener('visibilitychange',()=>{if(!on)return;t0=performance.now();if(host){net.resume();send(net.snapshot());save()}else if(!document.hidden)got=0});
 addEventListener('pagehide',save);
 $('cod').value=new URLSearchParams(location.search).get('sala')||'';
 // controles
 let ax=0,ay=0,rawX=0,rawY=0,run=0,jid,au;const keys={};
 const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5)});let yaw=0,pitch=.35;
-function start(){if(on)return;on=true;preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake()}
+function start(){if(on)return;on=true;combat.reset();preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake();
+// tutorial só na primeira vez e em quem ainda não jogou
+if(!store('bruma-tut')){const p=meState()||mine;if((p.g||0)<3&&!p.qc)startTutorial();else store('bruma-tut','1')}}
 const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catch(()=>{});document.addEventListener('visibilitychange',awake);
 R.domElement.addEventListener('webglcontextlost',()=>save());
 // chamada vocal: disparada pelo contador sincronizado p.call dentro de audio.sfx (sem duplicar)
 function act(a){au?.resume();uiSound(a=='cfg'||a=='map'?'ok':'click');if(a=='run'){run^=1;return document.querySelector('[data-a=run]').classList.toggle('on',!!run)}if(a=='cfg')return toggleCfg();if(a=='faro')return faro();if(a=='sair')return leave();if(a=='share'){const u=location.origin+location.pathname+'?sala='+code;return navigator.share?navigator.share({text:'Vem pra Ilha Bruma: '+code,url:u}).catch(()=>{}):navigator.clipboard.writeText(u)}
-if(a=='map')return toggleMap();if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1}if(net.act(a))send(net.pending())}}
+if(a=='map')return toggleMap();
+{const e=meState()?.e;if(a=='atk'&&on)combat.pressed(e,performance.now()/1000);if(a=='atk'&&e<=10||a=='jump'&&e<=5){found='Sem fôlego: pare de correr um instante.';foundT=2}}if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1}if(net.act(a))send(net.pending())}}
+// ação sem botão (tutorial, ovo)
+const request=a=>{if(host)action(W.p[0],a);else if(net.act(a))send(net.pending())};
+// --- combate
+const combat=createCombat({hud:$('hud'),button:document.querySelector('[data-a=atk]'),V:()=>new T.Vector3()});
+// --- legado
+const legacy=createLegacyUI({onLay:k=>request('egg'+k)});
+const atNest=p=>!!world&&env_.nest(p);
+const openLegacy=()=>{if(!on||!W)return;$('cfg').style.display='none';legacy.open(()=>({p:meState(),atNest:atNest(mine)}))};
+// --- tutorial
+let tut=null,tutOk=0;const touchUI=matchMedia('(pointer:coarse)').matches;
+function startTutorial(){tut=newTutorial();tutOk=0;$('hud').classList.add('tuting');$('cfg').style.display='none'}
+function endTutorial(msg){tut=null;store('bruma-tut','1');$('hud').classList.remove('tuting');$('tut').hidden=true;for(const e of document.querySelectorAll('.tut-hl'))e.classList.remove('tut-hl');if(msg){found=msg;foundT=5}}
+function tutorialFrame(dt){if(!tut)return;const p=meState();if(!p)return;const at={x:mine.x,z:mine.z};
+if(stepTutorial(tut,p,at)){uiSound('ok');tutOk=1.2}
+if(tutorialDone(tut))return endTutorial('Tutorial completo! Agora siga a missão no rodapé.');
+tutOk-=dt;const step=STEPS[tut.i],[title,text]=tutorialText(step,p.k,touchUI);
+for(const e of document.querySelectorAll('.tut-hl'))if(!e.matches(HIGHLIGHT[step]))e.classList.remove('tut-hl');
+document.querySelector(HIGHLIGHT[step]).classList.add('tut-hl');
+if(step=='eat'&&SP[p.k].meat&&!p.tutc&&(tut.asked??0)<performance.now()){tut.asked=performance.now()+2000;request('tut')}
+// direção até a água ou a comida (refeita 2x por segundo)
+if((tut.wait=(tut.wait||0)-dt)<=0){tut.wait=.5;const q={...p,x:at.x,z:at.z};let to=null;
+if(step=='drink'){if(env_.drink(q))to='Água ao alcance!';else{const w=nearWater(q);if(w)to='Água '+heading(q,w[0],w[1])}}
+if(step=='eat'){const l=foodList(q);if(l.length){const[x,z]=l.sort((a,b)=>Math.hypot(a[0]-q.x,a[1]-q.z)-Math.hypot(b[0]-q.x,b[1]-q.z))[0];to=(SP[p.k].meat?'Carcaça ':'Arbusto ')+heading(q,x,z)}}
+tut.to=to||''}
+const html=`<small>Tutorial ${tut.i+1}/${STEPS.length}${tutOk>0?' · ✓ Muito bem!':''}</small><b>${title}</b><span>${text}</span>${tut.to?`<em>${tut.to}</em>`:''}`;
+$('tut').hidden=false;if(html!==tut.html){tut.html=html;$('tut-body').innerHTML=html}}
+$('tut-skip').onclick=()=>endTutorial('Tutorial pulado. Dá para rever em Ajustes.');
+$('egg').onclick=openLegacy;
+// --- medidor de desempenho
+let perf=null,perfText='';const PERF_MIN=10;
+function deviceInfo(){const gl=R.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');
+return{'Aparelho':navigator.userAgent,'Tela':innerWidth+'x'+innerHeight+' · densidade '+devicePixelRatio,'Memória / núcleos':(navigator.deviceMemory??'?')+' GB / '+(navigator.hardwareConcurrency??'?'),
+'GPU':x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'não informada','Gráficos':$('q').selectedOptions[0].text}}
+const battery=()=>navigator.getBattery?.().then(b=>({level:Math.round(b.level*100),charging:b.charging})).catch(()=>null)??Promise.resolve(null);
+function startPerf(){if(!on)return;$('cfg').style.display='none';perf={s:createStats(),calls:0,tris:0};const run=perf;
+battery().then(b=>run.b0=b);$('perf').hidden=false;found='Medindo por '+PERF_MIN+' min: jogue normalmente, sem carregador.';foundT=6}
+async function stopPerf(){const run=perf;if(!run)return;perf=null;$('perf').hidden=true;const b1=await battery(),info=deviceInfo();
+info['Pico de desenho']=run.calls+' chamadas · '+Math.round(run.tris/1000)+' mil triângulos';
+info['Bateria']=run.b0&&b1?run.b0.level+'% → '+b1.level+'%'+(run.b0.charging||b1.charging?' (carregando: não vale)':''):'o navegador não informa';
+perfText=report(run.s.summary(),info);store('bruma-perf',perfText);showReport()}
+function showReport(){perfText=perfText||store('bruma-perf')||'Nenhuma medição ainda.';$('perf-text').textContent=perfText;$('perf-report').hidden=false}
+function perfFrame(ms){if(!perf||document.hidden||ms>2000)return;perf.s.add(ms,pr);perf.calls=Math.max(perf.calls,R.info.render.calls);perf.tris=Math.max(perf.tris,R.info.render.triangles);
+const s=perf.s.seconds;if(s>=PERF_MIN*60)return stopPerf();
+if((perf.ui=(perf.ui||0)+ms)>500){perf.ui=0;const left=Math.max(0,PERF_MIN*60-s|0);$('perf').textContent=Math.round(1000/ms)+' FPS · '+(left/60|0)+':'+String(left%60).padStart(2,'0')+' · parar'}}
+$('perf').onclick=stopPerf;
+$('perf-close').onclick=()=>$('perf-report').hidden=true;
+$('perf-copy').onclick=()=>(navigator.share&&touchUI?navigator.share({text:perfText}):navigator.clipboard.writeText(perfText).then(()=>{$('perf-copy').textContent='Copiado'})).catch(()=>{});
 for(const b of document.querySelectorAll('[data-a]'))b.onpointerdown=()=>act(b.dataset.a);
 const joy=e=>{const r=$('joy').getBoundingClientRect(),m=r.width*.42;let x=(e.clientX-r.x-r.width/2)/m,y=(e.clientY-r.y-r.height/2)/m,l=Math.hypot(x,y);if(l>1){x/=l;y/=l;l=1}
 $('knob').style.transform=`translate(${x*m}px,${y*m}px)`;const k=l>cfg.dead?(l-cfg.dead)/(1-cfg.dead)/l:0;rawX=x*k;rawY=y*k};
@@ -100,11 +163,11 @@ addEventListener('blur',()=>{joyEnd();touch.clear();for(const k in keys)keys[k]=
 onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump'}[e.code];if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
+function nearWater(p){for(let r=4;r<200;r+=6)for(let a=0;a<6.28;a+=.3){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(env_.drink({...p,x,z}))return[x,z]}return null}
+const foodList=p=>SP[p.k].meat?W.a.filter(a=>a.h<=0?a.m>0:SP[a.k].len<=SP[p.k].len*1.7).filter(a=>!tut||a.h<=0).map(a=>[a.x,a.z]):world.bushes.filter((b,i)=>W.b[i]>0);
 function faro(){const p=host?W.p[0]:mine,near=l=>l.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0];
-const way=t=>t?['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t[0]-p.x,t[1]-p.z)-yaw)/.785)%8)+8)%8]+' '+Math.round(Math.hypot(t[0]-p.x,t[1]-p.z))+' m':'longe';
-const water=[];for(let r=4;r<200&&!water.length;r+=6)for(let a=0;a<6.28;a+=.3){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(env_.drink({...p,x,z}))water.push([x,z])}
-const food=SP[p.k].meat?W.a.filter(a=>a.h<=0?a.m>0:SP[a.k].len<=SP[p.k].len*1.7).map(a=>[a.x,a.z]):world.bushes.filter((b,i)=>W.b[i]>0);
-found=`Água ${way(water[0])} · Comida ${way(near(food))}`;foundT=6}
+const way=t=>t?heading(p,t[0],t[1]):'longe';
+found=`Água ${way(nearWater(p))} · Comida ${way(near(foodList(p)))}`;foundT=6}
 function toggleMap(){mapOn=!mapOn;$('map').style.display=mapOn?'block':'none';hudT=1}
 $('map').onpointerdown=toggleMap;
 // iPhone só libera o som depois de um toque
@@ -216,7 +279,7 @@ const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
 const prog=stg<3?'faltam '+Math.ceil((stg+1)*25-q.g)+' p/ '+STAGES[stg+1]:'estágio máximo';
 const comp=o?esc(names[1-me])+' '+n(Math.hypot(o.x-p.x,o.z-p.z))+' m · vida '+n(o.h):'Aguardando jogador…';
 const status=solo?'':(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Sala aberta'):Date.now()-got>3000?'Reconectando…':'Conectado');
-const alertas=[modelProblems(),!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
+const alertas=[modelProblems(),saveFailed?'Não foi possível salvar o progresso neste aparelho.':'',!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
  water?'Água ao alcance: toque em Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
 // tarefa 5: painel compacto — vida/fome/sede sempre; o resto (progresso,
 // companheiro, lugar/hora/clima, energia, fôlego/crescimento/corpo) só
@@ -244,12 +307,14 @@ $('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d']
 (al.length?`<em class="alerts">${esc(al.join(' · '))}</em>`:'');
 document.documentElement.style.setProperty('--panelh',$('panel').offsetHeight+'px');
 $('found').textContent=foundT>0?found:'';
-const wayTo=t=>['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'][((Math.round((Math.atan2(t.x-p.x,t.z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(t.x-p.x,t.z-p.z))+' m';
+const wayTo=t=>heading(p,t.x,t.z);
+const layer=host?W.p[0]:W.p[1],ready=canLay(layer);$('egg').hidden=!(ready&&atNest(p))||!!tut;
 const ev=eventInfo(W),qq=q.q;
 // cadeia de missões (item 7): passo atual no resumo; T-Rex/ninho com
 // direção, distância e estado (ovos) sempre visíveis numa linha
 const qTxt=qq?(qq.chain?'Missão '+((q.qs||0)+1)+'/7: ':'Objetivo: ')+(qq.kind=='explore'?'Explore: ':'')+objectiveText(qq)+(qq.x!==undefined?' · '+wayTo(qq):qq.kind=='companion'&&o?' · '+wayTo(o):''):'';
-const eTxt=!ev?'':ev.k=='trex'?'⚠ T-Rex se aproximando · '+wayTo(ev)+' · fuja ou se prepare':
+const nest=ready&&!ev&&nestsOf(world).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+const eTxt=!ev?(nest?'Linhagem: ponha um ovo num ninho · '+wayTo(nest):''):ev.k=='trex'?'⚠ T-Rex se aproximando · '+wayTo(ev)+' · fuja ou se prepare':
 ev.k=='ninho'?'Ninho em perigo: ovos '+(ev.eggs??3)+'/3 · '+wayTo(ev)+' · '+Math.ceil(ev.t)+' s':
 'Evento: '+ev.n+' — '+ev.txt+' · '+wayTo(ev)+' · '+Math.ceil(ev.t/60)+' min';
 $('quest').classList.toggle('danger',ev?.k=='trex');
@@ -301,12 +366,17 @@ scenery.update(p.x,p.z,yaw,W.b,dt);const atmoOut=atmo.update(W,p,biome,dt);atmoD
 if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
 R.domElement.style.filter=quality=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
 $('fx').style.setProperty('--vig',gr.vignette)}}
-foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off) // descoberta nao atropela banner frescomap.explore(o.x,o.z);
+foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}if(o&&!o.off)map.explore(o.x,o.z); // descoberta não atropela banner fresco
 if((hudT+=dt)>.2){hudT=0;hud(q,o);map.drawCompass(yaw,p,o);if(mapOn)map.draw(p,o,names[1-me])}}}
 R.render(S,C);
+if(on&&W&&world){const p=meState();if(p){tutorialFrame(dt);combat.update(dt,{W,p,C,mine:meshes[me]?.o,meshes:ai.map(d=>d&&d.o.visible?d:null),H,now:now/1000,host,world})}
+perfFrame(real*1000)}
 // resolução adaptativa
 fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),Math.min(maxPr,pr+(f<28?-.2:f>52?.1:0)));R.setPixelRatio(pr);size();fr=ft=0}}
-if(location.search.includes('debug'))window.bruma=()=>({W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+$('bt-legacy').onclick=openLegacy;
+$('bt-tut').onclick=()=>{if(on)startTutorial()};
+$('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
+if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

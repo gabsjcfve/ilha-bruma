@@ -287,3 +287,83 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
  #quest{left:calc(50vw - 62px)}
  #panel{padding:7px 9px}
  #st{font-size:11.5px}#st .st-title{font-size:12.5px}}
+/* ---------- continuar solo ---------- */
+/* com save, "Continuar" é a ação principal e "Jogar sozinho" vira secundário */
+#menu.has-solo #solo{background:#10221ee6;color:var(--ink);border-color:var(--line);box-shadow:none;
+ min-height:44px;font-size:14px;font-weight:800}
+#continuar{min-width:0}
+@media(orientation:portrait) and (max-height:680px){
+ #menu.has-solo .play{grid-template-areas:"nome continuar" "solo solo" "criar criar" "cod cod" "retomar retomar" "inst inst" "opts opts" "msg msg"}
+ #continuar{grid-area:continuar;min-height:50px;font-size:15px}}
+/* ---------- combate ---------- */
+#combat{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tbar{position:absolute;left:0;top:0;width:150px;text-align:center;font-size:11.5px;font-weight:800;text-shadow:0 1px 3px #000}
+#tbar span{display:block}
+#tbar i{display:block;height:9px;margin:2px 0;background:#000b;border:1px solid #fff6;border-radius:5px;overflow:hidden;position:relative}
+#tbar s,#tbar b{position:absolute;left:0;top:0;bottom:0}
+#tbar s{background:#ffe9c9;transition:width .5s .15s}
+#tbar b{background:#e0503a;transition:width .08s}
+#tbar em{font-style:normal;font-size:10.5px}
+.dmg{position:absolute;left:0;top:0;font-size:22px;font-weight:900;color:#fff;white-space:nowrap;
+ text-shadow:0 0 3px #000,0 2px 3px #000}
+.dmg.strong{color:#ff9d2e;font-size:27px}
+#tbar.locked::after{content:"▼";display:block;color:#ffd23a;font-size:13px}
+#tbar.dead{filter:grayscale(1)}
+#tbar.dead em{color:#ffd23a;font-size:13px}
+.dmg.kill{color:#ffd23a;font-size:28px}
+.dmg.in{color:#ff6a50}
+#bt [data-a=atk]{position:relative;overflow:hidden}
+#bt [data-a=atk]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+ background:conic-gradient(transparent calc((1 - var(--cd,0))*360deg),#000b 0)}
+#bt [data-a=atk].cooling::after{opacity:1}
+#bt [data-a=atk].nofo{filter:grayscale(.8) brightness(.65)}
+/* ---------- tutorial, ovo, desempenho, legado ---------- */
+#tut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bth)*3*var(--s,1) + 34px + var(--sab));
+ width:min(94vw,440px);display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;z-index:2;
+ background:#0b1a17f2;border:2px solid var(--amber);border-radius:16px;box-shadow:0 8px 24px #0007}
+#tut-body{flex:1;min-width:0;font-size:13px;line-height:1.3}
+#tut-body small{display:block;color:var(--amber);font-weight:800}
+#tut-body b{display:block;font-size:17px}
+#tut-body span{display:block}
+#tut-body em{display:block;font-style:normal;font-weight:800;color:#bfe3c0}
+#tut-skip{flex:none}
+#hud.tuting #quest{display:none}
+.tut-hl{outline:3px solid var(--amber);outline-offset:2px;animation:tut-pulse 1s ease-in-out infinite alternate}
+@keyframes tut-pulse{from{box-shadow:0 0 0 0 #e8a33d00}to{box-shadow:0 0 0 9px #e8a33d88}}
+@media(prefers-reduced-motion:reduce){.tut-hl{animation:none}}
+#egg{position:fixed;left:max(8px,var(--sal));top:56%;background:var(--amber);color:#1c1607;font-weight:900;border-color:#0000;z-index:2}
+#perf{position:fixed;right:max(8px,var(--sar));top:calc(max(8px,var(--sat)) + 214px);font-size:13px;font-weight:800;z-index:2;font-variant-numeric:tabular-nums}
+#perf-report,#legacy{position:fixed;z-index:7;left:max(8px,var(--sal));right:max(8px,var(--sar));top:max(8px,var(--sat));
+ bottom:calc(8px + var(--sab));max-width:460px;margin:auto;overflow:auto;touch-action:pan-y;
+ background:#0b1a17f7;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 16px 48px #000a}
+#legacy{display:none}
+#perf-report h2,#legacy h2{margin:0 0 8px;font-size:20px}
+#legacy h3{margin:14px 0 4px;font-size:15px;color:var(--amber)}
+#legacy p{margin:4px 0;font-size:13.5px;color:var(--mut);line-height:1.4}
+#legacy ul{list-style:none;margin:6px 0;padding:0;font-size:13.5px;color:var(--mut)}
+#legacy li.ok{color:#bfe3c0;font-weight:700}
+#legacy .eggs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#legacy button:disabled{opacity:.4;cursor:default}
+#legacy .close{width:100%;margin-top:14px;font-weight:800}
+.feat{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:8px 0;font-size:13.5px;font-weight:700}
+.feat small{display:block;color:var(--mut);font-weight:500}
+.feat em{font-style:normal}
+.feat i{grid-column:1/-1;height:6px;border-radius:3px;background:#0009;overflow:hidden}
+.feat b{display:block;height:100%;background:var(--leaf)}
+#perf-text{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,monospace;user-select:text;-webkit-user-select:text;touch-action:auto}
+#perf-report div{display:flex;gap:10px}#perf-report div button{flex:1;font-weight:800}
+@media(orientation:landscape) and (max-height:560px){
+ #tut{top:calc(max(6px,var(--sat)) + 58px);bottom:auto;left:calc(var(--panelw) + 18px);transform:none;
+  width:min(400px,calc(100vw - var(--panelw) - 92px));padding:6px 8px 6px 12px}
+ #tut-body{font-size:12px}#tut-body b{font-size:14px}
+ #hud.tuting #found{display:none}
+ #egg{left:calc(var(--panelw) + 18px);top:48%}
+ #perf{top:calc(max(8px,var(--sat)) + 56px)}}
+#cfg .cfg-foot{flex-wrap:wrap}#cfg .cfg-foot button{flex:1 1 140px}
+@media(orientation:portrait) and (max-height:680px){#egg{top:45%}}
+/* paisagem bem baixa com save solo: Continuar e Jogar sozinho lado a lado */
+@media(orientation:landscape) and (max-height:380px){
+ #menu.has-solo .play{display:grid;grid-template-columns:1fr 1fr;align-content:center}
+ #menu.has-solo .play>*{grid-column:1/-1}
+ #menu.has-solo #continuar,#menu.has-solo #solo{grid-column:auto;min-height:44px;font-size:13px;padding:4px;white-space:normal;line-height:1.1}}
+@media(orientation:portrait) and (max-height:680px){#hud.tuting #found{display:none}}
