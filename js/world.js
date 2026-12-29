@@ -35,6 +35,11 @@ export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','s
 export const PROP_KINDS=['bones','nest'];
 export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
 
+// altura da água num vértice da malha (passo s). Vértice seco usa o menor nível
+// vizinho: o valor não depende do quadrado, então não abre fresta entre eles.
+export function waterY(WL,n,i,j,s){if(WL[j*n+i]>-50)return WL[j*n+i];let y=1e9;
+for(let b=-s;b<=s;b+=s)for(let a=-s;a<=s;a+=s){const x=i+a,z=j+b;if(x>=0&&z>=0&&x<n&&z<n&&WL[z*n+x]>-50)y=Math.min(y,WL[z*n+x])}
+return y<1e9?y:-99}
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz));return[len(px-a[0]-vx*t,pz-a[1]-vz*t),t]}
 function lineDist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const d=segDist(x,z,line[i-1],line[i])[0];if(d<best)best=d}return best}
 

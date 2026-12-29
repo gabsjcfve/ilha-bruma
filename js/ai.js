@@ -78,7 +78,8 @@ const bx=a.x,bz=a.z;
 for(const off of[0,.5,1.1,1.8,-.5,-1.1,-1.8,3]){const r=dir+off*side,x=a.x+Math.sin(r)*4,z=a.z+Math.cos(r)*4;
 if(world.depth(x,z)>Math.min(1.2,world.maxDepth(len))||(world.slope?.(x,z)??0)>.9||world.nearby?.(x,z,4).some(o=>o.r>.4&&Math.hypot(o.x-x,o.z-z)<o.r+1))continue;
 a.r+=Math.atan2(Math.sin(r-a.r),Math.cos(r-a.r))*Math.min(1,dt*7);
-const ox=a.x,oz=a.z;if(world.move(a,a.x+Math.sin(r)*v*dt,a.z+Math.cos(r)*v*dt,len)){if(world.depth(a.x,a.z)<=1.2)break;a.x=ox;a.z=oz}}
+// anda para onde o corpo aponta (sem escorregar de lado) e freia na curva fechada
+const ox=a.x,oz=a.z,vv=v*Math.max(.15,Math.cos(r-a.r));if(world.move(a,a.x+Math.sin(a.r)*vv*dt,a.z+Math.cos(a.r)*vv*dt,len)){if(world.depth(a.x,a.z)<=1.2)break;a.x=ox;a.z=oz}}
 // preso: troca o lado do desvio e contorna
 if(Math.hypot(a.x-bx,a.z-bz)<v*dt*.3){if((a.stuck=(a.stuck||0)+dt)>1){a.side=-side;a.detour=2;a.stuck=0}}else a.stuck=0}
 export function ecosystem(W,world,dt,rnd=Math.random){
