@@ -235,7 +235,7 @@ if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.'
 else p.y=H(p.x,p.z);
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,fishSeen={},fishHintState=null,fishSplashT=0,hintFishShown=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
+let lastCall=0,focus=null,fishSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 rig.fp=!!cfg.fp;
 if(rig.fp){ // 1a pessoa: olho na cabeca, corpo escondido (loop), olhar livre
@@ -332,7 +332,7 @@ u.refl.material.opacity=(quality=='high'?.42:.34)*Math.min(1,dep*2.2)*
 (.82+.18*Math.sin(performance.now()*.004+e.x))}}const cast=Math.hypot(e.x-C.position.x,e.z-C.position.z)<55;
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let lastQuest='',hudPrev=null,hudFlash=0;
+let lastQuest='';
 function hud(q,o){const n=v=>Math.round(v);
 // botoes contextuais + indicador de altitude/profundidade
 {const p=host?W.p[0]:mine,vert2=!!(SP[q.k].fly||SP[q.k].swim);
@@ -346,12 +346,15 @@ txt=p.air?'Altitude '+Math.round(agl)+' m':'Pousado · segure Subir p/ decolar'}
 else if(SP[q.k].swim&&Number.isFinite(p.y)){const lvl=world.level(p.x,p.z),dep=lvl>-50?Math.max(0,lvl-p.y):0;
 txt=dep>1.7?'Profundidade '+dep.toFixed(1).replace('.',',')+' m · respiração '+Math.round(q.br??100)+'%':'Na superfície · segure Descer p/ mergulhar'}
 alt.hidden=!txt;if(txt&&alt.textContent!==txt)alt.textContent=txt}
-// prompt de pesca + botao Atacar pulsando quando da p/ morder
-{const pr=$('prompt'),fh=fishHintState;
+// 1.11.1 aviso unico (#notice) com prioridade, nunca dois sobrepostos:
+// peixe ao alcance > aviso temporario > cardume por perto
+{const pr=$('prompt'),fd=$('found'),fh=fishHintState;
 const ptxt=fh&&fh.catchable?'🐟 Peixe ao alcance! Toque em ATACAR para pescar'
- :fh&&fh.near.dist<26?'Cardume a '+Math.round(fh.near.dist)+' m — chegue perto até o anel ficar verde':'';
-pr.hidden=!ptxt;pr.classList.toggle('ready',!!(fh&&fh.catchable));
-if(ptxt&&pr.textContent!==ptxt)pr.textContent=ptxt;
+ :fh&&fh.near.dist<26?'🐟 Cardume a '+Math.round(fh.near.dist)+' m — chegue perto até o anel ficar verde':'';
+const mostraPrompt=!!ptxt&&(!!fh.catchable||foundT<=0);
+pr.hidden=!mostraPrompt;pr.classList.toggle('ready',!!(fh&&fh.catchable));
+if(mostraPrompt&&pr.textContent!==ptxt)pr.textContent=ptxt;
+fd.textContent=!mostraPrompt&&foundT>0?found:'';
 document.querySelector('[data-a=atk]').classList.toggle('fish-ready',!!(fh&&fh.catchable))}
 const stg=stage(q.g),age=STAGES[stg],hour=(W.time*24)|0,min=((W.time*24%1)*6|0)*10;
 const p=host?W.p[0]:mine,water=q.h>0&&env_.drink({...p});
@@ -361,33 +364,31 @@ const prog=stg<3?'faltam '+Math.ceil((stg+1)*25-q.g)+' p/ '+STAGES[stg+1]:'está
 const comp=o?esc(names[1-me])+' '+n(Math.hypot(o.x-p.x,o.z-p.z))+' m · vida '+n(o.h):'Aguardando jogador…';
 const status=solo?'':(!host&&net.seen&&Date.now()-net.seen>60000?'Conexão perdida':!host&&paused?'Anfitrião fora do jogo: mundo pausado':host&&o&&!net.online()?'Companheiro desconectado':!conn?.open?(o?'Reconectando…':'Sala aberta'):Date.now()-got>3000?'Reconectando…':'Conectado');
 const alertas=[modelProblems(),saveFailed?'Não foi possível salvar o progresso neste aparelho.':'',!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
- water&&!fishHintState?.catchable?'Água ao alcance: toque em Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
+ water&&!fishHintState?.catchable?'Água ao alcance: Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
 // tarefa 5: painel compacto — vida/fome/sede sempre; o resto (progresso,
 // companheiro, lugar/hora/clima, energia, fôlego/crescimento/corpo) só
 // expandido, quando muda de verdade ou quando fica baixo. Alertas sempre.
 const corpo=100-Math.max(0,...Object.values(q.inj||{}));
 const extra={energia:q.en??100,folego:q.e,corpo,cresc:stageProgress(q.g)*100,stg};
-if(!hudPrev||Object.keys(extra).some(k=>Math.abs(extra[k]-hudPrev[k])>=6))hudFlash=Date.now()+4000;
-hudPrev=extra;
 const aberto=$('panel').classList.contains('open');
 const statusRuim=!solo&&status&&status!='Conectado'&&status!='Sala aberta';
-const showExtra=aberto||Date.now()<hudFlash||
- extra.energia<30||extra.folego<30||corpo<75||statusRuim;
+// 1.11.1: essencial sempre (titulo + 4 barras finas); detalhe so no toque
+// na setinha. Ferimento/folego baixo viram chip de alerta, nao painel grande.
+const showExtra=aberto;
 $('st').innerHTML=`<div class="st-title">${esc(SP[q.k].n)} · ${age} ${n(q.g)}%</div>`+
 (showExtra?`<div>${prog} · ${comp}</div>`:'')+
 (aberto?`<div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`:'')+
 ((aberto||statusRuim)&&!solo?`<div class="st-status">Sala ${esc(code)} · ${status}</div>`:'')+
 alertas.map(a=>`<div class="st-alert">${esc(a)}</div>`).join('');
 const pct=v=>n(Math.max(0,Math.min(100,v)));
-const bar=([ic,l,v,c])=>`<div class="bar" title="${l} ${pct(v)}%">${icon(ic)}<span>${l}</span><i><b style="width:${pct(v)}%;background:${v<20?'#ff5a3c':c}"></b></i><em>${pct(v)}%</em></div>`;
+const bar=([ic,l,v,c])=>`<div class="bar" title="${l} ${pct(v)}%" role="img" aria-label="${l} ${pct(v)}%">${icon(ic)}<i><b style="width:${pct(v)}%;background:${v<20?'#ff5a3c':c}"></b></i><em>${pct(v)}</em></div>`;
 const mini=([ic,l,v,c])=>`<div title="${l} ${pct(v)}%"><label>${icon(ic)}<span>${l}</span></label><i><b style="width:${pct(v)}%;background:${v<20&&ic!='cresc'?'#ff5a3c':c}"></b></i></div>`;
-const al=alerts(q);
-$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8']].map(bar).join('')+
-(showExtra?bar(['energia','Energia',extra.energia,'#ffd23a'])+
+const al=[...alerts(q),...(q.e<25&&q.h>0?['Fôlego baixo']:[])];
+$('bars').innerHTML=[['vida','Vida',q.h,'#e0604a'],['fome','Fome',q.f,'#e8a33d'],['sede','Sede',q.w,'#4db2e8'],['energia','Energia',extra.energia,'#ffd23a']].map(bar).join('')+
+(showExtra?
 `<div class="mini">${[['folego','Fôlego',q.e,'#a5d66d'],['cresc',stg<3?'p/ '+STAGES[stg+1]:'Crescido',extra.cresc,'#8fce62'],['corpo','Corpo',corpo,'#c9a0e8']].map(mini).join('')}</div>`:'')+
 (al.length?`<em class="alerts">${esc(al.join(' · '))}</em>`:'');
 document.documentElement.style.setProperty('--panelh',$('panel').offsetHeight+'px');
-$('found').textContent=foundT>0?found:'';
 const wayTo=t=>heading(p,t.x,t.z);
 const layer=host?W.p[0]:W.p[1],ready=canLay(layer);$('egg').hidden=!(ready&&atNest(p))||!!tut;
 const ev=eventInfo(W),qq=q.q;
@@ -401,8 +402,9 @@ ev.k=='ninho'?'Ninho em perigo: ovos '+(ev.eggs??3)+'/3 · '+wayTo(ev)+' · '+Ma
 $('quest').classList.toggle('danger',ev?.k=='trex');
 const mysN=mysCount(q),clue=nextClue(q);
 const mysTxt=clue?'✦ Mistérios '+mysN+'/'+MYS_TOTAL+' · pista: '+clue.clue:'✦ Todos os '+MYS_TOTAL+' mistérios descobertos!';
-const html=(qTxt?`<span class="q-main">${esc(qTxt)}</span>`:'')+(eTxt?`<small>${esc(eTxt)}</small>`:'')+`<small class="q-mys">${esc(mysTxt)}</small>`+
- ((qTxt||eTxt)?'<span class="q-more" aria-hidden="true">⌄</span>':'');
+const urgente=ev&&(ev.k=='trex'||ev.k=='ninho');
+const html=(qTxt?`<span class="q-main">${esc(qTxt)}</span>`:'')+(eTxt?`<small class="q-ev${urgente?' urgent':''}">${esc(eTxt)}</small>`:'')+`<small class="q-mys">${esc(mysTxt)}</small>`+
+ '<span class="q-more" aria-hidden="true">⌄</span>';
 // só reescreve quando muda (direção/distância mudam andando): mede se cortou
 // para mostrar a setinha; texto completo fica no title/aria-label e ao tocar
 if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
@@ -428,8 +430,6 @@ if(fishHintState&&fishHintState.near.dist<34){
   const f=fishHintState.catchFish||fishHintState.near;
   const lvl=world.level(f.x,f.z);
   fishRender?.mark(f.x,(lvl>-50?lvl:f.y)+.18,f.z,fishHintState.catchable?2:1);
-  if(!hintFishShown&&fishHintState.near.dist<30){hintFishShown=1;
-    if(foundT<1){found='Cardume por perto! Chegue perto: anel verde = toque em Atacar p/ pescar.';foundT=5}}
   fishSplashT-=dt;
   if(fishSplashT<=0&&fishHintState.near.dist<32){fishSplashT=1.3;
     const n=fishHintState.near,nl=world.level(n.x,n.z);

@@ -55,7 +55,9 @@ corpo:'<path d="M12 3l7 2.5V11c0 5-3 8.5-7 10-4-1.5-7-5-7-10V5.5L12 3z"/>',
 up:'<path d="M12 19V6M6 11l6-6 6 6"/>',
 down:'<path d="M12 5v13M6 13l6 6 6-6"/>',
 cam:'<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
-ctr:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>'};
+ctr:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+// mais ações (1.11.1): três pontos do menu secundário
+mais:'<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>'};
 export const ICON_NAMES=Object.keys(P);
 export const icon=(n,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[n]||''}</svg>`;
 // informações do menu de escolha (índice = SP em rules.js / SPECIES em pose.js)

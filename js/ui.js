@@ -24,8 +24,17 @@ $('sp-next').onclick=()=>pick(+sel.value+1);
 pick(+sel.value||0,false);
 return pick}
 export function initUI(quality,setQuality,volume){
-for(const b of document.querySelectorAll('#bt button'))
+for(const b of document.querySelectorAll('#bt button[data-a]'))
  b.innerHTML=icon(b.dataset.a)+`<span class="lbl">${b.dataset.a=='use'?'Comer<br>Beber':b.textContent}</span>`;
+// 1.11.1: ações secundárias (Chamar/Faro/Descansar/1ª pessoa/Centro/
+// Convidar/Sair) moram no menu "Mais"; escolher uma fecha o menu
+const btMore=$('bt-more'),btSec=$('bt-sec');
+if(btMore&&btSec){btMore.innerHTML=icon('mais')+'<span class="lbl">Mais</span>';
+ const fechaMais=()=>{btSec.hidden=true;btMore.classList.remove('on');
+  btMore.setAttribute('aria-expanded','false')};
+ btMore.onclick=()=>{const abre=btSec.hidden;btSec.hidden=!abre;
+  btMore.classList.toggle('on',abre);btMore.setAttribute('aria-expanded',String(abre))};
+ btSec.addEventListener('click',e=>{if(e.target.closest('button'))fechaMais()})}
 // painel de estado: tocar na setinha expande/recolhe os detalhes (tarefa 5)
 const pm=$('panel-more');if(pm)pm.onclick=()=>{const p=$('panel');
  p.classList.toggle('open');pm.setAttribute('aria-expanded',p.classList.contains('open'))};
