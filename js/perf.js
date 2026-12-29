@@ -27,3 +27,22 @@ else L.push('Curto demais para ver aquecimento: meça pelo menos 10 min.');
 for(const[k,v]of Object.entries(info))L.push(k+': '+v);
 L.push('Temperatura: o navegador não informa. Anote se o aparelho ficou morno ou quente.');
 return L.join('\n')}
+
+// --- 2.0: draw calls/triangulos por perfil (sem UI nova) ---
+// Alimentar com renderer.info.render apos o render: drawStats.add(
+// {calls:info.calls,tris:info.triangles},quality). summary() da media/pico
+// por perfil p/ o relatorio e p/ comparar Baixo/Medio/Alto no aparelho.
+export function createDrawStats(){const by={};
+return{add(info,quality='med'){if(!info)return;
+const q=by[quality]??={n:0,calls:0,tris:0,maxCalls:0,maxTris:0};
+q.n++;q.calls+=info.calls||0;q.tris+=info.tris??info.triangles??0;
+q.maxCalls=Math.max(q.maxCalls,info.calls||0);
+q.maxTris=Math.max(q.maxTris,info.tris??info.triangles??0)},
+summary(){const o={};for(const[k,q]of Object.entries(by))o[k]={
+samples:q.n,calls:Math.round(q.calls/q.n),tris:Math.round(q.tris/q.n),
+maxCalls:q.maxCalls,maxTris:q.maxTris};return o},
+report(){const s=this.summary(),L=[];
+for(const[k,v]of Object.entries(s))L.push(
+`Desenho (${k}): ${v.calls} chamadas/quadro (pico ${v.maxCalls}), `+
+`${(v.tris/1000).toFixed(0)}k triangulos (pico ${(v.maxTris/1000).toFixed(0)}k)`);
+return L.join('\n')}}}

@@ -50,8 +50,12 @@ export function voiceProfile(k,kind='chamada',peak=.5){
   sub,noise,am:v.am,amd:clamp(v.amd*(kind=='ameaca'?1.3:kind=='dor'?.6:1),0,.7),
   attack:clamp(dur*v.attack*P[6],.015,.45),
   harm:v.harm.map(a=>a/harmSum*.62),total:body*.74+sub+noise}}
+export const VOLCANO_BIOMES=['volcano','vulcao','lava','ash'];
+export const volcanoLevel=(biome,prox=0)=>
+ Math.max(VOLCANO_BIOMES.includes(biome)?1:0,Math.max(0,Math.min(1,prox||0)));
 export const surfaceFor=(biome,depth,slope=0)=>
  depth>.12?'agua':biome=='cave'?'caverna':biome=='beach'?'areia':biome=='swamp'?'lama':
+ VOLCANO_BIOMES.includes(biome)?'cinza':
  biome=='jungle'||biome=='forest'||biome=='fernwood'?'vegetacao':slope>.55?'pedra':'terra';
 // perfil puro do passo: cada superfície tem assinatura própria; animal maior
 // = som mais grave, longo e pesado (peso em escala log, gigante ≠ T-Rex);
@@ -60,7 +64,7 @@ export function footstepProfile(surface,len=4,speed=2){
  const heavy=heavyOf(len),run=speed>6;
  const S={agua:[1150,'bandpass',.24],lama:[300,'lowpass',.22],areia:[2600,'highpass',.14],
   vegetacao:[1750,'bandpass',.15],caverna:[720,'bandpass',.13],pedra:[950,'bandpass',.1],
-  terra:[430,'lowpass',.15]}[surface]||[430,'lowpass',.15];
+  terra:[430,'lowpass',.15],cinza:[1500,'bandpass',.17]}[surface]||[430,'lowpass',.15];
  return{f:S[0]*(1.22-heavy*.6),type:S[1],dur:S[2]*(run?.85:1)*(1+heavy*.5),
   peak:Math.min(.52,(.07+heavy*.34)*(run?1.25:1)),heavy,
   thump:heavy>.35?.3+heavy*.5:0,thumpF:92-heavy*38,
@@ -80,21 +84,31 @@ export function impactProfile(kind,len=4){
  if(kind=='queda')return{f:120-heavy*45,peak:.3+heavy*.3,total:.3+heavy*.3};
  return{f:180,peak:.25,total:.25}}
 // mistura ambiente alvo (0..1 por camada) — pura, testável
-export function ambientMix({biome='clearing',day=1,rain=0,wind=.25,cave=0,waterNear=0,falls=0}={}){
+export function ambientMix({biome='clearing',day=1,rain=0,wind=.25,cave=0,waterNear=0,falls=0,volcano=0}={}){
+ const vulc=volcanoLevel(biome,volcano)*(1-cave);
  const wooded=biome=='jungle'||biome=='forest'||biome=='river'||biome=='fernwood',open=1-cave;
  const dawn=day>.15&&day<.55?1.25:1; // amanhecer/entardecer: coro de pássaros
  return{
-  vento:(.12+wind*.75)*open*(wooded?1:.7),
+  vento:(.12+wind*.75+vulc*.25)*open*(wooded?1:.7),
   // chuva nas copas soma ao farfalhar (não some): mata molhada soa cheia
-  folhas:wooded?Math.min(1,.22+wind*.55+rain*.45)*open:0,
+  folhas:(wooded?Math.min(1,.22+wind*.55+rain*.45)*open:0)*(1-vulc),
   chuva:rain*open, trovao:0,
   agua:Math.max(waterNear,biome=='river'?.55:biome=='swamp'?.3:0)*open,
   cachoeira:falls*open, mar:biome=='beach'?.8*open*(1-rain*.4):0,
-  caverna:cave, insetos:(day<.15&&(wooded||biome=='swamp')?.7:day>.5&&wooded?.25:0)*(1-rain)*open,
+  caverna:cave, insetos:(day<.15&&(wooded||biome=='swamp')?.7:day>.5&&wooded?.25:0)*(1-rain)*open*(1-vulc),
   passaros:day>.35&&(wooded||biome=='clearing'||biome=='plain')?
-   Math.min(1,(1-rain)*.8*dawn)*(wooded?1:.55):0,
+   Math.min(1,(1-rain)*.8*dawn)*(wooded?1:.55)*(1-vulc):0,
   sapos:(biome=='swamp'&&day<.45?.85:biome=='river'&&day<.3?.35:0)*(1-rain*.5),
-  corujas:day<.18&&wooded?(1-rain)*.6:0}}
+  corujas:day<.18&&wooded?(1-rain)*.6:0,
+  // vulcao: ronco grave contido (teto .8), sem passaros/insetos por cima
+  vulcao:Math.min(.8,vulc*.8)}}
+// respiração do jogador (pura): cansado respira rápido e audível;
+// correndo com folego ok, só um sopro leve no ritmo da passada
+export function breathProfile(stamina=100,run=false){
+ const tired=Math.max(0,Math.min(1,(55-stamina)/55));
+ return{interval:run?1.5-tired*.65:2.6-tired*1.5,
+  peak:run?.028+tired*.05:tired*.075,f:tired>.4?500:420,
+  audible:run||stamina<55}}
 // perigo para a música (0..1) — puro, testável: predador caçando/atacando
 // perto de mim (ou mirando em mim) tensiona; longe ou pastando, não.
 export function dangerLevel(list,me){
@@ -157,6 +171,9 @@ export function initAudio(ctx){if(au)return;au=ctx;
  loops.vento=loop('lowpass',420);loops.folhas=loop('bandpass',2600,.4);loops.chuva=loop('highpass',1300);
  loops.agua=loop('bandpass',750,.5);loops.cachoeira=loop('lowpass',900);
  loops.mar=loop('lowpass',480);loops.caverna=loop('lowpass',220);loops.caverna.g.connect(reverb);
+ loops.vulcao=loop('lowpass',95); // ronco grave do vulcao (contido)
+ const lfo4=au.createOscillator(),lg4=au.createGain();lfo4.frequency.value=.05;lg4.gain.value=.014;
+ lfo4.connect(lg4).connect(loops.vulcao.g.gain);lfo4.start();
  // LFO do vento nas copas + rajadas lentas no volume das folhas e do mar
  const lfo=au.createOscillator(),lg=au.createGain();lfo.frequency.value=.07;lg.gain.value=140;
  lfo.connect(lg).connect(loops.vento.fl.frequency);lfo.start();
@@ -292,6 +309,10 @@ function ambienceEvents(mix,biome,dt,me,rain=0){
  if(mix.caverna>.4&&Math.random()<.5+rain*.5){ // goteira (mais com chuva lá fora)
   tone({f0:rnd(1300,2000),f1:520,dur:.16,peak:.05,verb:.8,pos:near(3,10),me});
   if(Math.random()<.35)tone({f0:rnd(1100,1700),f1:480,dur:.14,peak:.035,verb:.8,delay:rnd(.25,.6),pos:near(3,12),me})}
+ if((mix.vulcao||0)>.25&&Math.random()<mix.vulcao*.8){ // vulcao respira: ronco + estalos
+  noiseHit({f:120,type:'lowpass',dur:2.2,peak:.16*mix.vulcao,busName:'amb'});
+  if(Math.random()<.6)noiseHit({f:rnd(900,1900),type:'bandpass',q:2,dur:.07,
+   peak:.035*mix.vulcao,busName:'amb',delay:rnd(.2,1.1),pos:near(8,26),me})}
  if(mix.folhas>.45&&Math.random()<.35) // rajada nas copas
   noiseHit({f:2400,type:'bandpass',q:.4,dur:1.1,peak:.03,busName:'amb',f1:1500})}
 // música procedural: notas espaçadas + colchão de acordes; no perigo, pulso
@@ -344,7 +365,7 @@ export function sfx(dt,list,me,yaw,world,stamina,env={}){
  let waterNear=0;for(const r of[3,9,18])for(let a=0;a<6.28;a+=1.57)
   if(world.depth(me.x+Math.sin(a)*r,me.z+Math.cos(a)*r)>.05)waterNear=Math.max(waterNear,1-r/24);
  const falls=Math.max(0,1-Math.hypot(me.x+140,me.z+120)/170);
- const mix=ambientMix({biome:env.biome,day,rain:env.rain||0,wind:env.wind??.25,cave,waterNear,falls});
+ const mix=ambientMix({biome:env.biome,day,rain:env.rain||0,wind:env.wind??.25,cave,waterNear,falls,volcano:env.volcano||0});
  const t=au.currentTime,gain=(loop,v,tau=1.2)=>loop.g.gain.setTargetAtTime(v,t,tau);
  // rajadas: vento e folhas respiram juntos, sem salto de bioma (tau longo)
  const gust=clamp(.78+.42*Math.sin(clock*.13)+.3*Math.sin(clock*.047+1.7),.35,1.5);
@@ -352,6 +373,7 @@ export function sfx(dt,list,me,yaw,world,stamina,env={}){
  gain(loops.chuva,mix.chuva*.085,.8);loops.chuva.fl.frequency.setTargetAtTime(1150+(env.rain||0)*650,t,1);
  gain(loops.agua,mix.agua*.1);gain(loops.cachoeira,mix.cachoeira*.24);
  gain(loops.mar,mix.mar*.11);gain(loops.caverna,mix.caverna*.09);
+ gain(loops.vulcao,(mix.vulcao||0)*.17,2.2);
  ambienceEvents(mix,env.biome,dt,me,env.rain||0);
  if(env.bolt!==undefined){if(lastBolt!==null&&env.bolt>lastBolt)thunder(1-cave*.7);lastBolt=env.bolt}
  dangerTarget=dangerLevel(list,me);music(dt);
@@ -377,8 +399,10 @@ export function sfx(dt,list,me,yaw,world,stamina,env={}){
    const fp=footstepProfile(sf,len,8);
    noiseHit({f:fp.f,type:fp.type,dur:fp.dur,peak:fp.peak*.7,busName:'fx',pos:e,me,delay:.02});
    if(sf=='agua'||sf=='lama')noiseHit({f:1550,type:'bandpass',dur:.2,peak:.17,busName:'fx',pos:e,me,delay:.03})}
-  if(e.ac!==s.ac&&d<110){ // mordida: estalo + corpo + rasgo, peso do atacante
+  if(e.ac!==s.ac&&d<110){ // mordida: sopro do golpe + estalo + corpo + rasgo
    const ip=impactProfile('mordida',len);
+   noiseHit({f:1500-heavyOf(len)*700,type:'bandpass',q:.8,dur:.16,
+    peak:.05+heavyOf(len)*.05,busName:'fx',pos:e,me,f1:420});
    noiseHit({f:ip.snapF,type:'bandpass',q:1.4,dur:.09,peak:ip.snap,busName:'fx',pos:e,me,f1:ip.snapF*.45});
    noiseHit({f:ip.bodyF,type:'lowpass',dur:.22,peak:ip.body,busName:'fx',pos:e,me});
    noiseHit({f:2500,type:'highpass',dur:.16,peak:ip.tear,busName:'fx',pos:e,me,delay:.05});
@@ -415,9 +439,12 @@ export function sfx(dt,list,me,yaw,world,stamina,env={}){
  if((callT-=dt)<=0){callT=rnd(9,18);const far=list.filter(([,e])=>e.h>0&&e.g===undefined&&
    Math.hypot(e.x-me.x,e.z-me.z)>35&&Math.hypot(e.x-me.x,e.z-me.z)<200);
   if(far.length){const[,e]=far[Math.random()*far.length|0];voice(e.k,Math.random()<.5?'curta':'longa',e,me,.38)}}
- // respiração do jogador cansado (inspira/expira alternando)
- if(stamina<30&&(breathT-=dt)<=0){breathT=1.15;breathIn=!breathIn;
-  noiseHit({f:breathIn?540:390,type:'bandpass',q:.5,dur:.42,peak:.07,busName:'fx'})}
+ // respiração do jogador por esforço (inspira/expira, pitch varia)
+ const meEnt=list.find(([id])=>id===env.meId)?.[1];
+ const bp=breathProfile(stamina,!!meEnt?.run);
+ if(bp.audible&&(breathT-=dt)<=0){breathT=bp.interval*rnd(.9,1.12);breathIn=!breathIn;
+  noiseHit({f:(breathIn?bp.f*1.25:bp.f)*rnd(.94,1.06),type:'bandpass',q:.5,
+   dur:breathIn?.34:.46,peak:bp.peak,busName:'fx'})}
  // coração acelerado com vida baixa (só p/ mim, discreto)
  if(myHp>0&&myHp<32&&(heartT-=dt)<=0){heartT=1.05;
   tone({f0:58,f1:46,dur:.16,peak:.11,type:'sine',busName:'fx',attack:.01});

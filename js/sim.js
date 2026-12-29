@@ -10,7 +10,23 @@ import {stepFish,wildFishing} from './fish.js';
 import {stepMysteries} from './mysteries.js';
 import {ensureMotion,flyStamina,SWIM} from './motion.js';
 // protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
-export const VERSION=11,LIMIT=920,DAY_SECONDS=600;
+export const VERSION=11,LIMIT=920;
+// 2.0: ciclo completo de 90 min reais — dia (nascer .25 → pôr .75) dura
+// 60 min e a noite 30 min. W.time continua sendo a fase visual 0..1
+// (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol) p/ céu/IA/save não
+// mudarem; só a velocidade de avanço muda, com transição suave perto do
+// horizonte (sem salto de velocidade do sol). Os coeficientes foram
+// calibrados por integração: ∫dia=3600s, ∫noite=1800s. Só o anfitrião
+// avança o relógio (sim roda nele) e W.time viaja no estado: os dois
+// aparelhos veem o mesmo horário.
+export const CYCLE={total:5400,day:3600,night:1800},DAY_SECONDS=CYCLE.total;
+export function advanceTime(t,dt){
+ let left=Math.max(0,dt),cur=((t%1)+1)%1;
+ while(left>0){const step=Math.min(left,5);
+  const elev=Math.sin((cur-.25)*6.283185307),x=Math.min(1,Math.max(0,(elev+.18)/.36)),
+   s=x*x*(3-2*x),secsPerUnit=3519.02+3761.95*s;
+  cur=(cur+step/secsPerUnit)%1;left-=step}
+ return cur}
 // espécie, região de origem
 export const FAUNA=[[3,['jungle','forest'],220],[4,['plain','clearing','forest']],[4,['forest','river']],[5,['plain']],[5,['plain','river']],[1,['river','forest']],[1,['river','swamp']],
 [3,['rocky','forest'],280],[0,['jungle'],120],[0,['rocky','forest'],120],[0,['swamp','jungle'],120],[2,['plain','clearing'],80],[2,['forest','plain'],80],[1,['river','clearing'],60],[1,['beach','forest'],60],
@@ -26,7 +42,7 @@ export const env=world=>({drink:p=>world.drink(p.x,p.z,SP[p.k].len*.7+1.5),bush:
 nest:p=>nestsOf(world).some(n=>Math.hypot(n.x-p.x,n.z-p.z)<NEST_RANGE),ok:(x,z)=>world.passable(x,z,4)&&world.depth(x,z)<.3,
 swimOk:(x,z)=>world.depth(x,z)>=SWIM_MIN&&world.inSwimNet(x,z)});
 export const nestsOf=world=>(world.props||[]).filter(o=>o.kind=='nest'&&!o.hidden);
-export function sim(W,world,dt,online,rnd=Math.random){W.time=(W.time+dt/DAY_SECONDS)%1;stepWeather(W,dt,rnd);W.v=VERSION;
+export function sim(W,world,dt,online,rnd=Math.random){W.time=advanceTime(W.time,dt);stepWeather(W,dt,rnd);W.v=VERSION;
 // arbustos se recuperam devagar
 while(W.b.length<world.bushes.length)W.b.push(100); // save antigo, mapa novo
 for(let i=0;i<W.b.length;i++)if(W.b[i]<100)W.b[i]=Math.min(100,Math.round((Math.max(0,W.b[i])+dt*.12)*1000)/1000);

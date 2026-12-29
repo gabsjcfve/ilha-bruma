@@ -16,9 +16,13 @@ const sun=Math.sin((time-.25)*Math.PI*2);
 return 37+(cave?0:sun*2)-(wet?1.5:0)-(water?1.5:0)+(run?1.5:0)+(rest&&sun<0?1:0)}
 export function needs(p,dt,env){fill(p);p.ec-=dt;p.dc-=dt;
 p.tc+=(target({...env,run:p.run,rest:p.rest})-p.tc)*Math.min(1,dt*.02);
-const big=1+p.g*.004,hot=p.tc>38.8,cold=p.tc<35.2;
-p.f=cl(p.f-dt*.06*big*([1.1,1,.95][p.k]??1)*(cold?1.4:1));
-p.w=cl(p.w-dt*.085*big*(hot?1.25:1));
+const big=1+p.g*.002,hot=p.tc>38.8,cold=p.tc<35.2; // adulto gasta +20%, nao +40%
+// 2.0 ritmo p/ dia de 60 min: fome ~90-108/dia e sede ~122-147/dia parados
+// (antes 216/306: esvaziava em 16-22 min e punia). Um dia pede ~2
+// refeicoes e ~3 idas a agua; correr gasta mais, descansar menos.
+const exert=p.run?1.35:p.rest?.7:1;
+p.f=cl(p.f-dt*.025*big*([1.1,1,.95][p.k]??1)*(cold?1.4:1)*exert);
+p.w=cl(p.w-dt*.034*big*(hot?1.25:1)*exert);
 p.en=cl(p.en+dt*(p.rest?1.5:p.run?-.35:0));
 if(p.run&&!canRun(p))p.run=false;
 const max=40+p.en*.6;

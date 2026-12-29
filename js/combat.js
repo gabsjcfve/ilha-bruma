@@ -1,6 +1,6 @@
 // Resposta do combate: barra de vida no alvo, números de dano e recarga no
 // botão de atacar. Só desenha: o dano vem do estado oficial (p.hn/p.ht).
-import {SP,reach,ATK_CD} from './rules.js';
+import {SP,reach,ATK_CD,hitRange} from './rules.js';
 import {line} from './ai.js';
 // Alvo: o que estou enfrentando fica preso (6 s vivo, 3 s derrotado); senão o
 // melhor à frente do personagem e da câmera, sem obstáculo no meio.
@@ -9,7 +9,7 @@ export function pickTarget(W,p,last,now,{yaw,clear}={}){
 const l=last&&W.a[last.i];
 if(l&&now-last.at<(l.h>0?6:3)&&dist(l,p)<40)return last.i;
 let best=-1,score=1e9;W.a.forEach((a,i)=>{if(a.h<=0)return;const d=dist(a,p);
-if(d>reach(p)+SP[a.k].len*.2+3||off(a,p,p.r)>.7)return;
+if(d>hitRange(p,a)+3||off(a,p,p.r)>.7)return; // barra aparece 3 m antes do alcance
 const q=d+off(a,p,p.r)*6+(yaw===undefined?0:off(a,p,yaw)*3);
 if(q<score&&(!clear||clear(p,a))){best=i;score=q}});return best}
 // golpe que pega vários: mantém o alvo atual; senão o mais centrado

@@ -78,7 +78,10 @@ const a0=vert(v.copy(p).sub(side),up,[u+.004,w+.01+.48*t],color,sway*t),a1=vert(
 // pedra irregular
 rock(x,y,z,rx,ry,rz,color,seed,detail=1,moss=true){const g=new T.IcosahedronGeometry(1,detail),p=g.attributes.position,start=P.length/3,[u,w]=UV.bark;
 const verts=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const k=.72+hash(Math.round(v.x*50),Math.round(v.y*50)*7+Math.round(v.z*50),seed)*.55;verts.push(new T.Vector3(x+v.x*rx*k,y+v.y*ry*k,z+v.z*rz*k))}
-for(let i=0;i<verts.length;i+=3){const n=new T.Vector3().subVectors(verts[i+1],verts[i]).cross(new T.Vector3().subVectors(verts[i+2],verts[i])).normalize(),base=new T.Color(color);if(moss&&n.y>.65)base.lerp(new T.Color(MOSS),.55);
+for(let i=0;i<verts.length;i+=3){const n=new T.Vector3().subVectors(verts[i+1],verts[i]).cross(new T.Vector3().subVectors(verts[i+2],verts[i])).normalize(),base=new T.Color(color);
+if(moss){ // 2.0 estratos: faixa clara/escura por altura local (penhasco/cânion leem em camadas)
+ const band=Math.floor((verts[i].y-y)/Math.max(.5,ry*.55)+seed)%2;base.offsetHSL(band?.012:-.008,band?.03:-.02,band?.045:-.05)}
+if(moss&&n.y>.65)base.lerp(new T.Color(MOSS),.55);
 for(let k=0;k<3;k++)I.push(vert(verts[i+k],n,[u+.02+.28*(k==1),w+.05+.4*(k==2)],base,0))}g.dispose();return start},
 // fita arqueada por fileiras [distância, altura, meia-largura]: lâmina/folha com volume e curvatura
 ribbon(x,y,z,a,rows,color,sway){const dir=new T.Vector3(Math.cos(a),0,Math.sin(a)),side=new T.Vector3(-dir.z,0,dir.x),
@@ -146,7 +149,11 @@ if(kind=='tall'){ // mata: guarda-chuva / emergente em camadas / bifurcada incli
   B.tube([V(.4,6.4,.1),V(-1.6,11,-.6),V(-3,15,-1)],[.42,.3,.18],q,BARK);
   if(far){B.clump(3.6,18.6,.8,4.6,LEAF2,.3,25);B.clump(-3,15.6,-1,3.6,LEAF,.3,26)}
   else{buttress(B,.6,2.6,BARK);branches(B,16.5,5,3.4,1.4,.18,BARK,2.1,LEAF2,71);B.clump(3.8,19.6,.8,3,LEAF,.55,27);B.clump(-3.2,16.4,-1,2.6,LEAF3,.55,28);vines(B,5,3.4,16,5,4)}}
- else{stem(19,.55,BARK,.8);if(far){B.clump(.8,19,0,6.2,LEAF2,.3,1)}else{buttress(B,.55,2.6,BARK);branches(B,17,7,4.4,2,.22,BARK,2.5,LEAF2,11);B.clump(.8,21,0,3.4,LEAF,.6,2);vines(B,4,3,17,6,1)}}}
+ else{stem(19,.55,BARK,.8);if(far){B.clump(.8,19,0,6.2,LEAF2,.3,1)}else{buttress(B,.55,2.6,BARK);branches(B,17,7,4.4,2,.22,BARK,2.5,LEAF2,11);B.clump(.8,21,0,3.4,LEAF,.6,2);vines(B,4,3,17,6,1);
+  // 2.0 epífitas: bromélias agarradas ao tronco
+  for(let i=0;i<3;i++){const a=i*1.9+.7,y=5.5+i*3.4,x=Math.cos(a)*.75+.3,z=Math.sin(a)*.75;
+   for(let k=0;k<5;k++)B.petal(x,y,z,k*1.257+a,.5,i%2?0x74bc44:0x5da83e,.22,.25);
+   B.berry(x,y+.14,z,.13,.16,.13,0xff7a45,.25)}}}}
 else if(kind=='tall2'){ // floresta: redonda / florida / troncos múltiplos
  if(v==1){stem(14,.55,BARK2,-.5);if(far){B.clump(-.5,14,0,5.2,0x7ab84a,.3,31)}
   else{branches(B,11.5,7,3.8,1.5,.22,BARK2,2.2,LEAF3,81);B.clump(-.5,15.4,0,3,LEAF,.6,32);
@@ -156,18 +163,34 @@ else if(kind=='tall2'){ // floresta: redonda / florida / troncos múltiplos
   if(far)B.clump(0,11.5,0,6,LEAF,.3,35);
   else{branches(B,10,6,4.4,1.1,.18,BARK2,2.3,LEAF,91);B.clump(0,13,0,3.4,LEAF3,.55,36);B.clump(-3.4,11,1.4,2.2,LEAF2,.5,37);B.clump(3.6,11.4,-1.6,2.2,LEAF,.5,38)}}
  else{stem(15,.6,BARK2,-.7);if(far){B.clump(-.7,14.5,0,5.6,LEAF,.3,3);B.clump(.5,11,0,3.6,LEAF2,.2,4)}else{branches(B,12.5,8,4,1.4,.24,BARK2,2.3,LEAF,23);B.clump(-.7,16,0,3.2,LEAF3,.6,5);branches(B,8,3,2.6,.6,.14,BARK2,1.5,LEAF2,31)}}}
-else if(kind=='ancient'){stem(14,1.9,DARK,.5);if(far){B.clump(0,17,0,9,LEAF2,.2,6);B.clump(4,13,1,4.5,LEAF,.2,7)}
+else if(kind=='ancient'){
+ if(v==1){ // 2.0: anciã oca — tronco vazado, copa esparsa, fungos na base
+  B.tube([V(0,-.6,0),V(.4,5,.2),V(-.3,10,-.2),V(.2,13.5,0)],[2.2,1.8,1.35,.8],q,DARK);
+  if(far){B.clump(0,15.5,0,7.5,LEAF2,.2,16);B.clump(-4.5,12.5,-1,4,LEAF,.2,17)}
+  else{buttress(B,2.1,5.5,DARK,7);
+   B.berry(.9,3.4,1.55,.95,1.7,.5,0x241a10,0); // boca oca escura
+   B.tube([V(-.6,5.1,1.7),V(.9,5.6,1.95),V(2.2,4.9,1.5)],[.3,.36,.28],4,DARK,0,'solid'); // lábio do oco
+   branches(B,12,8,7,2.6,.5,DARK,3,LEAF2,43);B.clump(0,16.5,0,4.2,LEAF,.4,18);
+   B.clump(-5.5,13.5,-2,3,LEAF3,.4,19);vines(B,8,6,12.5,3,5);
+   for(let i=0;i<7;i++){const a=i*1.7;B.berry(Math.cos(a)*2.6,.5+(i%3)*.4,Math.sin(a)*2.6,.42,.14,.34,i%2?0xe8dcc0:0xd96a26,0)} // fungos
+   for(let i=0;i<5;i++){const a=i*2.5+.6;B.clump(Math.cos(a)*3.8,1,Math.sin(a)*3.8,.85,0x5da244,0,55+i)}}}
+ else{stem(14,1.9,DARK,.5);if(far){B.clump(0,17,0,9,LEAF2,.2,6);B.clump(4,13,1,4.5,LEAF,.2,7)}
  else{buttress(B,1.9,5,DARK,7);branches(B,13,11,8,3,.6,DARK,3.4,LEAF2,41);B.clump(0,18.5,0,5,LEAF,.4,8);
  B.clump(-6,15,-2,3.6,LEAF3,.4,9);B.clump(6.5,15.5,2,3.6,LEAF,.4,10);vines(B,11,7,14,2,2);
  dots(B,0,17.5,0,6.5,18,0xffa8c8,42,.3);for(let i=0;i<5;i++){const a=i*2.5; // raízes com musgo
-  B.clump(Math.cos(a)*3.4,1,Math.sin(a)*3.4,.8,0x5da244,0,50+i)}}}
+  B.clump(Math.cos(a)*3.4,1,Math.sin(a)*3.4,.8,0x5da244,0,50+i)}}}}
 else if(kind=='small'){ // planície/clareira: redonda / cônica em camadas / frutífera larga
  if(v==1){stem(5.4,.22,BARK2,.2);for(let i=0;i<(far?2:4);i++)B.clump(.2,3.6+i*1.5,0,2.3-i*.45,i%2?LEAF2:LEAF3,.5,60+i)}
  else if(v==2){stem(4.6,.3,BARK2,.7);if(far)B.clump(.7,5.4,0,3.2,LEAF,.35,65);
   else{branches(B,4.2,5,2.8,.8,.14,BARK2,1.7,LEAF,101);B.clump(.7,6.2,0,2.2,LEAF3,.55,66);dots(B,.7,5.6,0,2.6,14,0xff7a45,67)}}
- else{stem(6,.25,BARK2,.5);B.clump(.5,6.4,0,far?2.6:2,LEAF3,.6,9);if(!far){B.clump(-.9,5,.6,1.3,LEAF,.6,10);B.clump(1.2,4.6,-.7,1.2,LEAF2,.6,11)}}}
-else if(kind=='palm'){ // praia/rio: leque / coqueiro carregado e caído
- if(v==1){B.tube([V(0,-.6,0),V(.8,3.4,.2),V(2.4,6.6,.5),V(4.2,8.6,.7)],[.5,.38,.3,.2],q,0x8a7456);
+ else{stem(6,.25,BARK2,.5);B.clump(.5,6.4,0,far?2.6:2,LEAF3,.6,9);if(!far){branches(B,4.6,3,2.2,.7,.1,BARK2,1.25,LEAF,103);B.clump(-.9,5,.6,1.3,LEAF,.6,10);B.clump(1.2,4.6,-.7,1.2,LEAF2,.6,11);
+  for(let i=0;i<3;i++){const a=i*2.1;B.tube([V(Math.cos(a)*.3,-.15,Math.sin(a)*.3),V(Math.cos(a)*1.15,.12,Math.sin(a)*1.15)],[.11,.04],4,BARK2)}}}} // raízes expostas
+else if(kind=='palm'){ // praia/rio: leque / coqueiro carregado / touceira (2.0)
+ if(v==2){for(const[dx,dz,h,lean]of[[0,0,8.6,1.6],[-1.1,.7,6.2,-1.2],[.9,-.8,5,2.4]]){
+   B.tube([V(dx,-.6,dz),V(dx+lean*.4,h*.5,dz),V(dx+lean,h,dz+lean*.2)],[.42,.3,.18],q,0x8a7456);
+   const nf=far?4:7;for(let i=0;i<nf;i++)B.frond(dx+lean,h,dz+lean*.2,i*6.283/nf+dx,4.4,far?1.9:1.5,.3+(i%3)*.18,i%2?0x6fae3e:0x5da84c,.72,far?2:4);
+   if(!far)for(let i=0;i<4;i++){const a=i*1.57;B.berry(dx+lean+Math.cos(a)*.4,h-.5,dz+lean*.2+Math.sin(a)*.4,.26,.3,.26,0x9ab84a,.2)}}}
+ else if(v==1){B.tube([V(0,-.6,0),V(.8,3.4,.2),V(2.4,6.6,.5),V(4.2,8.6,.7)],[.5,.38,.3,.2],q,0x8a7456);
   for(let i=0;i<(far?5:9);i++)B.frond(4.2,8.6,.7,i*6.283/(far?5:9)+.3,5.2,far?2:1.6,.12+(i%3)*.16,0x5da84c,.75,far?2:4);
   if(!far)for(let i=0;i<6;i++){const a=i*1.05;B.berry(4.2+Math.cos(a)*.45,8.05,.7+Math.sin(a)*.45,.3,.34,.3,i%2?0x7a9a3a:0x9ab84a,.2)}}
  else{stem(9,.35,0x8a7456,2.2);for(let i=0;i<(far?5:9);i++)B.frond(2.2,9,.44,i*6.283/(far?5:9)+(i%2)*.2,5,far?2:1.6,.35+(i%3)*.18,0x6fae3e,.7,far?2:4)}}
@@ -175,7 +198,8 @@ else if(kind=='araucaria'){ // serra: andares / guarda-sol no topo
  if(v==1){stem(15,.42,DARK,.2);if(far)B.clump(.2,15,0,4.2,0x3a7048,.2,70);
   else{for(let i=0;i<8;i++)B.frond(.2,15.2,0,i*.785,4.6,1.7,.34,0x47855a,.3,2);B.clump(.2,16.2,0,2.4,0x5da86a,.3,71);
   for(let i=0;i<4;i++)B.frond(0,9.5+i*1.6,0,i*1.7,1.8-i*.2,1,.2,0x3a7048,.2,2)}}
- else{stem(13,.45,DARK,0);if(far){for(let i=0;i<3;i++)B.clump(0,8+i*3,0,3-i*.7,0x3a7048,.2,i)}else for(let k2=0;k2<5;k2++){const y=6+k2*1.75,l=3.8-k2*.55;for(let i=0;i<6;i++)B.frond(0,y,0,i*1.047+k2*.5,l,1.3,.25,0x47855a,.25,2)}}}
+ else{stem(13,.45,DARK,0);if(far){for(let i=0;i<3;i++)B.clump(0,8+i*3,0,3-i*.7,0x3a7048,.2,i)}else{for(let k2=0;k2<5;k2++){const y=6+k2*1.75,l=3.8-k2*.55;for(let i=0;i<6;i++)B.frond(0,y,0,i*1.047+k2*.5,l,1.3,.25,0x47855a,.25,2)}
+  for(let i=0;i<5;i++){const a=i*2.4;B.berry(Math.cos(a)*2.2,9.5+(i%3)*1.6,Math.sin(a)*2.2,.3,.38,.3,0x8a6a3e,.25)}}}} // pinhas
 else if(kind=='swamp'){ // pântano: retorcida com barba / joelhos de raiz
  B.tube([V(0,-.8,0),V(.9,2,.3),V(-.5,4.4,-.4),V(.7,6.8,.2),V(.2,8.6,0)],[1,.62,.5,.34,.15],q,DARK);
  if(v==1){for(let i=0;i<(far?4:8);i++){const a=i*.8+.4,d=1.7+(i%3)*.8; // joelhos saindo da água
@@ -183,7 +207,10 @@ else if(kind=='swamp'){ // pântano: retorcida com barba / joelhos de raiz
   if(far)B.clump(.2,8.4,0,3.6,0x7a9a4a,.2,72);
   else{branches(B,6.8,5,3,.9,.18,DARK,1.7,0x7a9a4a,111);B.clump(.2,9.2,0,2.4,0x8ab85a,.4,73)}}
  else if(far){B.clump(.3,8,0,3.8,0x6d8a44,.2,13)}
- else{buttress(B,.7,1.8,DARK,6);branches(B,6.6,5,3.2,.8,.2,DARK,1.6,0x6d8a44,51);for(let i=0;i<7;i++){const a=i*2.4;B.card(V(Math.cos(a)*(1.5+i%3),3.5+(i%2),Math.sin(a)*(1.5+i%3)),V(1.1,0,.6),V(0,3.6,0),'grass',0xa8bc84,.05,null,.8)}}}
+ else{buttress(B,.7,1.8,DARK,6);branches(B,6.6,5,3.2,.8,.2,DARK,1.6,0x6d8a44,51);for(let i=0;i<7;i++){const a=i*2.4;B.card(V(Math.cos(a)*(1.5+i%3),3.5+(i%2),Math.sin(a)*(1.5+i%3)),V(1.1,0,.6),V(0,3.6,0),'grass',0xa8bc84,.05,null,.8)}
+  // 2.0 mangue: raízes em arco saindo do tronco e mergulhando na água
+  for(let i=0;i<5;i++){const a=i*1.257+.5,c=Math.cos(a),s=Math.sin(a);
+   B.tube([V(c*.55,2.6,s*.55),V(c*1.9,1.5,s*1.9),V(c*2.9,-.9,s*2.9)],[.17,.13,.07],3,DARK)}}}
 else if(kind=='dead'){ // seca: galhos nus / quebrada no meio
  if(v==1){B.tube([V(0,-.6,0),V(.3,3.4,.1),V(.55,6.2,.2)],[.62,.45,.3],q,0x8d8474);
   if(!far)for(let i=0;i<5;i++){const a=i*1.9;B.tube([V(.55,6,.2),V(.55+Math.cos(a)*.9,7+(i%3)*.5,.2+Math.sin(a)*.9)],[.14,.03],4,0x9a9182)}
@@ -203,6 +230,7 @@ else if(kind=='fallen'){ // tronco caído modelado: raízes/musgo ou oco com fun
    for(let i=0;i<5;i++)B.clump(-3.5+i*1.7,1.25,.1,.45,0x5da244,0,i);
    dots(B,2.8,.9,.6,.7,5,0xff8fb0,95,0)}}}
 else if(kind=='cycad'){stem(3,.35,0x6a5636,0);
+ if(!far)for(let i=0;i<5;i++)B.frond(0,2.75,0,i*1.257+.4,1.7,.85,-.85,0xa89858,.3,2); // saia de folhas secas (2.0)
  if(v==1){for(let i=0;i<(far?5:10);i++)B.frond(0,3,0,i*6.283/(far?5:10),3.2,far?1.5:1.1,.42+(i%3)*.14,0x4c9a4c,.5,far?2:4);
   if(!far){for(let i=0;i<6;i++)B.frond(0,3.5,0,i*1.047+.5,2,.9,.75,0x74bc44,.55,3);B.berry(0,3.6,0,.42,.62,.42,0xe07b2a,.25)}}
  else for(let i=0;i<(far?5:11);i++)B.frond(0,3,0,i*6.283/(far?5:11),3,far?1.5:1.1,.5+(i%3)*.15,0x5da84c,.5,far?2:4)}
@@ -243,17 +271,17 @@ return B.done()}
 
 export function plantGeometry(kind){const B=builder(VEG[kind]?.shrink??1,.5);
 // samambaia cheia: camada externa arqueada + camada interna ereta + brotos no centro
-if(kind=='fern'){for(let i=0;i<9;i++)B.frond(0,.08,0,i*.698+(i%2)*.25,1.4+(i%3)*.2,.74,.6+(i%2)*.14,i%3?0x5da83e:0x86c93f,.35,3);
-for(let i=0;i<6;i++)B.frond(0,.1,0,i*1.047+.5,.9+(i%2)*.14,.56,.95,i%2?0x9ccf4a:0x74bc44,.4,3);
+if(kind=='fern'){for(let i=0;i<9;i++)B.frond(0,.08,0,i*.698+(i%2)*.25,1.4+(i%3)*.2,.82,.6+(i%2)*.14,i%3?0x5da83e:0x86c93f,.35,2);
+for(let i=0;i<6;i++)B.frond(0,.1,0,i*1.047+.5,.9+(i%2)*.14,.6,.95,i%2?0x9ccf4a:0x74bc44,.4,3);
 for(let i=0;i<4;i++){const a=i*1.57+.4;B.blade(Math.cos(a)*.1,Math.sin(a)*.1,a,.42,.07,.16,0x9ccf4a,.45)}}
 // capim em tufo: lâminas agrupadas com curvatura e variação de cor (sem palitos/placas)
 else if(kind=='grass'){for(let i=0;i<VEG.grass.blades;i++){const a=i*2.4+.3,d=.05+(i%4)*.15,
 h=.44+((i*37)%10)/10*.16;B.blade(Math.cos(a)*d,Math.sin(a)*d,a,h,.13,.2+((i*53)%10)/10*.3,GRASS_COLORS[i%5],.42)}
 for(let i=0;i<3;i++){const a=i*2.1+1;B.blade(Math.cos(a)*.24,Math.sin(a)*.24,a,.36,.095,.36,0xd8c96e,.5)}}
 // arbusto cheio: volumes facetados em camadas (base escura → topo claro) + florzinhas
-else if(kind=='bush'){B.rock(0,.3,0,.95,.35,.88,0x558c36,3,0);B.rock(.65,.24,.3,.62,.29,.56,0x65a83e,4,0);
-B.rock(-.65,.22,-.24,.56,.27,.54,0x6cb84a,5,0);B.rock(.08,.5,-.08,.62,.29,.56,0x7cc24a,6,0);B.rock(-.32,.44,.4,.48,.25,.46,0x93d44e,7,0);
-for(let i=0;i<4;i++){const a=i*2.4+.6,x=Math.cos(a)*.6,z=Math.sin(a)*.55,y=.56+(i%3)*.1;
+else if(kind=='bush'){B.rock(0,.3,0,.98,.37,.9,0x558c36,3,0);B.rock(.66,.24,.3,.64,.3,.58,0x65a83e,4,0);
+B.rock(-.66,.22,-.24,.58,.28,.56,0x6cb84a,5,0);B.rock(.06,.52,-.06,.66,.31,.6,0x86cc4e,6,0);
+for(let i=0;i<3;i++){const a=i*2.4+.6,x=Math.cos(a)*.6,z=Math.sin(a)*.55,y=.58+(i%3)*.1;
 for(let k=0;k<4;k++)B.petal(x,y,z,k*1.57+a,.075,i%2?0xffd23e:0xff8fb0,.03,.2);
 B.disc(x,y+.015,z,.028,0xffb52e,.02,5,.2)}}
 // folha larga modelada em roseta arqueada
@@ -269,13 +297,15 @@ else if(kind=='shore')for(let i=0;i<9;i++){const a=i*.7+.2,d=.05+(i%3)*.1;
 B.blade(Math.cos(a)*d,Math.sin(a)*d,a,.3+((i*31)%10)/10*.18,.085,.24,i%2?0xd0cc84:0xbdbb6e,.45)}
 // vitória-régia: discos modelados + flor de pétalas
 else if(kind=='lily'){for(let i=0;i<4;i++){const a=i*1.7,x=Math.cos(a)*.68*(i>0),z=Math.sin(a)*.68*(i>0);
-B.disc(x,0,z,.34+(i%2)*.08,i%2?0x5da84c:0x74bc44,-.025,7,0)}
-for(let k=0;k<VEG.flower.petals;k++)B.petal(.14,.05,.1,k*1.047,.13,0xffa8c8,.07,0);
-B.disc(.14,.075,.1,.045,0xffd23e,.03,6,0)}
+B.disc(x,0,z,.36+(i%2)*.09,i%2?0x5da84c:0x74bc44,-.025,7,0);
+if(i<2)B.disc(x,.012,z,.2+(i%2)*.05,0x8fd45e,.01,6,0)} // miolo claro (2.0)
+for(let k=0;k<VEG.flower.petals;k++)B.petal(.14,.05,.1,k*1.047,.14,0xffa8c8,.08,0);
+B.disc(.14,.075,.1,.045,0xffd23e,.03,6,0);
+B.berry(-.5,.09,-.42,.07,.11,.07,0xff8fb0,0)} // botão fechado
 else if(kind=='roots')for(let i=0;i<4;i++){const a=i*1.6+.4,c=Math.cos(a),s=Math.sin(a);B.tube([V(0,.05,0),V(c*.9+s*.3,.35,s*.9-c*.3),V(c*2,-.15,s*2)],[.2,.13,.04],4,0x55412e)}
-else if(kind=='litter')for(let i=0;i<9;i++){const a=i*2.4,d=.2+(i%4)*.35;B.card(V(Math.cos(a)*d,.03+i*.004,Math.sin(a)*d),V(Math.sin(a)*.4,0,Math.cos(a)*.4),V(Math.cos(a)*.45,.02,-Math.sin(a)*.45),'leaf',i%2?0xc49a4a:DRY,0,V(0,1,0))}
+else if(kind=='litter')for(let i=0;i<12;i++){const a=i*2.4,d=.2+(i%4)*.35;B.card(V(Math.cos(a)*d,.03+i*.004,Math.sin(a)*d),V(Math.sin(a)*.42,0,Math.cos(a)*.42),V(Math.cos(a)*.47,.02,-Math.sin(a)*.47),'leaf',[0xc49a4a,DRY,0x8a9a3e,0xb46a32][i%4],0,V(0,1,0))}
 else if(kind=='twigs')for(let i=0;i<4;i++){const a=i*1.9;B.tube([V(Math.cos(a)*.2,.06,Math.sin(a)*.2),V(Math.cos(a+.3)*.9,.1+i*.03,Math.sin(a+.3)*.9),V(Math.cos(a)*1.4,.05,Math.sin(a)*1.4)],[.06,.045,.02],3,0x6e5a42)}
-else if(kind=='pebbles')for(let i=0;i<5;i++){const a=i*2.3;B.rock(Math.cos(a)*(i*.22),.07,Math.sin(a)*(i*.22),.3-(i*.03),.2,.26,0x8b877c,20+i,0)}
+else if(kind=='pebbles')for(let i=0;i<3;i++){const a=i*2.3;B.rock(Math.cos(a)*(i*.3),.08,Math.sin(a)*(i*.3),.36-(i*.05),.24,.32,0x8b877c,20+i,0)}
 // flores modeladas: caule + centro + pétalas em cores vivas, folhas na base e um botão
 else if(kind=='flower'){for(let i=0;i<VEG.flower.heads;i++){const a=i*2.4+.5,d=.16+(i%3)*.17,
 x=Math.cos(a)*d,z=Math.sin(a)*d,h=.5+((i*43)%10)/10*.18,lean=.07;
@@ -285,8 +315,21 @@ B.disc(hx,hy+.012,hz,.055,0xffb52e,.038,6,.32)}
 B.stem(-.3,.22,.36,.05,0x4f9e38);B.berry(-.25,.36,.24,.055,.075,.055,0xff5f9e,.3);
 for(let i=0;i<4;i++){const a=i*1.57+.8;B.blade(Math.cos(a)*.18,Math.sin(a)*.18,a,.3,.09,.22,0x5da83e,.4)}}
 // arbusto comestível cheio em camadas, com frutas facetadas bem visíveis
-else if(kind=='food'){B.rock(0,.46,0,.95,.44,.88,0x6da83a,7,0);B.rock(.72,.36,.3,.62,.34,.56,0x7cb844,8,0);
-B.rock(-.7,.34,-.34,.58,.32,.54,0x84b83e,9,0);B.rock(.05,.7,-.05,.6,.33,.55,0x93c244,10,0);B.rock(-.34,.62,.42,.46,.28,.44,0xaad654,11,0);
-for(let i=0;i<12;i++){const a=i*2.4,d=.55+(i%3)*.28;
-B.berry(Math.cos(a)*d,.54+(i%5)*.11,Math.sin(a)*d,.1,.1,.1,i%4?0xe04438:0xff7a45,.18)}}
+else if(kind=='food'){B.rock(0,.46,0,.98,.46,.9,0x6da83a,7,0);B.rock(.72,.36,.3,.64,.35,.58,0x7cb844,8,0);
+B.rock(-.7,.34,-.34,.6,.33,.56,0x84b83e,9,0);B.rock(.05,.72,-.05,.64,.35,.58,0x9ccc4a,10,0);
+for(let i=0;i<9;i++){const a=i*2.4,d=.55+(i%3)*.28;
+B.berry(Math.cos(a)*d,.54+(i%5)*.11,Math.sin(a)*d,.12,.12,.12,i%4?0xe04438:0xff7a45,.18)}}
+// 2.0 cogumelos: chapéu facetado com pintas sobre caule claro
+else if(kind=='mushroom'){for(let i=0;i<4;i++){const a=i*1.9+.4,d=i?.34:0,x=Math.cos(a)*d,z=Math.sin(a)*d,
+h=.2+((i*37)%10)/10*.14,r=.13+((i*53)%10)/10*.07;
+B.tube([V(x,-.03,z),V(x+.03,h,z+.02)],[.045,.035],3,0xf0e4cc,.25,'solid');
+B.berry(x+.03,h+.03,z+.02,r,r*.55,r,i%2?0xd96a26:0xc93b2e,.25);
+if(i<2)B.berry(x+.03,h+.03+r*.5,z+.02,r*.34,r*.2,r*.34,0xfff2d8,.25)}
+B.disc(0,.015,0,.5,0x5da244,.02,7,0)} // tapete de musgo
+// 2.0 broto pré-histórico: cajado enrolado (samambaia nascendo) + lâminas
+else if(kind=='sprout'){const pts=[];for(let i=0;i<=6;i++){const t=i/6,a=t*4.4,r=.2*(1-t*.72);
+pts.push(V(Math.cos(a)*r*.6,.04+t*.42,Math.sin(a)*r*.6))}
+B.tube(pts,pts.map((_,i)=>.05-i*.005),3,0x86c93f,.4,'solid');
+B.berry(pts[6].x,pts[6].y,pts[6].z,.09,.09,.09,0xb5d95e,.45);
+for(let i=0;i<4;i++){const a=i*1.57+.5;B.blade(Math.cos(a)*.16,Math.sin(a)*.16,a,.34,.08,.2,0x74bc44,.45)}}
 return B.done()}

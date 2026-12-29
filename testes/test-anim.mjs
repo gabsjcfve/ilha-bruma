@@ -2,7 +2,7 @@
 // espécie, marcha por velocidade, curva/declive, pulo, impacto e reações.
 import assert from 'node:assert/strict';
 import {CLIPS,pose,fadeTime,strideScale,strideFactor,STRIDE,gaitFor,bankAngle,jumpDuration,jumpHeight,jumpArc,jumpPhase,jumpSquash,hitstopFor,recoilFor,liftScaleFor} from '../js/pose.js';
-import {SP,P,action} from '../js/rules.js';
+import {SP,P,action,moveProfile} from '../js/rules.js';
 import {ACTIONS} from '../js/net.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
 // Jump entra no contrato de clipes (existe nos 6 FBX)
@@ -84,7 +84,8 @@ assert.equal(pose({h:10},true).clip,'Walk');ok('pose do pulo e das reações');
 // ação de pulo nas regras: custa fôlego, não repete no ar, contador sincroniza
 const env={drink:()=>null,bush:[],clear:()=>true},W={p:[],a:[],b:[]},p=P(0);p.e=50;
 action(W,p,'jump',env);
-assert.ok(p.jump>0&&p.jc==1&&p.e==44);
+// 2.0: custo do pulo por massa da especie/estagio (era 6 fixo)
+assert.ok(p.jump>0&&p.jc==1&&p.e==50-moveProfile(0,0).jumpCost);
 const left=p.jump;action(W,p,'jump',env);
 assert.equal(p.jump,left);assert.equal(p.jc,1);
 p.jump=0;p.e=3;action(W,p,'jump',env);assert.equal(p.jump,0);

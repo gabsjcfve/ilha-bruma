@@ -87,10 +87,17 @@ export function fishPos(world,fish,ft,threats=[]){
     const a=fish.phase+t*fish.orbitW;
     return[cx+Math.cos(a)*fish.orbitR,cz+Math.sin(a)*fish.orbitR*.8]};
   let[x,z]=at(ft);const[x2,z2]=at(ft+.12);
-  let fx=0,fz=0,best=FISH_FLEE_R;
+  let fx=0,fz=0,best=1e9;
   for(const t of threats){const d=Math.hypot(x-t.x,z-t.z);
-    if(d<best&&d>.01){best=d;const push=(FISH_FLEE_R-d)/FISH_FLEE_R*1.6;
-      fx=(x-t.x)/d*push;fz=(z-t.z)/d*push}}
+    // predador mergulhando (y fundo) assusta de mais longe
+    const R=FISH_FLEE_R+(Number.isFinite(t.y)&&t.y<world.level(x,z)-1?2.5:0);
+    if(d<R&&d>.01){const push=Math.pow((R-d)/R,1.4)*2.7; // arranque, nao empurrao
+      if(d<best)best=d;
+      fx+=(x-t.x)/d*push;fz+=(z-t.z)/d*push}}
+  // coesao sob ameaca: foge junto, puxando p/ o centro do cardume
+  if(fx||fz){const ca=s.phase+ft*s.w,cx=s.x+Math.cos(ca)*s.R,cz=s.z+Math.sin(ca)*s.R*.72;
+    fx+=(cx-x)*.16;fz+=(cz-z)*.16;
+    const m=Math.hypot(fx,fz);if(m>3.1){fx*=3.1/m;fz*=3.1/m}}
   // fuga não joga o peixe na margem: encurta o empurrão até voltar p/ a água
   while((fx||fz)&&world.depth(x+fx,z+fz)<.25){fx*=.5;fz*=.5;if(Math.abs(fx)+Math.abs(fz)<.05)fx=fz=0}
   x+=fx;z+=fz;
@@ -98,9 +105,10 @@ export function fishPos(world,fish,ft,threats=[]){
   // profundidade varia por peixe (1.10.0): parte do cardume na superficie
   // (dorso visivel de longe), parte mergulhada p/ pescar nadando fundo
   const deep=((fish.phase*7.13)%1)*Math.min(2.0,Math.max(0,lvl-floor-.5)*.45); // 1.11.0: mais perto da superficie, visivel
-  const y=lvl>-50?Math.max(floor+.35,lvl-.12-deep+Math.sin(ft*1.7+fish.phase*3)*.05):floor+.3;
-  const r=best<FISH_FLEE_R?Math.atan2(fx+(x2-x)*.6,fz+(z2-z)*.6):Math.atan2(x2-x,z2-z);
-  return{x,y,z,r,fleeing:best<FISH_FLEE_R};
+  const dive=best<FISH_FLEE_R?Math.min(.45,(FISH_FLEE_R-best)/FISH_FLEE_R*.6):best<1e8?.18:0;
+  const y=lvl>-50?Math.max(floor+.3,lvl-.12-deep-dive+Math.sin(ft*1.7+fish.phase*3)*.05):floor+.3;
+  const r=best<1e8?Math.atan2(fx+(x2-x)*.6,fz+(z2-z)*.6):Math.atan2(x2-x,z2-z);
+  return{x,y,z,r,fleeing:best<1e8};
 }
 // peixe vivo mais perto (p/ IA, tutorial e faro); null se nenhum no raio
 export function nearestFish(W,world,x,z,maxD=1e9,threats=[]){

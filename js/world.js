@@ -81,7 +81,7 @@ export const LANDMARKS=[
 {n:'Recife Azul',x:-578,z:412},{n:'Ilhotas Gêmeas',x:90,z:-785}];
 export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
 export const PROP_KINDS=['bones','nest'];
-export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
+export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower','mushroom','sprout'];
 
 // altura da água num vértice da malha (passo s). Vértice seco usa o menor nível
 // vizinho: o valor não depende do quadrado, então não abre fresta entre eles.
@@ -400,22 +400,28 @@ function plants(cx,cz,size,step){const out=[];const n=Math.floor(size/step);
 for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=cx*1000+i,b=cz*1000+j,x=cx*size+(i+hash(a,b,seed+40))*step,z=cz*size+(j+hash(a,b,seed+41))*step;
 if(Math.abs(x)>905||Math.abs(z)>905||TRAIL[idx(x,z)])continue;
 const h=H(x,z),wl=level(x,z),wet=wl-h,q=hash(a,b,seed+42),p=noise(seed+43,x/13,z/13),biom=biome(x,z);let kind=null;
-if(biom=='cave')continue;
-if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.45)kind='lily';else if(q>.97)kind='pebbles'}
-else if(wet>-.7&&wl>0&&slope(x,z)<=1)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
-else if(slope(x,z)>.85)kind=q<.1?'pebbles':null;
-else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.68?'grass':q<.75?'litter':q<.78?'roots':q<.81?'twigs':null;
-else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.36?'flower':q<.6?'grass':q<.67?'litter':q<.7?'twigs':q<.72?'roots':null;
-else if(biom=='plain')kind=q<.22+.62*p?'grass':q<.34+.62*p?'flower':q>.985?'bush':null;
-else if(biom=='clearing')kind=q<.64?'grass':q<.78?'flower':q>.96?'fern':null;
-else if(biom=='swamp')kind=q<.3?'reeds':q<.45?'broad':q<.52?'roots':q<.6?'fern':null;
-else if(biom=='river')kind=q<.25?'fern':q<.45?'broad':q<.53?'flower':q<.68?'grass':q<.72?'pebbles':null;
-else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass':q>.98?'bush':null;
-else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
-else if(biom=='fernwood')kind=q<.5?'fern':q<.68?'broad':q<.8?'grass':q<.86?'flower':null;
-else if(biom=='canyon')kind=q<.3?'pebbles':q<.42?'grass':q<.47?'bush':null;
-else if(biom=='reef')kind=q<.2?'shore':q<.3?'grass':q<.36?'pebbles':null;
-if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
+if(biom=='cave'){ // boca da caverna: cogumelos e samambaia na sombra úmida
+ if(q<.1)kind='mushroom';else if(q<.16)kind='fern';else continue}
+else if(wet>0){if(wl>0&&wet<.7&&q<.42)kind='reeds';else if(wl>0&&wet<2.5&&q>.82&&p>.4)kind='lily';else if(q>.96)kind='pebbles'}
+else if(wet>-.7&&wl>0&&slope(x,z)<=1)kind=q<.44?'reeds':q<.62?'shore':q<.78?'broad':q<.84?'flower':null;
+else if(slope(x,z)>.85)kind=q<.14?'pebbles':q<.17?'mushroom':null;
+// 2.0: sub-bosque mais denso onde é mata (manchas p mandam), cogumelo/
+// broto pré-histórico na sombra, transição praia-floresta e tufo seco
+// no cânion. Só decorativo: posição/escala determinísticas por bloco.
+else if(biom=='jungle')kind=q<.3*(.4+p)?'fern':q<.46?'broad':q<.57?'bush':q<.76?'grass':q<.83?'litter':q<.86?'roots':q<.89?'twigs':q<.92?'mushroom':q<.95?'sprout':null;
+else if(biom=='forest')kind=q<.23*(.3+p*1.4)?'fern':q<.34?'bush':q<.41?'flower':q<.67?'grass':q<.74?'litter':q<.77?'twigs':q<.8?'roots':q<.83?'mushroom':q<.86?'sprout':null;
+else if(biom=='plain')kind=q<.24+.6*p?'grass':q<.37+.6*p?'flower':q>.97?'bush':q>.94?'sprout':null;
+else if(biom=='clearing')kind=q<.66?'grass':q<.81?'flower':q>.95?'fern':q>.92?'sprout':null;
+else if(biom=='swamp')kind=q<.33?'reeds':q<.48?'broad':q<.56?'roots':q<.66?'fern':q<.71?'mushroom':null;
+else if(biom=='river')kind=q<.28?'fern':q<.5?'broad':q<.58?'flower':q<.74?'grass':q<.78?'pebbles':q<.82?'sprout':null;
+else if(biom=='mountain'||biom=='rocky')kind=q<.14?'pebbles':q<.14+.15*p?'grass':q<.2+.15*p?'flower':q>.97?'bush':null;
+else if(biom=='beach')kind=q<.09+.1*p?'shore':q<.16+.1*p?'broad':q>.95?'pebbles':q>.92?'twigs':q>.9?'flower':null;
+else if(biom=='fernwood')kind=q<.56?'fern':q<.72?'broad':q<.84?'grass':q<.9?'flower':q<.94?'sprout':q<.97?'mushroom':null;
+else if(biom=='canyon')kind=q<.32?'pebbles':q<.46?'shore':q<.52?'bush':q<.56?'grass':null;
+else if(biom=='reef')kind=q<.24?'shore':q<.36?'grass':q<.43?'pebbles':q<.47?'broad':null;
+if(kind){let s=.65+hash(a,b,seed+44)*.75;
+if(biom=='fernwood'&&kind=='fern')s=Math.min(1.4,s*1.3); // samambaia gigante também no chão
+out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}}
 return out}
 return{seed,H0,WL,TURB,TRAIL,NAV,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body,inSwimNet,nearestSwim}}
 

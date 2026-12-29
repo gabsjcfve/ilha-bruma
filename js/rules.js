@@ -6,6 +6,21 @@ export const ATK_CD=.8;
 export const SP=[{n:'Velociraptor',len:4.5,v:9,meat:1,hp:40},{n:'Parassauro',len:7,v:7.5,hp:40},{n:'Tricerátopo',len:7.5,v:6.5,hp:100},{n:'T-Rex',len:11,v:7,meat:1,pred:1,hp:150},{n:'Estegossauro',len:8,v:5,hp:90},{n:'Apatossauro',len:20,v:4,hp:200},{n:'Espinossauro',len:13,v:6.5,meat:1,pred:1,hp:140},{n:'Pterodáctilo',len:9,v:10,meat:1,fly:1,hp:35},{n:'Plesiossauro',len:10,v:7,meat:1,swim:1,hp:90}];
 export const modeOf=k=>SP[k]?.fly?'fly':SP[k]?.swim?'swim':undefined;
 export const reach=t=>2+SP[t.k].len*.3;
+// --- 2.0 peso por especie (puro, testavel) ---
+// massa percebida 0..1 pelo comprimento x crescimento (escala log-ish)
+export const massOf=(k,g=100)=>Math.max(0,Math.min(1,
+Math.log2(Math.max(SP[k].len*(.42+Math.max(0,Math.min(100,g))*.0062),1.2)/1.6)/Math.log2(20/1.6)));
+// curvas de movimento: leve acelera/freia/vira rapido; gigante tem inercia.
+// accel/brake = taxa exponencial (1/s) p/ damp de velocidade; turn idem.
+export function moveProfile(k,g=100){const m=massOf(k,g),fly=!!SP[k].fly,swim=!!SP[k].swim;
+return{mass:m,accel:fly?2.6:swim?3.4:6.5-3.6*m,brake:fly?1.8:swim?2.6:9-4.5*m,
+turn:fly?5.5:swim?4.2:Math.max(5,15-8.5*m),
+jumpCost:Math.round(4+7*m),jumpV:fly?4.6:swim?4.2:3.4-1.1*m}}
+// arco de ataque legivel: o que a barra/anel promete e o que pega
+export const ATK_CONE=.5; // cos do meio-angulo (~60 graus)
+export const hitRange=(p,t)=>reach(p)+SP[t.k].len*.2;
+export const inArc=(p,t)=>Math.hypot(t.x-p.x,t.z-p.z)<hitRange(p,t)&&
+Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)>ATK_CONE;
 // alcance de quem come + meia largura aproximada do corpo da carcaça
 export const carcass=(W,p)=>W.a.find(t=>t.h<=0&&t.m>0&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.15);
 // plesiossauro nasce/renasce no Lago Espelho (centro, agua funda da rede
@@ -27,13 +42,14 @@ if(/^egg[0-8]$/.test(a)){if(canLay(p)&&nest?.(p))layEgg(fillLegacy(p),+a[3]);ret
 if(a=='tut')return tutorialCarcass(W,p,ok,swimOk);
 if(a=='rest')p.rest^=1;if(a=='call'){p.call++;p.loud=2}
 // pulo: arco visual sincronizado pelo estado (posição no chão segue a simulação)
-if(a=='jump'&&s.fly&&!p.air&&p.e>5){p.air=1;p.vy=4.6;p.e-=6;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
-else if(a=='jump'&&s.swim&&p.e>5){p.vy=4.2;p.e-=6;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
-else if(a=='jump'&&!(p.jump>0)&&p.e>5){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e-=6;p.rest=0}
+const jp=moveProfile(p.k,p.g);
+if(a=='jump'&&s.fly&&!p.air&&p.e>5){p.air=1;p.vy=jp.jumpV;p.e-=jp.jumpCost;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
+else if(a=='jump'&&s.swim&&p.e>5){p.vy=jp.jumpV;p.e-=jp.jumpCost;p.rest=0;p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1}
+else if(a=='jump'&&!(p.jump>0)&&p.e>5){p.jump=jumpDuration(s.len);p.jc=(p.jc||0)+1;p.e-=jp.jumpCost;p.rest=0}
 if(a=='atk'&&p.e>10&&p.cd<=0){p.cd=ATK_CD;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;
 // mira assistida (toque): sem alvo à frente, vira para o mais próximo ao alcance
 const perto=W.a.filter(t=>t.h>0&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.2&&(!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<reach(p)+5)&&(clear?.(p,t)??true)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
-if(perto[0]&&!perto.some(t=>Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)>.5))p.r=Math.atan2(perto[0].x-p.x,perto[0].z-p.z);p.e-=p.run?18:10;const hits=[];for(const t of W.a.concat(W.p))if(t&&t!==p&&t.h>0&&Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)> .5&&Math.hypot(t.x-p.x,t.z-p.z)<reach(p)+SP[t.k].len*.2&&(!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<reach(p)+5)&&t.g===undefined&&(clear?.(p,t)??true)){t.bl=Math.min(60,(t.bl||0)+5);const dmg=rush*[22,14,24,40,22,26,38,16,26][p.k]*Math.min(1.2,Math.max(.3,s.len/SP[t.k].len))*(.5+p.g/100)*power(p)*damageBonus(p);t.h=Math.max(0,t.h-dmg);hits.push([W.a.indexOf(t),Math.max(1,Math.round(dmg)),rush>1?1:0]);if(t.h<=0){t.age=0;fillLegacy(p).rec.kill++}t.hurt=.4;if(p===W.p[0])t.mk=1}
+if(perto[0]&&!perto.some(t=>Math.cos(Math.atan2(t.x-p.x,t.z-p.z)-p.r)>.5))p.r=Math.atan2(perto[0].x-p.x,perto[0].z-p.z);p.e-=(p.run?1.8:1)*(7+massOf(p.k,p.g)*6);const hits=[];for(const t of W.a.concat(W.p))if(t&&t!==p&&t.h>0&&inArc(p,t)&&(!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<reach(p)+5)&&t.g===undefined&&(clear?.(p,t)??true)){t.bl=Math.min(60,(t.bl||0)+5);const dmg=rush*[22,14,24,40,22,26,38,16,26][p.k]*Math.min(1.2,Math.max(.3,s.len/SP[t.k].len))*(.5+p.g/100)*power(p)*damageBonus(p);t.h=Math.max(0,t.h-dmg);hits.push([W.a.indexOf(t),Math.max(1,Math.round(dmg)),rush>1?1:0]);if(t.h<=0){t.age=0;fillLegacy(p).rec.kill++}t.hurt=.4;if(p===W.p[0])t.mk=1}
 // acertos deste golpe: o aparelho desenha barra de vida e números
 if(hits.length){p.ht=hits;p.hn=(p.hn||0)+1}}
 if(a=='use'){fill(p);const eaten=()=>{p.ec=1.5;p.rest=0;fillLegacy(p).rec.eat++};const water=drink?.(p),food=()=>{if(p.ec>0)return false;if(s.meat){const c=carcass(W,p);if(c){const bite=Math.min(c.m,20*(1+p.g/100));c.m-=bite;p.f=Math.min(100,p.f+25*(bite/(20*(1+p.g/100)))/(1+p.g/150)*(c.age>150?.5:1));eaten();p.kind='eat';p.act=1;return true}}

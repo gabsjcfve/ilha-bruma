@@ -5,6 +5,7 @@
 // Nos FBX Quaternius os pés são ossos soltos (filhos de root) e o tronco
 // inteiro pende de Body, então baixar Body não arrasta os pés.
 import * as T from 'three';
+import {flipperPhase} from './pose.js';
 const BIPED=[true,true,false,true,false,false,true,true,false];
 // quanto o quadril desce ao deitar (fração da altura do quadril): trás, frente
 const LIE=[[.66,.66],[.66,.66],[.56,.56],[.66,.66],[.56,.50],[.58,.55],[.66,.66],[.5,.5],[.4,.4]];
@@ -89,3 +90,132 @@ if(feed>=drink){if(meat)turn(bone.Neck,up,Math.sin(time*5.5)*.16*w);turn(bone.He
 else turn(bone.Head,side,Math.sin(time*7)*.035*w)}
 for(const l of legs)solve(l,l.front?-1:biped?-1:1)}
 return{apply,restore,ok,get amount(){return amount[k]}}}
+
+// ------------------------------------------------------------------ 2.0
+// Camada procedural de animação por espécie, sobre o clipe que estiver
+// tocando (FBX intactos). applyPre roda antes do IK de marcha (tronco/
+// pescoço/asas: o IK compensa os pés), applyPost depois (pernas/
+// nadadeiras/braços: o pé é reassentado no tornozelo, separação zero).
+// REGRA do Gabriel (1.8.4): nenhum osso Tail* é girado por código — a
+// cauda só tem o movimento do clipe. A ondulação do plesiossauro é do
+// corpo inteiro (Hips/Torso/Shoulders, poucos graus), não rabo balançando.
+const WING=['WingUpper','WingFore','WingHand','WingFinger1','WingFinger2','WingFinger3'];
+export function createAnimLayer(d,k){
+const bone={};for(const x of d.bones){bone[x.name]??=x;bone[x.name.replace('.','')]??=x}
+const B=n=>bone[n]||bone[n.replace('.','')]||null;
+const root=d.pivot.parent;
+const q1=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion(),ax=new T.Vector3(),v=new T.Vector3();
+// gira um osso em torno de eixo do corpo (x=lateral/pitch, y=cima/yaw,
+// z=frente/roll; frente do modelo = +Z), como turnWorld de models.js
+function turn(o,x,y,z,angle){if(!o||!angle)return;
+o.parent.getWorldQuaternion(q1);root.getWorldQuaternion(q3);
+ax.set(x,y,z).applyQuaternion(q3).normalize();q2.setFromAxisAngle(ax,angle);
+q3.copy(q1).invert().multiply(q2).multiply(q1);o.quaternion.premultiply(q3);
+o.updateMatrixWorld(true)}
+const pitch=(o,a)=>turn(o,1,0,0,a),yaw=(o,a)=>turn(o,0,1,0,a),roll=(o,a)=>turn(o,0,0,1,a);
+// pé reassenta exatamente no tornozelo alcançado: separação pé-tornozelo 0
+function reseat(p,side){const foot=B(p+'Foot'+side),end=B(p+'LowLeg'+side+'_end');
+if(!foot||!end)return;end.getWorldPosition(v);
+foot.position.copy(foot.parent.worldToLocal(v));foot.updateMatrixWorld(true)}
+// poses de referência do pterodáctilo amostradas dos próprios clipes:
+// asa recolhida (Idle pousado) e asa aberta planando (glide do Walk).
+// Misturar (slerp) para elas é o que garante asa dobrada no chão e asa
+// parada aberta na planagem, com blend contínuo nas transições.
+let foldRef=null,glideRef=null,limbRef=null;
+if(d.clips.Idle&&(k==7||k==8||k==6)){
+const m=new T.AnimationMixer(d.f),grab=(clip,t,names)=>{m.stopAllAction();
+const a=m.clipAction(clip);a.play();m.setTime(t);d.pivot.updateMatrixWorld(true);
+const out={};for(const n of names){const b=B(n);if(b)out[n]=b.quaternion.clone()}return out};
+if(k==7&&d.clips.Walk){const wings=WING.flatMap(w=>[w+'L',w+'R']);
+foldRef=grab(d.clips.Idle,0,wings);glideRef=grab(d.clips.Walk,d.clips.Walk.duration*.72,wings)}
+// nadadeiras/pernas: referência neutra p/ amortecer o clipe (que nada/
+// anda por conta própria) e a remada procedural mandar no gesto
+if(k==8||k==6)limbRef=grab(d.clips.Idle,0,['Front','Back'].flatMap(pre=>
+['L','R'].flatMap(side=>[pre+'UpLeg'+side,pre+'LowLeg'+side])));
+m.stopAllAction();m.uncacheRoot(d.f)}
+const dampLimb=(pre,side,amt)=>{if(!limbRef||amt<=0)return;
+for(const part of['UpLeg','LowLeg']){const n=pre+part+side,b=B(n);
+if(b&&limbRef[n]){b.quaternion.slerp(limbRef[n],Math.min(1,amt));b.updateMatrixWorld(true)}}}
+const usedNames=['Body','Hips','Torso','Shoulders','Neck','Head','Sail',
+...WING.flatMap(w=>[w+'L',w+'R']),
+...['Front','Back'].flatMap(p=>['L','R'].flatMap(s=>[p+'UpLeg'+s,p+'LowLeg'+s,p+'Foot'+s]))];
+const used=[...new Set(usedNames.map(B).filter(Boolean))];
+const saved=used.map(o=>({o,p:o.position.clone(),q:o.quaternion.clone()}));
+let dirty=false;
+function store(){if(dirty)return;for(const s of saved){s.p.copy(s.o.position);s.q.copy(s.o.quaternion)}dirty=true}
+function restore(){if(!dirty)return;for(const s of saved){s.o.position.copy(s.p);s.o.quaternion.copy(s.q)}dirty=false}
+function applyPre(p){store();const ph=p.phase||0,amp=p.amp||0;
+if(k==7){ // asas: slerp p/ planando e/ou recolhida (fold manda)
+for(const w of WING)for(const s of['L','R']){const b=B(w+s);if(!b)continue;
+if(glideRef?.[w+s]&&p.glide>0)b.quaternion.slerp(glideRef[w+s],Math.min(1,p.glide));
+if(foldRef?.[w+s]&&p.fold>0)b.quaternion.slerp(foldRef[w+s],Math.min(1,p.fold));
+b.updateMatrixWorld(true)}
+if(p.dead)return;
+// tronco: agacha na preparação, levanta o focinho no flare, inclina na
+// corrida terrestre; cabeça contrapesa e varre no repouso
+pitch(B('Body'),(p.prep||0)*.3-(p.flare||0)*.24+(p.run?.1:0)*amp);
+pitch(B('Neck'),-(p.prep||0)*.16+(p.flare||0)*.12+Math.sin(ph*2)*.045*amp);
+pitch(B('Head'),Math.sin(ph*2-.7)*.04*amp-(p.flare||0)*.08);
+yaw(B('Head'),Math.sin(p.swayPhase||0)*.16*(p.idle||0));
+yaw(B('Neck'),Math.sin((p.swayPhase||0)-.6)*.09*(p.idle||0));return}
+if(k==8){if(p.dead)return;const st=p.strike||0;
+// ondulação sutil do corpo inteiro viajando p/ trás (sem tocar na cauda)
+yaw(B('Shoulders'),Math.sin(ph-.7)*.028*amp);yaw(B('Torso'),Math.sin(ph-1.4)*.032*amp);
+yaw(B('Hips'),Math.sin(ph-2.2)*.036*amp);roll(B('Body'),Math.sin(ph)*.03*amp);
+pitch(B('Body'),(p.bodyPitch||0)+Math.sin(ph+.8)*.02*amp+st*.08);
+// pescoço acompanha virada/mergulho e dispara no ataque; cabeça estabiliza
+yaw(B('Neck'),(p.neckYaw||0)+Math.sin(ph-1.2)*.05*amp);
+pitch(B('Neck'),(p.neckPitch||0)+Math.sin(ph)*.045*amp+st*.38);
+yaw(B('Head'),-(p.neckYaw||0)*.55+Math.sin(p.swayPhase||0)*.1*(p.idle||0));
+pitch(B('Head'),-(p.neckPitch||0)*.6-st*.25+Math.sin(ph-.9)*.04*amp);return}
+if(k==6){if(p.dead)return;const sw=p.swim||0,st=p.strike||0;
+// peso: balanço corporal contido na terra, rolo de natação na água;
+// cabeça contrapeso; vela atrasa (osso Sail, não é cauda)
+roll(B('Body'),Math.sin(ph)*(.022*(1-sw)+.042*sw)*Math.max(amp,.35));
+pitch(B('Body'),-sw*.055+st*.1+(p.run?.05:0)*amp*(1-sw));
+pitch(B('Neck'),(p.neckPitch||0)+Math.sin(ph*2-1.1)*.035*amp+st*.32);
+pitch(B('Head'),Math.sin(ph*2-1.8)*.03*amp-st*.15);
+yaw(B('Head'),Math.sin(p.swayPhase||0)*.12*(p.idle||0));
+roll(B('Sail'),Math.sin(ph-1)*.035*Math.max(amp,.3));
+pitch(B('Sail'),Math.sin(ph-1.3)*.02*Math.max(amp,.3));return}
+// demais espécies: só vida de repouso contida (respiração/varredura)
+if(p.dead||!(p.idle>0))return;
+pitch(B('Torso'),Math.sin(p.swayPhase||0)*.012*p.idle);
+yaw(B('Neck'),Math.sin((p.swayPhase||0)-.5)*.05*p.idle);
+yaw(B('Head'),Math.sin(p.swayPhase||0)*.09*p.idle);
+pitch(B('Head'),Math.sin((p.swayPhase||0)*1.7)*.02*p.idle)}
+function applyPost(p){store();if(p.dead)return;const ph=p.phase||0,amp=p.amp||0;
+if(k==7){ // pernas terrestres alternando; preparação/flare/voo recolhe
+const legAmp=p.legAmp||0,prep=p.prep||0,flare=p.flare||0,air=p.airBlend||0;
+if(legAmp<.01&&prep<.01&&flare<.01&&air<.01)return;
+for(const[side,s]of[['L',1],['R',-1]]){const a=ph+(side=='L'?0:Math.PI);
+const sideAmp=legAmp*Math.max(.55,Math.min(1.45,1-s*(p.turn||0)*.14));
+const hip=-(p.swing||.48)*Math.sin(a)*sideAmp-.38*prep-.5*flare+.3*air*(1-flare);
+const knee=(p.knee||.6)*Math.pow(.5+.5*Math.cos(a),1.5)*sideAmp+.55*prep+.12*flare+.42*air*(1-flare);
+pitch(B('BackUpLeg'+side),hip);pitch(B('BackLowLeg'+side),knee);
+pitch(B('BackFoot'+side),-(hip+knee)*.65);reseat('Back',side)}return}
+if(k==8){ // remada: pares juntos, traseiras defasadas, torção (feather)
+const st=Math.max(0,p.strike||0);
+for(const[pair,pre]of[['front','Front'],['back','Back']]){
+const f=flipperPhase(pair,ph);
+for(const[side,s]of[['L',1],['R',-1]]){dampLimb(pre,side,p.clipDamp||0);
+const a=amp*Math.max(.5,Math.min(1.5,1-s*(p.turn||0)*.2));
+roll(B(pre+'UpLeg'+side),s*a*Math.sin(f));
+yaw(B(pre+'UpLeg'+side),s*(a*.55*Math.sin(f-1.1)+st*.32));
+pitch(B(pre+'UpLeg'+side),s*a*.45*Math.cos(f));
+const f2=f-.55; // ponta atrasa: remada elástica, não pá rígida
+roll(B(pre+'LowLeg'+side),s*a*.55*Math.sin(f2));
+yaw(B(pre+'LowLeg'+side),s*a*.3*Math.sin(f2-1.1));
+reseat(pre,side)}}return}
+if(k==6){const sw=p.swim||0;if(sw<.01)return; // natação: remada/pernas
+for(const[side,s]of[['L',1],['R',-1]]){const a=ph+(side=='L'?0:Math.PI);
+dampLimb('Back',side,p.clipDamp||0);dampLimb('Front',side,p.clipDamp||0);
+pitch(B('BackUpLeg'+side),-amp*sw*Math.sin(a));
+pitch(B('BackLowLeg'+side),.65*amp*sw*Math.pow(.5+.5*Math.cos(a),1.5));
+pitch(B('BackFoot'+side),-.3*amp*sw*Math.sin(a-.8));reseat('Back',side);
+const b=a+.9; // braços remam defasados das pernas
+pitch(B('FrontUpLeg'+side),-amp*sw*Math.sin(b)-.12*sw);
+pitch(B('FrontLowLeg'+side),.55*amp*sw*Math.pow(.5+.5*Math.cos(b+.4),1.5));
+reseat('Front',side)}}}
+return{applyPre,applyPost,restore,ok:used.length>0,
+hasFoldRef:!!foldRef,hasGlideRef:!!glideRef}}
