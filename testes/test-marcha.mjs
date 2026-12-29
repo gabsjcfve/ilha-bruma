@@ -16,3 +16,10 @@ assert.ok(gait.includes("l.front?-1:1"),'polo anatomico cotovelo/joelho');
 assert.ok(gait.includes('target/Math.max'),'ganho por pata');
 assert.ok(gait.includes('!QUAD[k]'),'bipede sem IK desnecessario/plantar so bipede');
 console.log('marcha ok');
+// 1.8.4: pe nao estica — IK mira no pe e o pe assenta no tornozelo;
+// cauda sem balanco de codigo (so o movimento original do clipe)
+assert.ok(gait.includes('l.foot.getWorldPosition(t)'),'IK mira no pe, nao no tornozelo');
+assert.ok(gait.includes('l.end.getWorldPosition(u)'),'pe assenta no tornozelo alcancado');
+const models=readFileSync(new URL('../js/models.js',import.meta.url),'utf8');
+assert.ok(!models.includes('TAIL_SWAY')&&!models.includes('tailBones'),'sem sway de cauda por codigo');
+console.log('pe conectado e cauda sem sway ok');
