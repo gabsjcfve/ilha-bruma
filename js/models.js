@@ -210,7 +210,7 @@ const blob=contactShadow(len);u.blob=blob;o.add(blob);
 const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
 color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
 refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
-const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.tailBones=['Tail1','Tail2','Tail3'].map(n=>d.bones.find(b=>b.name==n)).filter(Boolean);u.headBone=d.bones.find(b=>b.name=='Head');u.posture=createPosture(d,k);u.gaitFix=createGait(d,k);u.c.gait=u.gaitFix;
+const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.headBone=d.bones.find(b=>b.name=='Head');u.posture=createPosture(d,k);u.gaitFix=createGait(d,k);u.c.gait=u.gaitFix;
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
@@ -310,23 +310,21 @@ const wr=c.A.Run?.getEffectiveWeight()||0,ww=c.A.Walk?.getEffectiveWeight()||0;
 // corrida com personalidade: balanço do tronco no ritmo da passada, por espécie
 if(wr>0&&!dead)d.pivot.rotation.x+=Math.sin(c.A.Run.time/c.A.Run.getClip().duration*4*Math.PI)*RUN_BOB[u.k]*wr;
 if(ww>0&&!dead)d.pivot.rotation.x+=Math.sin(c.A.Walk.time/c.A.Walk.getClip().duration*4*Math.PI)*RUN_BOB[u.k]*.45*ww;
-// cauda e cabeca secundarios: os clipes quase nao mexem a cauda de lado
-// (medido: 0,0-0,2 m) e a cabeca vai dura com o tronco. Giro suave no
-// ritmo da passada, amplitude por especie, sem tocar nos FBX.
+// cabeca secundaria leve (contrapeso em pitch); a cauda fica SO com o
+// movimento original do clipe — o balanco lateral por codigo foi removido
+// a pedido do Gabriel (1.8.4): lia feio no aparelho.
 const locoW=Math.max(ww,wr);
-if(locoW>.01&&!dead&&(u.tailBones?.length||u.headBone)){
+if(locoW>.01&&!dead&&u.headBone){
 const act=wr>ww?c.A.Run:c.A.Walk,ph=act.time/act.getClip().duration*2*Math.PI;
-const sway=Math.sin(ph)*TAIL_SWAY[u.k]*locoW;
 o.updateMatrixWorld(true);
-u.tailBones?.forEach((b,i)=>turnWorld(o,b,0,1,0,sway*(1+i*.6)));
-if(u.headBone)turnWorld(o,u.headBone,1,0,0,Math.sin(ph*2)*HEAD_BOB[u.k]*locoW)}
+turnWorld(o,u.headBone,1,0,0,Math.sin(ph*2)*HEAD_BOB[u.k]*locoW)}
 o.updateMatrixWorld(true);
 u.gaitFix?.apply({Walk:c.A.Walk?.getEffectiveWeight()||0,Run:wr},!dead&&!air&&u.lie<.05?H:null,dt,visual);
 u.posture?.apply({feed:u.feed,drink:u.sip,lie:u.lie,time:u.t,meat:u.k==0||u.k==3})}
 // radianos: ágil balança mais, gigante quase nada
 const RUN_BOB=[.045,.028,.016,.022,.012,.006];
-// radianos: cauda viva no agil, discreta no gigante; cabeca contrapesa o tronco
-const TAIL_SWAY=[.07,.055,.03,.05,.04,.025],HEAD_BOB=[.03,.035,.02,.025,.015,.02];
+// radianos: cabeca contrapesa o tronco (cauda sem movimento de codigo)
+const HEAD_BOB=[.03,.035,.02,.025,.015,.02];
 const _q1=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_ax=new T.Vector3();
 function turnWorld(root,o,x,y,z,angle){if(!angle)return;o.parent.getWorldQuaternion(_q1);
 root.getWorldQuaternion(_q3);_ax.set(x,y,z).applyQuaternion(_q3).normalize();

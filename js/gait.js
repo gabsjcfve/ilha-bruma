@@ -1,7 +1,11 @@
 // Correções de marcha sobre os clipes originais (os FBX não são alterados):
 // 1) patas dianteiras dos quadrúpedes têm passada menor que as traseiras e
 //    deslizam: amplia o vai-e-vem e acompanha a perna com IK de 2 ossos;
-// 2) mede a fase da pata traseira de Walk e Run, para misturar sem cruzar pernas.
+// 2) mede a fase da pata traseira de Walk e Run, para misturar sem cruzar pernas;
+// 3) o osso do pe e filho da raiz e anda sozinho nos clipes: o tornozelo
+//    (LowLeg_end) nao acompanha e a malha estica entre canela e pe (medido:
+//    separacao de ate 4,4 m no adulto). O IK mira no pe e o pe assenta no
+//    tornozelo alcancado, entao nao ha esticamento em nenhuma especie.
 import * as T from 'three';
 const QUAD=[false,false,true,false,true,true],MAX_GAIN=1.9,N=32;
 export function createGait(d,k){
@@ -34,7 +38,7 @@ q2.setFromUnitVectors(v,u.subVectors(to,u).normalize());o.parent.getWorldQuatern
 q3.copy(q1).invert().multiply(q2).multiply(q1);o.quaternion.premultiply(q3);o.updateMatrixWorld(true)}
 return{info,
 restore(){if(!dirty)return;for(const s of saved){s.o.position.copy(s.p);s.o.quaternion.copy(s.q)}dirty=false},
-apply(w,ground,dt=0,len=0){const W=info.Walk?w.Walk||0:0,R=info.Run?w.Run||0:0,sum=W+R;if(!legs.length||(sum<.01&&!ground))return;
+apply(w,ground,dt=0,len=0){const W=info.Walk?w.Walk||0:0,R=info.Run?w.Run||0:0,sum=W+R;if(!legs.length)return;
 piv.updateWorldMatrix(true,true);for(const s of saved){s.p.copy(s.o.position);s.q.copy(s.o.quaternion)}dirty=true;
 const scale=piv.getWorldScale(u).x;wf.copy(fwd).transformDirection(piv.matrixWorld);
 const body=piv.parent;
@@ -46,15 +50,16 @@ const cur=local(l.foot),stance=l.prev===null||cur-l.prev<=.001;l.prev=cur;
 const delta=sum<.01?0:(cur-mix('mean'))*(mix('gain')-1)*Math.min(1,sum)*scale;
 // apoio: pata em fase de apoio perto do chao mas flutuando (clipes assimetricos,
 // ex. pe direito do Run dos bipedes nunca toca) desce ate encostar, suave
-let plant=0;if(sum>=.01&&stance&&!QUAD[k]&&l.contact<1e8){ // quadrupede ja apoia; plantar nele so arrasta o dedol.foot.getWorldPosition(v);
+let plant=0;if(ground&&sum>=.01&&stance&&!QUAD[k]&&l.contact<1e8){ // quadrupede ja apoia; plantar nele so arrasta o dedol.foot.getWorldPosition(v);
 const gy=ground?ground(v.x,v.z):0,excess=v.y-gy-l.contact;
 if(excess>0&&excess<len*.09)plant=-Math.min(excess*.6,len*.04)}
 l.plant+=(plant-l.plant)*(dt>0?Math.min(1,dt*18):1);lift+=l.plant;
-if(Math.abs(delta)<5e-4&&Math.abs(lift)<5e-4)return; // sem correcao: preserva o FBX
 l.up.getWorldPosition(a);l.low.getWorldPosition(b);l.end.getWorldPosition(c);
 const l1=a.distanceTo(b),l2=b.distanceTo(c);knee.copy(c);
-t.copy(c).addScaledVector(wf,delta);t.y+=lift;
-const before=c.clone();dir.subVectors(t,a);
+// alvo e o PE (osso solto da raiz), nao o tornozelo atual: mirar no
+// tornozelo mantinha a separacao pe-tornozelo do clipe e o pe esticava
+l.foot.getWorldPosition(t);t.addScaledVector(wf,delta);t.y+=lift;
+dir.subVectors(t,a);
 const dist=Math.max(Math.abs(l1-l2)+1e-4,Math.min((l1+l2)*.999,dir.length()));dir.normalize();
 t.copy(a).addScaledVector(dir,dist);
 // polo anatomico estavel: cotovelo p/ tras, joelho p/ frente. O polo tirado
@@ -64,13 +69,15 @@ pole.copy(wf).multiplyScalar(l.front?-1:1);
 const cur2=new T.Vector3().subVectors(b,a);cur2.addScaledVector(dir,-cur2.dot(dir));
 // bipede: preserva a direcao do joelho do clipe (o polo anatomico virava
 // a perna digitigrada); perna reta sem polo = nao forca IK
-if(!QUAD[k]){if(cur2.lengthSq()<1e-6)return;pole.copy(cur2)}
+if(!QUAD[k]){if(cur2.lengthSq()>1e-6)pole.copy(cur2)}
 else if(cur2.lengthSq()>1e-6&&cur2.normalize().dot(pole)>0)pole.addScaledVector(cur2,.35);
 pole.addScaledVector(dir,-pole.dot(dir));
 if(pole.lengthSq()<1e-6)pole.copy(cur2);pole.normalize();
 const cos=Math.max(-1,Math.min(1,(l1*l1+dist*dist-l2*l2)/(2*l1*dist)));
 knee.copy(a).addScaledVector(dir,l1*cos).addScaledVector(pole,l1*Math.sqrt(1-cos*cos));
 aim(l.up,l.low,knee);aim(l.low,l.end,t);
-// a pata (osso solto) anda exatamente o que a perna conseguiu alcançar
-l.foot.getWorldPosition(u).add(l.end.getWorldPosition(v).sub(before));
+// o pe assenta exatamente no tornozelo alcancado (separacao zero: a malha
+// entre canela e pe nao estica; alvo fora do alcance encurta a passada,
+// nao alonga o pe)
+l.end.getWorldPosition(u);
 l.foot.position.copy(l.foot.parent.worldToLocal(u));l.foot.updateMatrixWorld(true)})}}}

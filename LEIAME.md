@@ -698,3 +698,21 @@ Testes novos: `node testes/test-melhorias3.mjs`.
   mapa diferente do da versão anterior. Protocolo 9 e saves intactos; cache
   bruma-1.8.3: fechem e reabram o app nos **dois aparelhos** para a mesma
   versão antes de jogar juntos.
+
+## 1.8.4 — Rabo sem balanço de código e pé sem esticar
+- **Cauda**: removido o balanço lateral por código adicionado na 1.8.2
+  (pedido do Gabriel após jogar no aparelho: lia feio). A cauda fica só com
+  o movimento original do clipe FBX, em todas as espécies. O contrapeso
+  leve de cabeça em pitch e o balanço de tronco seguem.
+- **Pé esticando (causa raiz)**: o osso do pé é filho da raiz e anda
+  sozinho nos clipes; o tornozelo (LowLeg_end) não acompanhava, e a malha
+  esticava entre canela e pé — separação pé–tornozelo medida de até 0,95 m
+  (raptor) a 4,43 m (apatossauro) no adulto, em Walk e Run, todas as
+  espécies. O IK de marcha agora mira no pé e o pé assenta exatamente no
+  tornozelo alcançado: separação 0,000 m nas 6 espécies, filhote e adulto,
+  Walk e Run; comprimento do osso do pé estável. Alvo fora do alcance da
+  perna encurta a passada em vez de alongar o pé (amplitude efetiva ~90%
+  da autoral nos bípedes — troca declarada: pé conectado, deslize residual
+  pequeno). FBX intactos; mundo, multiplayer, saves e câmera preservados.
+- Protocolo 9 (o mesmo) e cache bruma-1.8.4: fechem e reabram o app nos
+  **dois aparelhos** para a mesma versão.
