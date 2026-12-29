@@ -1,6 +1,6 @@
 // Mistérios (1.11.0): descoberta uma vez só, recompensa, modos de chegada
 // (pé/voo rasante/nado/mergulho/caverna), lua cheia, save antigo, snapshot
-// do anfitrião e preservação em ovo/morte. Protocolo continua 11.
+// do anfitrião e preservação em ovo/morte. Protocolo continua 12.
 import a from 'node:assert/strict';
 import {createWorld,SEED} from '../js/world.js';
 import {MYSTERIES,MYS_TOTAL,fillMysteries,mysCount,mysNear,mysRadius,
@@ -97,8 +97,8 @@ ok('cada mistério fica num lugar visitável do modo dele');
  a.equal(mysCount(W.p[0]),1,'sim completa save antigo e descobre');
  const salvo=JSON.parse(JSON.stringify(W));
  a.equal(salvo.p[0].mys.found[0],'circulo','descoberta sobrevive ao save');
- a.equal(VERSION,11,'protocolo continua 11');
- ok('save antigo abre, descoberta persiste, protocolo 11')}
+ a.equal(VERSION,12,'protocolo continua 12');
+ ok('save antigo abre, descoberta persiste, protocolo 12')}
 
 // multiplayer: descoberta do convidado é do anfitrião e viaja no snapshot
 {const W=newW(world,0);W.p[1]=P(8);
@@ -111,7 +111,7 @@ ok('cada mistério fica num lugar visitável do modo dele');
  const snap=JSON.parse(JSON.stringify(host.snapshot()));
  a.equal(snap.w.p[1].mys.found[0],'arco','snapshot leva a descoberta');
  a(JSON.stringify(snap).length<14000,'snapshot segue enxuto: '+JSON.stringify(snap).length);
- ok('multiplayer: host decide, snapshot leva, protocolo 11')}
+ ok('multiplayer: host decide, snapshot leva, protocolo 12')}
 
 // diário: pista do próximo não descoberto; completo some a pista
 {const W=newW(world,0),p=W.p[0];

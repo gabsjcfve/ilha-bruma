@@ -13,11 +13,11 @@ const damp=(c,t,l,dt)=>c+(t-c)*(1-Math.exp(-l*Math.max(0,dt)));
 export function solidTop(o){
  const s=o.s||1;
  switch(o.kind){
-  case 'ancient':return 21*s;case 'tall':return 14*s;case 'tall2':return 13*s;
-  case 'araucaria':return 13*s;case 'palm':return 9.5*s;case 'swamp':return 10.5*s;
-  case 'dead':return 9*s;case 'small':return 5.5*s;case 'cycad':return 2.6*s;
-  case 'fallen':return 1.6*s;case 'spire':return 7*s;case 'rock':return 3.4*s;
-  case 'rock2':return 2.2*s;case 'bones':return 2.4*s;case 'nest':return 1*s;
+  case 'ancient':return 24*s;case 'tall':return 22*s;case 'tall2':return 18*s;
+  case 'araucaria':return 15*s;case 'palm':return 11*s;case 'swamp':return 12*s;
+  case 'dead':return 10*s;case 'small':return 6.4*s;case 'cycad':return 3*s;
+  case 'fallen':return 1.6*s;case 'spire':return 8*s;case 'rock':return 3.4*s;
+  case 'rock2':return 2.2*s;case 'bones':return 3.5*s;case 'nest':return 1*s; // etapa2: topo real da copa
   default:return 6*s}}
 export const surfaceAt=(world,x,z)=>{const h=world.H(x,z),l=world.level(x,z);
  return l>-50?Math.max(h,l):h};
@@ -80,7 +80,7 @@ export function stepFly(e,world,dt,{vert=0,forward=0,stamina=100}={}){
  if(e.y<=surf+FLY.clear){
   const slope=world.slope?world.slope(e.x,e.z):0;
   const water=world.level(e.x,e.z)>-50&&world.depth(e.x,e.z)>.25;
-  if(vert<0||e.vy<-2.2){
+  if(vert<0||e.vy<-2.2||(vert==0&&forward<.15)){ // etapa2: stall pousa, nao flutua raspando
    if(water||slope<1.15){e.y=surf;e.vy=0;e.air=0;ev.landed=1;ev.water=water?1:0;return ev}
    e.y=surf+FLY.clear;e.vy=Math.max(e.vy,0);ev.steep=1;return ev}
   // raspando: acompanha o relevo sem atravessar nem prender
@@ -102,7 +102,7 @@ export function stepSwim(e,world,dt,{vert=0}={}){
  if(headUnder)e.br=clamp(e.br-SWIM.breathDrain*dt,0,100);
  else e.br=clamp(e.br+SWIM.breathGain*dt,0,100);
  if(e.br<=0&&headUnder){target=Math.max(target,3.6);ev.breathUp=1}
- if(e.y>top+.02){ // salto fora da agua: gravidade traz de volta
+ if(e.y>top+.02||e.vy>2.5){ // etapa2: salto da superficie sai da agua; gravidade traz de volta
   e.vy-=13*dt;e.y+=e.vy*dt;
   if(e.y<=top){e.y=top;e.vy=Math.min(e.vy,0);ev.splash=1}
  }else{

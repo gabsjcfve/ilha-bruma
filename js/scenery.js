@@ -200,7 +200,8 @@ for(let b=0;b<=n;b++)for(let a=0;a<=n;a++)push(ci*CH+a*step,cj*CH+b*step);
 for(let b=0;b<n;b++)for(let a=0;a<n;a++){const k=b*(n+1)+a;I.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2)}
 // saias: escondem frestas entre níveis de detalhe
 const edge=[];for(let a=0;a<n;a++)edge.push([a,0],[a+1,0]);for(let a=0;a<n;a++)edge.push([n,a],[n,a+1]);for(let a=n;a>0;a--)edge.push([a,n],[a-1,n]);for(let a=n;a>0;a--)edge.push([0,a],[0,a-1]);
-for(let e=0;e<edge.length;e+=2){const[a,b]=edge[e],[c,d]=edge[e+1],t0=b*(n+1)+a,t1=d*(n+1)+c,l0=push(ci*CH+a*step,cj*CH+b*step,step*3),l1=push(ci*CH+c*step,cj*CH+d*step,step*3);I.push(t0,t1,l0,t1,l1,l0)}
+for(let e=0;e<edge.length;e+=2){const[a,b]=edge[e],[c,d]=edge[e+1],t0=b*(n+1)+a,t1=d*(n+1)+c,l0=push(ci*CH+a*step,cj*CH+b*step,Math.max(step*3,28)),l1=push(ci*CH+c*step,cj*CH+d*step,Math.max(step*3,28));I.push // etapa2: saia cobre fresta de penhasco
+(t0,t1,l0,t1,l1,l0)}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(Nn,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));
 g.setAttribute('aSurf',new T.Float32BufferAttribute(Sf,4));
 g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeBoundingSphere();return g}

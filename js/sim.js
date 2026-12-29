@@ -10,7 +10,8 @@ import {stepFish,wildFishing} from './fish.js';
 import {stepMysteries} from './mysteries.js';
 import {ensureMotion,flyStamina,SWIM} from './motion.js';
 // protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
-export const VERSION=11,LIMIT=920;
+// etapa2: solidos/colisao mudaram, os dois aparelhos na mesma versao
+export const VERSION=12,LIMIT=920;
 // 2.0: ciclo completo de 90 min reais — dia (nascer .25 → pôr .75) dura
 // 60 min e a noite 30 min. W.time continua sendo a fase visual 0..1
 // (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol) p/ céu/IA/save não

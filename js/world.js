@@ -317,8 +317,11 @@ let pick=hash(i,j,seed+24)*t[1].reduce((s,e)=>s+e[1],0),kind=t[1][0][0];for(cons
 // agua rasa, mas arbusto pequeno e tronco caido nao ficam afogados
 const wetMax=kind=='swamp'||kind=='dead'?.55:kind=='fallen'?.35:kind=='small'?.15:-.2;
 if(wet>wetMax)continue;
-if(slope(x,z)>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
-let s=.7+hash(i,j,seed+25)*.65;if(b=='fernwood'&&(kind=='cycad'||kind=='tall2'))s*=2.1; // samambaias gigantes
+const sl=slope(x,z);if(sl>1.6)continue; // etapa2: pedra/espigao em parede flutuava
+if(sl>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
+let s=.7+hash(i,j,seed+25)*.65;if(b=='fernwood'&&(kind=='cycad'||kind=='tall2')){s*=2.1; // samambaias gigantes
+// etapa2: gigante pos-escala nao nasce com penhasco dentro do raio
+if(slope(x+4,z)>1.2||slope(x-4,z)>1.2||slope(x,z+4)>1.2||slope(x,z-4)>1.2)continue}
 add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s,b})}
 // pontos únicos: Árvore Anciã, pedras na margem da cachoeira e paredes das cavernas
 add({x:-200,z:60,kind:'ancient',s:2.1,rot:1,tint:.5,r:BASE.ancient*2.1,b:'clearing'});
@@ -350,7 +353,8 @@ for(let i=0;i<9;i++){const x=-190+hash(i,1,seed+80)*110,z=740+hash(i,2,seed+80)*
 if(depth(x,z)<.15)add({x,z,kind:'bones',s:1.4+hash(i,3,seed+80)*1.6,rot:hash(i,4,seed+80)*6.283,tint:.25,r:3,b:biome(x,z),prop:true,landmark:i<3},props)}
 add({x:70,z:-792,kind:'nest',s:1.6,rot:1,tint:.5,r:1.8,b:biome(70,-792),prop:true,landmark:true},props);
 add({x:190,z:-748,kind:'nest',s:1.4,rot:3,tint:.4,r:1.6,b:biome(190,-748),prop:true},props);
-add({x:668,z:588,kind:'ancient',s:2.4,rot:.6,tint:.45,r:BASE.ancient*2.4,b:'fernwood'});
+// etapa2: ancia fora do canal do Rio do Planalto (bloqueava o nadador)
+add({x:657,z:594,kind:'ancient',s:2.4,rot:.6,tint:.45,r:BASE.ancient*2.4,b:'fernwood'});
 add({x:-612,z:-402,kind:'spire',s:2.2,rot:1.2,tint:.3,r:4.4,b:'mountain'});
 // pilares do Arco de Pedra colidem (o desenho é do scenery, fora da trilha)
 add({x:7,z:-34,kind:'lmrock',s:1,rot:0,tint:0,r:1.3,b:'river',prop:true,hidden:true},props);

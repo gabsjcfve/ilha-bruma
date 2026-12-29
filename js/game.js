@@ -29,7 +29,7 @@ import {jumpDuration} from './pose.js';
 import {stepSurface,stepBurst,motionFactor,fovFor,volcanoK} from './palette.js';
 import {createFishRender,playerCatch,nearestFish,fishHint,fishInRange,FISH_EATERS} from './fish.js';
 import {createMysteryRender,MYS_TOTAL,nextClue,mysCount} from './mysteries.js';
-const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;window.__brumaBoot?.(60,'Motor do jogo carregado');
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
 // cena
@@ -158,7 +158,10 @@ if((perf.ui=(perf.ui||0)+ms)>500){perf.ui=0;const left=Math.max(0,PERF_MIN*60-s|
 $('perf').onclick=stopPerf;
 $('perf-close').onclick=()=>$('perf-report').hidden=true;
 $('perf-copy').onclick=()=>(navigator.share&&touchUI?navigator.share({text:perfText}):navigator.clipboard.writeText(perfText).then(()=>{$('perf-copy').textContent='Copiado'})).catch(()=>{});
-for(const b of document.querySelectorAll('[data-a]'))b.onpointerdown=()=>act(b.dataset.a);
+for(const b of document.querySelectorAll('[data-a]')){let rep;
+b.onpointerdown=()=>{act(b.dataset.a);
+if(b.dataset.a=='atk'||b.dataset.a=='use'){clearInterval(rep);rep=setInterval(()=>act(b.dataset.a),850)}};
+const stop=()=>clearInterval(rep);b.onpointerup=b.onpointerleave=b.onpointercancel=stop}
 // Subir/Descer: segurar (toque ou mouse), sem confundir com joystick/camera
 for(const[a,v]of[['up',1],['down',-1]]){const b=document.querySelector(`[data-a=${a}]`);
 const on2=e=>{e.preventDefault();vertHold=v;b.classList.add('on');au?.resume()};
@@ -199,25 +202,30 @@ $('q').onchange=()=>setQuality($('q').value);setQuality(quality);initUI(()=>qual
 // menu: preview 3D da espécie (só no menu; para ao jogar) com fallback elegante
 const preview=createPreview($('preview'),st=>{const m=$('preview-msg');
 m.textContent=st=='ok'?'':st=='erro'?'Prévia 3D indisponível neste aparelho — a escolha continua valendo.':'Carregando dinossauro…'});
-initSpeciesMenu(k=>preview.show(k));preview.show(+$('sp').value||0);
-let pace=0;
+initSpeciesMenu(k=>preview.show(k));preview.show(+$('sp').value||0);window.__brumaBoot?.(100,'Pronto');
+let pace=0,runLatch=1,turnErr=0;
 function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;if(!host)mine.jump=Math.max(0,(mine.jump||0)-dt);
 ensureMotion(p,world,modeOf(p.k));
 ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
-let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
+let x=ax+(keys.KeyD|0)-(keys.KeyA|0)+(keys.ArrowRight|0)-(keys.ArrowLeft|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0)+(keys.ArrowDown|0)-(keys.ArrowUp|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;
+// etapa2: histerese da corrida (reengata so com folego >15, sem oscilar)
+if(!canRun(sr))runLatch=0;else if(sr.e>15)runLatch=1;p.run=(run||keys.ShiftLeft||keys.ShiftRight)&&l>.1&&canRun(sr)&&(runLatch||sr.e>15);
 const going=l>.1&&sr.h>0&&!paused;
 // entrada vertical: botoes Subir/Descer segurados ou Espaco/X
 const vert=paused||sr.h<=0?0:vertHold||(keys.Space?1:0)||(keys.KeyX?-1:0);
 p.vert=vert;
 // curva suave (bicho grande e voo em velocidade viram mais devagar)
 if(going){const want=Math.atan2(-x,-y)+yaw;
-const turnRate=moveProfile(p.k,sr.g).turn*(SP[p.k].fly&&!p.air?.8:1);
-p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*turnRate));p.rest=0}
+const mp0=moveProfile(p.k,sr.g),turnRate=mp0.turn*(SP[p.k].fly&&!p.air?.8:1);
+const diff=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r));turnErr=Math.abs(diff);
+// etapa2: teto angular por massa (gigante nao gira instantaneo)
+const cap=(2.8-1.6*mp0.mass)*dt;
+p.r+=Math.max(-cap,Math.min(cap,diff*(1-Math.exp(-dt*turnRate))));p.rest=0}else turnErr=0
 // velocidades por modo: voo cruzeiro/impulso, pousado devagar, nado fundo
 const dep=world.depth(p.x,p.z);
 const modeK=SP[p.k].fly?(p.air?(p.run?2.15:1.45):.55):SP[p.k].swim?(dep>.4?(p.run?1.55:1.18):.8):1-Math.min(.45,dep*.3);
-const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK:0;
-{const mp=moveProfile(p.k,sr.g);pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?mp.accel*1.6:mp.brake*1.8)))}
+const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK*Math.max(.35,Math.cos(turnErr)):0; // etapa2: freia na curva, como a IA
+{const mp=moveProfile(p.k,sr.g);pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?mp.accel*.75:mp.brake*.75)))} // etapa2: inercia de verdade por massa
 if(sr.h<=0||paused||(!going&&pace<.4&&!p.air))pace=0;
 if(pace>0){const nx=p.x+Math.sin(p.r)*pace*dt,nz=p.z+Math.cos(p.r)*pace*dt;
 if(SP[p.k].fly&&p.air){const[fx,fz,hit]=flyCollide(p,world,nx,nz,1.1);p.x=fx;p.z=fz;
@@ -254,7 +262,7 @@ const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
 // foco suavizado com leve antecipação do movimento (não treme, não atrasa)
 if(!focus||focus.distanceTo(m.position)>10){focus=m.position.clone();prevPos=m.position.clone();rig.dist=desired}
 const vx=dt>0?(m.position.x-prevPos.x)/dt:0,vz=dt>0?(m.position.z-prevPos.z)/dt:0;prevPos.copy(m.position);
-const vl=Math.hypot(vx,vz)||1,lead=Math.min(1.6,vl*.22);
+const vl=Math.hypot(vx,vz)||1,lead=Math.min(1.6,desired*.18,vl*.22);
 const tx=m.position.x+vx/vl*lead,tz=m.position.z+vz/vl*lead;
 const k=1-Math.exp(-dt*9);focus.x+=(tx-focus.x)*k;focus.z+=(tz-focus.z)*k;focus.y+=(m.position.y-focus.y)*k;
 const px=focus.x,pz=focus.z,base=focus.y+eye;

@@ -54,6 +54,7 @@ button,input,select{font:inherit}
     <label>Gráficos <select id="q" aria-label="Gráficos"><option value="low">Baixo</option><option value="med">Médio</option><option value="high">Alto</option></select></label>
     <label>Bichos <select id="fauna" aria-label="Bichos no solo"><option value="0">Normal</option><option value="1">Muitos</option></select></label>
    </div>
+   <div id="boot" role="status"><div id="boot-bar"><i></i></div><p id="boot-txt">Carregando a ilha… 15%</p><button id="boot-retry" hidden>Tentar de novo</button></div>
    <p id="msg" role="status"></p>
    <p class="hint">iPhone: Compartilhar → Adicionar à Tela de Início.</p>
   </section>
@@ -63,4 +64,21 @@ button,input,select{font:inherit}
 <button id="egg" type="button" hidden>Pôr um ovo</button><button id="perf" type="button" hidden></button>
 <div id="perf-report" hidden><h2>Desempenho</h2><pre id="perf-text"></pre><div><button id="perf-copy" type="button">Copiar ou enviar</button><button id="perf-close" type="button">Fechar</button></div></div>
 <canvas id="map"></canvas><div id="cfg"></div><div id="joy"><div id="knob"></div></div><div id="bt"><div id="bt-sec" hidden><button data-a="call" aria-label="Chamar" title="Chamar">Chamar</button><button data-a="faro" aria-label="Faro" title="Faro">Faro</button><button data-a="rest" aria-label="Descansar" title="Descansar">Descansar</button><button data-a="cam" aria-label="Alternar primeira pessoa" title="1ª pessoa (V)">1ª pessoa</button><button data-a="ctr" aria-label="Recentralizar câmera" title="Recentralizar câmera">Centro</button><button data-a="share" aria-label="Convidar" title="Convidar">Convidar</button><button data-a="sair" aria-label="Sair" title="Sair">Sair</button></div><button id="bt-more" type="button" aria-expanded="false" aria-label="Mais ações" title="Mais ações">Mais</button><button data-a="use" aria-label="Comer ou beber" title="Comer/Beber">Comer/Beber</button><button data-a="run" aria-label="Correr" title="Correr">Correr</button><button data-a="jump" aria-label="Pular" title="Pular">Pular</button><button data-a="up" aria-label="Subir" title="Subir (segurar)">Subir</button><button data-a="down" aria-label="Descer" title="Descer (segurar)">Descer</button><button data-a="atk" aria-label="Atacar" title="Atacar">Atacar</button><button data-a="map" aria-label="Mapa" title="Mapa">Mapa</button><button data-a="cfg" aria-label="Ajustes" title="Ajustes">Ajustes</button></div></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script><script type="module" src="js/game.js"></script></html>
+<script>
+// etapa2: progresso real do carregamento + erro com nova tentativa (sem tela preta)
+(function(){var pct=15,done=false;
+window.__brumaBoot=function(p,txt){pct=Math.max(pct,p);var b=document.getElementById('boot');if(!b)return;
+b.querySelector('i').style.width=pct+'%';
+document.getElementById('boot-txt').textContent=(txt||'Carregando a ilha…')+' '+pct+'%';
+if(pct>=100){done=true;setTimeout(function(){b.hidden=true},400)}};
+window.addEventListener('error',function(e){if(done)return;
+var b=document.getElementById('boot');if(!b)return;b.hidden=false;
+document.getElementById('boot-txt').textContent='Não consegui carregar o jogo ('+(e.message||'erro de rede')+'). Confira a internet e tente de novo.';
+document.getElementById('boot-retry').hidden=false},true);
+setTimeout(function(){if(done)return;var r=document.getElementById('boot-retry');
+document.getElementById('boot-txt').textContent='O carregamento está demorando ('+pct+'%). Se travar aqui, tente de novo.';
+r.hidden=false},15000);
+document.getElementById('boot-retry').onclick=function(){location.reload()};
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onload="window.__brumaBoot&&__brumaBoot(35,'Rede carregada')"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script><script type="module" src="js/game.js"></script></html>

@@ -7,9 +7,10 @@ import {line} from './ai.js';
 const dist=(a,p)=>Math.hypot(a.x-p.x,a.z-p.z),off=(a,p,dir)=>1-Math.cos(Math.atan2(a.x-p.x,a.z-p.z)-dir);
 export function pickTarget(W,p,last,now,{yaw,clear}={}){
 const l=last&&W.a[last.i];
-if(l&&now-last.at<(l.h>0?6:3)&&dist(l,p)<40)return last.i;
+if(l&&now-last.at<(l.h>0?6:3)&&dist(l,p)<40&&!(Number.isFinite(l.y)&&Number.isFinite(p.y)&&Math.abs(l.y-p.y)>12))return last.i;
 let best=-1,score=1e9;W.a.forEach((a,i)=>{if(a.h<=0)return;const d=dist(a,p);
 if(d>hitRange(p,a)+3||off(a,p,p.r)>.7)return; // barra aparece 3 m antes do alcance
+if(Number.isFinite(a.y)&&Number.isFinite(p.y)&&Math.abs(a.y-p.y)>Math.min(3.5,reach(p)*.5)+3)return; // etapa2: sem barra p/ quem voa alto
 const q=d+off(a,p,p.r)*6+(yaw===undefined?0:off(a,p,yaw)*3);
 if(q<score&&(!clear||clear(p,a))){best=i;score=q}});return best}
 // golpe que pega vários: mantém o alvo atual; senão o mais centrado

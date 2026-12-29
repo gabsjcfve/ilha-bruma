@@ -8,7 +8,7 @@ export const damp=(cur,target,lambda,dt)=>cur+(target-cur)*(1-Math.exp(-lambda*M
 export const angleDiff=(a,b)=>{let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d};
 export const angleDamp=(cur,target,lambda,dt)=>cur+angleDiff(cur,target)*(1-Math.exp(-lambda*Math.max(0,dt)));
 // Zoom multiplicativo; limites um pouco maiores para animais grandes.
-export const zoomLimits=len=>[.42,len>8?3:2.6]; // 1.10.0: zoom mais aberto p/ voo/mapa
+export const zoomLimits=len=>[.42,len>8?2.2:2.6]; // etapa2: gigante nao afasta a 150m // 1.10.0: zoom mais aberto p/ voo/mapa
 export const clampZoom=(z,len)=>{const[a,b]=zoomLimits(len);return clamp(z,a,b)};
 // Distância desejada: proporcional ao comprimento atual (espécie × crescimento),
 // mais perto em tela larga (enquadramento), limitada em caverna.
@@ -19,7 +19,7 @@ export function desiredDistance({len,growth=1,dist=1,zoom=1,aspect=1,cave=false}
  const L=len*growth;let d=(1.05+L*1.02)*dist*zoom*(aspect>1?.82:1.05);
  return cave?Math.min(d,7):d;
 }
-export const minDistance=(len,growth=1)=>Math.min(2.6,1.4+len*growth*.45);
+export const minDistance=(len,growth=1)=>Math.min(6,1.4+len*growth*.45); // etapa2: camera nao entra no corpo gigante
 // Altura do ponto de mira (olhos/dorso) e deslocamento lateral de ombro.
 // tarefa 2: mira um pouco mais alta — câmera sobe junto e o dinossauro
 // se recorta contra o chão (não contra a mata), contorno mais legível
