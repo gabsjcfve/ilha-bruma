@@ -45,6 +45,24 @@ export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','
 export function waterY(WL,n,i,j,s){if(WL[j*n+i]>-50)return WL[j*n+i];let y=1e9;
 for(let b=-s;b<=s;b+=s)for(let a=-s;a<=s;a+=s){const x=i+a,z=j+b;if(x>=0&&z>=0&&x<n&&z<n&&WL[z*n+x]>-50)y=Math.min(y,WL[z*n+x])}
 return y<1e9?y:-99}
+// quads da lamina d'agua num bloco (i0,j0,sz celulas): bloco de 4 m fundo
+// (>0,4 m nos 9 pontos) e de nivel uniforme vira 1 quad; a faixa de margem
+// vira subquads de 2 m, a mesma grade do terreno. Quad de 4 m na margem
+// interpolava a profundidade por cima do barranco entre os vertices e
+// desenhava placa de agua sobre a terra (bug visto no aparelho, 1.8.4);
+// a 2 m a profundidade interpolada e o terreno sao os mesmos triangulos,
+// entao a borda cai exatamente onde o terreno cruza o nivel.
+export function waterQuads(H0,WL,i0,j0,sz){const out=[];
+const emit=(i,j,s)=>{const ks=[j*N+i,j*N+i+s,(j+s)*N+i,(j+s)*N+i+s];let top=-99;
+for(const k of ks)if(WL[k]>-50)top=Math.max(top,WL[k]);
+if(top<-50||ks.every(k=>H0[k]>top))return;out.push([i,j,s])};
+for(let j=j0;j<j0+sz;j+=2)for(let i=i0;i<i0+sz;i+=2){
+let deep=true,lv=null;
+for(let b=0;b<=2&&deep;b++)for(let a=0;a<=2;a++){const k=(j+b)*N+i+a;
+if(WL[k]<=-50||WL[k]-H0[k]<=.4){deep=false;break}
+if(lv===null)lv=WL[k];else if(Math.abs(WL[k]-lv)>.01){deep=false;break}}
+if(deep)emit(i,j,2);else{emit(i,j,1);emit(i+1,j,1);emit(i,j+1,1);emit(i+1,j+1,1)}}
+return out}
 // base de um sólido em encosta: afunda até o lado mais baixo (com limite, para
 // pedra pequena não sumir e virar colisão invisível)
 export function groundY(H,o){const r=Math.max(o.r,.5),c=H(o.x,o.z),max=o.kind=='spire'||o.kind=='ancient'?4:1.4;

@@ -716,3 +716,26 @@ Testes novos: `node testes/test-melhorias3.mjs`.
   pequeno). FBX intactos; mundo, multiplayer, saves e câmera preservados.
 - Protocolo 9 (o mesmo) e cache bruma-1.8.4: fechem e reabram o app nos
   **dois aparelhos** para a mesma versão.
+
+## 1.8.5 — Água sem placa fora do rio
+- **Placas de água sobre a margem (bug visto no aparelho)**: a lâmina era
+  desenhada em quads de 4 m com a profundidade interpolada entre os
+  vértices; onde o barranco entre eles subia acima do nível, a interpolação
+  passava por cima e desenhava retângulo de água sobre terra e grama, com
+  a borda em degraus quadrados. Medido na seed 20261: ≈1.300 m² de água
+  desenhada sobre terreno acima do nível (≈190 m² com alfa cheio e terreno
+  >0,25 m acima do plano).
+- **Correção só de renderização** (`waterQuads` em `js/world.js`, uso em
+  `js/scenery.js`): a faixa de margem usa subquads de 2 m — a mesma grade
+  e os mesmos triângulos do terreno, então a borda cai exatamente onde o
+  terreno cruza o nível; o miolo fundo (>0,4 m) e de nível uniforme segue
+  em quad de 4 m. Depois: **0 m²** fora nas seeds 20261, 777 e 424242
+  (verificação nova em `testes/test-agua.mjs`). Mapa, seed, protocolo e
+  saves intactos; animações da 1.8.4 preservadas. O brilho do sol na
+  água também deixou de acender a célula inteira (lia como placa
+  retangular clara boiando) e virou ponto redondo.
+- **Custo**: quads de água +17% no mapa inteiro (83.344 → 97.856), draw
+  calls iguais (1 por bloco); nos pontos de captura do Médio, triângulos
+  da cena +≈7–9 mil (≈+7%). Baixo/Médio/Alto sem mudança de perfil.
+- Protocolo 9 (o mesmo) e cache bruma-1.8.5: fechem e reabram o app nos
+  **dois aparelhos** para a mesma versão.
