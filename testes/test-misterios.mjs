@@ -97,8 +97,8 @@ ok('cada mistério fica num lugar visitável do modo dele');
  a.equal(mysCount(W.p[0]),1,'sim completa save antigo e descobre');
  const salvo=JSON.parse(JSON.stringify(W));
  a.equal(salvo.p[0].mys.found[0],'circulo','descoberta sobrevive ao save');
- a.equal(VERSION,12,'protocolo continua 12');
- ok('save antigo abre, descoberta persiste, protocolo 12')}
+ a.equal(VERSION,13,'protocolo 13 (etapa6)');
+ ok('save antigo abre, descoberta persiste, protocolo 13')}
 
 // multiplayer: descoberta do convidado é do anfitrião e viaja no snapshot
 {const W=newW(world,0);W.p[1]=P(8);
@@ -111,7 +111,7 @@ ok('cada mistério fica num lugar visitável do modo dele');
  const snap=JSON.parse(JSON.stringify(host.snapshot()));
  a.equal(snap.w.p[1].mys.found[0],'arco','snapshot leva a descoberta');
  a(JSON.stringify(snap).length<14000,'snapshot segue enxuto: '+JSON.stringify(snap).length);
- ok('multiplayer: host decide, snapshot leva, protocolo 12')}
+ ok('multiplayer: host decide, snapshot leva, protocolo 13')}
 
 // diário: pista do próximo não descoberto; completo some a pista
 {const W=newW(world,0),p=W.p[0];

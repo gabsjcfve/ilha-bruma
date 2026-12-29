@@ -46,6 +46,6 @@ assert.ok(v.W.ev&&v.W.fish&&v.W.p[0].e>=0);
 const st={[SOLO]:JSON.stringify(old)};assert.equal(loadSolo(st).W.p[0].g,64);
 ok('save antigo abre com padroes e progresso intacto')}
 // protocolo e camera
-assert.equal(VERSION,12);assert.ok(minDistance(20,1)>2.6);assert.equal(zoomLimits(20)[1],2.2);
-assert.ok(solidTop({kind:'tall',s:1})>=20);ok('protocolo 12, camera e copa coerentes');
+assert.equal(VERSION,13);assert.ok(minDistance(20,1)>2.6);assert.equal(zoomLimits(20)[1],2.2);
+assert.ok(solidTop({kind:'tall',s:1})>=20);ok('protocolo 13, camera e copa coerentes');
 console.log('ETAPA2 OK',n,'verificacoes');

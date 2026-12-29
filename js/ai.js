@@ -1,7 +1,8 @@
 // IA do ecossistema (Etapa E), sem DOM. Só o anfitrião executa.
 import {SP,reach,modeOf} from './rules.js';
 import {jumpDuration} from './pose.js';
-import {wound,meatOf,power} from './survival.js';
+import {wound,meatOf,power,stage} from './survival.js';
+import {stageScale,stageResist} from './growth.js';
 import {spot,waterSpot,SWIM_MIN} from './world.js';
 import {ensureMotion,stepFly,stepSwim,flyCollide,surfaceAt,swimBand} from './motion.js';
 import {SpatialGrid,decideEvery} from './graphics.js';
@@ -14,7 +15,7 @@ T({terr:18,charge:1.3,power:22,run:7}),T({meat:1,pred:1,terr:30,patrol:90,sight:
 T({meat:1,pred:1,terr:26,patrol:70,sight:48,smell:120,power:32,walk:2.4,run:8.5,give:10}), // espinossauro: rios/pântano
 T({meat:1,pred:1,sight:60,hear:50,smell:70,power:9,walk:4,run:11,give:8}), // pterodáctilo: céu/praia
 T({meat:1,pred:1,terr:20,sight:36,smell:80,power:20,walk:3,run:8,give:10})]; // plesiossauro: lagos/rios fundos
-export const size=e=>SP[e.k].len*(e.g===undefined?(e.sc||1):.42+e.g*.0062);
+export const size=e=>SP[e.k].len*(e.g===undefined?(e.sc||1):stageScale(e.g));
 // etapa5: filhote selvagem nas especies de manada/bando. A escala deriva
 // do indice+especie (mesma conta nos dois aparelhos, sem campo novo na
 // rede: protocolo continua 12); o save guarda sc e save antigo = adulto.
@@ -52,7 +53,10 @@ const range=TRAITS[a.k].sight*(night?(W.ev?.k=='luacheia'?.8:.55):1)*(1-.5*(W.fo
 return d<range&&(d<6||Math.cos(angle(a,t)-a.r)>-.2)&&line(world,a,t)}
 export const hears=(a,t)=>dist(a,t)<TRAITS[a.k].hear*(t.loud>0?1.6:t.run?.7:t.moving?.25:t.act>0&&t.kind=='atk'?.8:.1);
 export const viable=(a,t,pack=0)=>t.k!==a.k&&size(t)<=size(a)*(pack?1.7:1.2);
-export function hit(a,t,rnd){const dmg=TRAITS[a.k].power*(a.alfa?1.5:1)*Math.max(.2,Math.min(1.3,size(a)/size(t)));
+export function hit(a,t,rnd){let dmg=TRAITS[a.k].power*(a.alfa?1.5:1)*Math.max(.2,Math.min(1.3,size(a)/size(t)));
+// etapa6: resistencia do estagio, escudo do apato e filhote protegido
+// junto do companheiro (multiplayer jogavel p/ quem acabou de nascer)
+if(t.g!==undefined)dmg*=stageResist(t.g)*((t.shieldT||0)>0?.5:1)*(t.buddy&&stage(t.g)==0?.6:1);
 a.act=1.2;a.kind='atk';a.ac++;t.h=Math.max(0,t.h-dmg);t.hurt=.4;
 if(t.g===undefined){t.bl=Math.min(60,(t.bl||0)+dmg*.4);if(!t.h)t.age=0}else wound(t,dmg,rnd)}
 // pontos de água doce do mundo, calculados uma vez
@@ -248,6 +252,7 @@ if(a.bl>0){a.h=Math.max(0,a.h-a.bl*.02*dt);a.bl=Math.max(0,a.bl-dt*.5);if(!a.h){
 const dPlayer=players.length?Math.min(...players.map(p=>dist(a,p))):9999,far=dPlayer>260;
 // longe: decide pouco e anda devagar, mas continua vivendo (3 faixas)
 ensureMotion(a,world,modeOf(a.k));
+if(!modeOf(a.k)&&world.H)a.y=world.H(a.x,a.z); // terrestre acompanha o relevo (y nao fica velho do spawn)
 if((a.tk=(a.tk??rnd())-dt)<=0){a.tk=decideEvery(dPlayer);
 decide(W,world,a,live,rnd,grid.query(a.x,a.z,160,cand))}
 // pterodactilo selvagem: voa entre habitats quando nao esta cacando/fugindo

@@ -52,7 +52,7 @@ Object.assign(p,{x:l.x,z:l.z});W.time=.9;sim(W,world,.05,true,()=>.5);a.ok(p.rec
 W.time=.3;sim(W,world,.05,true,()=>.5);a.equal(p.rec.night,1);ok('lugares e noites contam sozinhos')}
 {let W=fresh(0),now=1000;const h=Host({getW:()=>W,join:m=>P(m.k),action:(p,a)=>action(W,p,a,e),maxSpeed:()=>10,now:()=>now}),g=Guest({now:()=>now});
 h.receive({t:'oi',k:0},()=>{});const q=W.p[1],nest=nestsOf(world)[0];Object.assign(q,{x:nest.x,z:nest.z,g:80,qch:1,h:100});
-g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,12);ok('convidado põe o ovo pelo protocolo')}
+g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,13);ok('convidado põe o ovo pelo protocolo')}
 
 {const s=createStats();for(let i=0;i<60*120;i++)s.add(1000/60,1);for(let i=0;i<30*120;i++)s.add(1000/30,.8);
 const r=s.summary();a.ok(r.drop>30&&r.prDrop>15&&r.low1<31);a.match(report(r,{}),/queda forte/);

@@ -30,6 +30,7 @@ import {jumpDuration} from './pose.js';
 import {stepSurface,stepBurst,motionFactor,fovFor,volcanoK} from './palette.js';
 import {createFishRender,playerCatch,nearestFish,fishHint,fishInRange,FISH_EATERS} from './fish.js';
 import {createMysteryRender,MYS_TOTAL,nextClue,mysCount} from './mysteries.js';
+import {stageScale,abilityState,tintOf,STAGE_LOOK} from './growth.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;window.__brumaBoot?.(60,'Motor do jogo carregado');
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -61,15 +62,17 @@ const H=(x,z)=>world.H(x,z);
 const WAYS=['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'];
 const heading=(p,x,z)=>WAYS[((Math.round((Math.atan2(x-p.x,z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(x-p.x,z-p.z))+' m';
 const meState=()=>host?W?.p[0]:W?.p[1];
-const scale=p=>(.42+p.g*.0062);
+const scale=p=>stageScale(p.g); // etapa6: filhote bem menor que adulto
 const action=(p,a)=>{
 // Comer/Beber tambem pesca (1.11.0): peixe ao alcance e sem carcaca por
 // perto; com sede de verdade e agua doce ao alcance, bebe primeiro.
 if(a=='use'&&W&&world&&FISH_EATERS.includes(p.k)&&p.h>0&&(p.ec||0)<=0
  &&!carcass(W,p)&&(p.w>=70||!env_.drink(p))&&fishInRange(W,world,p)){
   if(playerCatch(W,world,p))return}
-const ac=p.ac||0;act_(W,p,a,env_);
-if(a=='atk'&&(p.ac||0)>ac&&W&&world)playerCatch(W,world,p)};
+const ac=p.ac||0,abSeq=p.abSeq||0;act_(W,p,a,env_);
+if(a=='atk'&&(p.ac||0)>ac&&W&&world)playerCatch(W,world,p);
+// etapa6: habilidade de caca (espino/ptero/plesio) tambem fisga na hora
+if(a=='abil'&&(p.abSeq||0)>abSeq&&W&&world&&FISH_EATERS.includes(p.k))playerCatch(W,world,p)};
 // rede
 let net,retry,closed=false,paused=false,guestTp=-1;
 const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
@@ -121,7 +124,12 @@ if(a=='map')return toggleMap();
 if(a=='cam'){cfg.fp=cfg.fp?0:1;rig.fp=!!cfg.fp;store('bruma-cfg',JSON.stringify(cfg));found=rig.fp?'Primeira pessoa: arraste p/ olhar, V volta.':'Terceira pessoa.';foundT=2.5;return}
 if(a=='ctr'){rig.recenter((host?W.p[0]:mine).r);store('bruma-pitch',rig.targetPitch);return}
 if(a=='up'||a=='down')return; // segurar: tratado no pointerdown/up
-{const e=meState()?.e;if(a=='atk'&&on)combat.pressed(e,performance.now()/1000);if(a=='atk'&&e<=10||a=='jump'&&e<=5){found='Sem fôlego: pare de correr um instante.';foundT=2}}if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1;if(SP[mine.k].fly&&!mine.air){mine.air=1;mine.vy=4.6}if(SP[mine.k].swim)mine.vy=4.2}if(net.act(a))send(net.pending())}}
+{const e=meState()?.e;
+if(a=='abil'&&on){const st=abilityState(meState());
+ if(!st.unlocked){found='Habilidade '+st.ab.n+' desbloqueia no Jovem (faltam '+st.falta+'% de crescimento).';foundT=4;return}
+ if(st.cdLeft>0){found=st.ab.n+' recarregando: '+Math.ceil(st.cdLeft)+' s.';foundT=2;return}
+ if(e<st.ab.cost){found='Sem fôlego p/ '+st.ab.n+' (custa '+st.ab.cost+').';foundT=2.5;return}}
+if(a=='atk'&&on)combat.pressed(e,performance.now()/1000);if(a=='atk'&&e<=10||a=='jump'&&e<=5){found='Sem fôlego: pare de correr um instante.';foundT=2}}if(host)action(W.p[0],a);else{if(a=='jump'&&!(mine.jump>0)){mine.jump=jumpDuration(SP[mine.k].len);mine.jc=(mine.jc||0)+1;if(SP[mine.k].fly&&!mine.air){mine.air=1;mine.vy=4.6}if(SP[mine.k].swim)mine.vy=4.2}if(net.act(a))send(net.pending())}}
 // ação sem botão (tutorial, ovo)
 const request=a=>{if(host)action(W.p[0],a);else if(net.act(a))send(net.pending())};
 // --- combate
@@ -196,7 +204,7 @@ const lift=e=>{touch.delete(e.pointerId);store('bruma-pitch',rig.targetPitch)};a
 // não deixa o personagem andando sozinho quando o app vai para o fundo
 addEventListener('blur',()=>{joyEnd();touch.clear();vertHold=0;for(const k in keys)keys[k]=0});
 onkeydown=e=>{keys[e.code]=1;if(e.code=='Space')e.preventDefault();
-const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump',KeyV:'cam',KeyG:'ctr'}[e.code];
+const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'call',KeyM:'map',Space:'jump',KeyV:'cam',KeyG:'ctr',KeyQ:'abil'}[e.code];
 if(a&&on&&!e.repeat)act(a)};onkeyup=e=>keys[e.code]=0;
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
@@ -236,7 +244,8 @@ p.r+=Math.max(-cap,Math.min(cap,diff*(1-Math.exp(-dt*turnRate))));p.rest=0}else 
 // velocidades por modo: voo cruzeiro/impulso, pousado devagar, nado fundo
 const dep=world.depth(p.x,p.z);
 const modeK=SP[p.k].fly?(p.air?(p.run?2.15:1.45):.55):SP[p.k].swim?(dep>.4?(p.run?1.55:1.18):.8):1-Math.min(.45,dep*.3);
-const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK*Math.max(.35,Math.cos(turnErr)):0; // etapa2: freia na curva, como a IA
+const catchUp=(()=>{const o=W.p[1-me];return o&&!o.off&&stage(sr.g)<2&&Math.hypot(o.x-p.x,o.z-p.z)>26?1.18:1})();
+const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK*Math.max(.35,Math.cos(turnErr))*((sr.boostT||0)>0?1.45:1)*catchUp:0; // etapa2: freia na curva, como a IA
 {const mp=moveProfile(p.k,sr.g);pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?mp.accel*.75:mp.brake*.75)))} // etapa2: inercia de verdade por massa
 if(sr.h<=0||paused||(!going&&pace<.4&&!p.air))pace=0;
 if(pace>0){const nx=p.x+Math.sin(p.r)*pace*dt,nz=p.z+Math.cos(p.r)*pace*dt;
@@ -255,7 +264,7 @@ if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.'
 else p.y=H(p.x,p.z);
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,fishSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
+let lastCall=0,focus=null,fishSeen={},abSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 rig.fp=!!cfg.fp;
 if(rig.fp){ // 1a pessoa: olho na cabeca, corpo escondido (loop), olhar livre
@@ -342,7 +351,7 @@ else if(type=='eat')particles.burst(x+fx*SP[k].len*.4,gy+SP[k].len*.1,z+fz*SP[k]
 else if(type=='drink'){if(wet)particles.burst(x+fx*SP[k].len*.4,world.level(x,z),z+fz*SP[k].len*.4,'splash',sc*.7,6)}
 else if(type=='step'||type=='run'){if(!nearCam)return;
 // pisada com peso: especie x crescimento x velocidade (palette)
-const b=stepBurst({len:SP[k].len,growth:.42+(ent.g||0)*.0062,speed:u.v,
+const b=stepBurst({len:SP[k].len,growth:stageScale(ent.g||0),speed:u.v,
 run:type=='run',surface:surf});
 const y=surf=='splash'?world.level(x,z):gy;
 particles.burst(x-fx*sc*.6,y,z-fz*sc*.6,b.type,b.scale,b.count,
@@ -373,6 +382,13 @@ function hud(q,o){const n=v=>Math.round(v);
 for(const a of['up','down'])document.querySelector(`[data-a=${a}]`).style.display=vert2?'':'none';
 const camB=document.querySelector('[data-a=cam]');
 camB.classList.toggle('on',!!cfg.fp);
+{const abB=document.querySelector('[data-a=abil]'),st=abilityState(q);
+ if(abB){const lbl=abB.querySelector('.lbl');
+  const txt=!st.unlocked?'★ '+st.falta+'%':st.cdLeft>0?'★ '+Math.ceil(st.cdLeft)+'s':'★ '+st.ab.n.split(' ')[0];
+  if(lbl&&lbl.textContent!==txt)lbl.textContent=txt;
+  abB.title=st.ab.n+' — '+st.ab.desc+(st.unlocked?' (tecla Q)':' Desbloqueia no Jovem.');
+  abB.classList.toggle('abil-ready',st.ready);
+  abB.classList.toggle('abil-locked',!st.unlocked)}}
 camB.querySelector('.lbl').textContent=cfg.fp?'3ª pessoa':'1ª pessoa';
 const alt=$('alt');let txt='';
 if(SP[q.k].fly&&Number.isFinite(p.y)){const agl=Math.max(0,p.y-surfaceAt(world,p.x,p.z));
@@ -386,9 +402,9 @@ alt.hidden=!txt;if(txt&&alt.textContent!==txt)alt.textContent=txt}
 // etapa5: aviso de territorio (animal encarando e chamando) no aviso
 // unico, abaixo do peixe ao alcance e acima do cardume
 const terrWarn=W.a?.some(a=>a.h>0&&a.s=='Alert'&&a.kind=='call'&&[2,3,4,6,8].includes(a.k)&&Math.hypot(a.x-q.x,a.z-q.z)<48);
-const ptxt=fh&&fh.catchable?'🐟 Peixe ao alcance! Toque em ATACAR para pescar'
+const ptxt=fh&&fh.catchable?(fh.fly?'🐟 Peixe ao alcance! Toque em ATACAR p/ fisgar no rasante':'🐟 Peixe ao alcance! Toque em ATACAR para pescar')
  :terrWarn?'⚠ Território defendido — recue ou prepare-se'
- :fh&&fh.near.dist<26?'🐟 Cardume a '+Math.round(fh.near.dist)+' m — chegue perto até o anel ficar verde':'';
+ :fh&&fh.near.dist<((q.revealT||0)>0?70:26)?(fh.fly&&fh.above>5?'🐟 Cardume abaixo a '+Math.round(fh.near.dist)+' m — desça rasante sobre a água até o anel ficar verde':'🐟 Cardume a '+Math.round(fh.near.dist)+' m — chegue perto até o anel ficar verde'):'';
 const mostraPrompt=!!ptxt&&(!!fh?.catchable||terrWarn||foundT<=0);
 pr.hidden=!mostraPrompt;pr.classList.toggle('ready',!!(fh&&fh.catchable));
 if(mostraPrompt&&pr.textContent!==ptxt)pr.textContent=ptxt;
@@ -416,6 +432,7 @@ const showExtra=aberto;
 $('st').innerHTML=`<div class="st-title">${esc(SP[q.k].n)} · ${age} ${n(q.g)}%</div>`+
 (showExtra?`<div>${prog} · ${comp}</div>`:'')+
 (aberto?`<div>${esc(map.name(biome))} · ${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${esc(WEATHER[W.wx].n)}</div>`:'')+
+(aberto?`<div>★ ${esc(abilityState(q).ab.n)}${abilityState(q).unlocked?' nv.'+abilityState(q).level:' (desbloqueia no Jovem)'} · cor ${esc(tintOf(q).n.toLowerCase())}, ${esc(STAGE_LOOK[stg].nome)}</div>`:'')+
 ((aberto||statusRuim)&&!solo?`<div class="st-status">Sala ${esc(code)} · ${status}</div>`:'')+
 alertas.map(a=>`<div class="st-alert">${esc(a)}</div>`).join('');
 const pct=v=>n(Math.max(0,Math.min(100,v)));
@@ -485,7 +502,7 @@ fishRender?.update(dt,W,threats,p,gfx.base);
 mysteryRender?.update(dt,W,W.p[me]||p,gfx.base);
 // pesca obvia (1.11.0): anel no peixe mais perto, verde = pode morder
 fishHintState=FISH_EATERS.includes(p.k)?fishHint(W,world,p):null;
-if(fishHintState&&fishHintState.near.dist<34){
+if(fishHintState&&fishHintState.near.dist<((W.p[me]?.revealT||0)>0?90:34)){
   const f=fishHintState.catchFish||fishHintState.near;
   const lvl=world.level(f.x,f.z);
   fishRender?.mark(f.x,(lvl>-50?lvl:f.y)+.18,f.z,fishHintState.catchable?2:1);
@@ -500,6 +517,11 @@ if((e.fishN||0)>seen){fishSeen[id]=e.fishN;
 const fx=e.fishX??e.x,fz=e.fishZ??e.z;
 if(Math.hypot(fx-p.x,fz-p.z)<90)particles.burst(fx,world.level(fx,fz)+.1,fz,'splash',1.3,16);
 if(e===W.p[me]){found='Peixe! Fome +'+(e.fishGain||0);foundT=2.5;uiSound('ok');navigator.vibrate?.(30)}}}}
+for(const[id,e]of W.p.map((e,i)=>['p'+i,e]).filter(([,e])=>e)){
+const seenAb=abSeen[id]??(abSeen[id]=e.abSeq||0);
+if((e.abSeq||0)>seenAb){abSeen[id]=e.abSeq;
+particles.burst(e.x,(e.y??H(e.x,e.z))+1.2,e.z,'spark',Math.max(1,SP[e.k].len*.3),36);
+if(e===W.p[me]){found='★ '+abilityState(e).ab.n+'!';foundT=2.5;uiSound('evo');navigator.vibrate?.([40,40,80])}}}
 // cinema item 9: polen na luz + folhas caindo (arvore perto, cache 0,5 s)
 ambT-=dt;if(ambT<=0){ambT=.5;const t=world.nearby(p.x,p.z,20)
 .find(o=>['tall','tall2','ancient','small','palm','araucaria','swamp'].includes(o.kind));

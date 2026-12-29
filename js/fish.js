@@ -1,4 +1,5 @@
-// Peixes comestíveis: cardumes em rios/lagos p/ plesiossauro e espinossauro.
+// Peixes comestíveis: cardumes em rios/lagos/mar p/ plesiossauro,
+// espinossauro e pterodáctilo (etapa6: pesca em mergulho rasante).
 //
 // Sincronização (sem mudar o protocolo 10): o nado é determinístico —
 // posição do peixe é função pura de (seed do mundo, relógio de peixes ft,
@@ -9,7 +10,8 @@
 import {SP,reach} from './rules.js';
 import {LAKES,RIVERS} from './world.js';
 
-export const FISH_EATERS=[6,8];            // espinossauro, plesiossauro
+export const FISH_EATERS=[6,7,8];          // espinossauro, pterodáctilo, plesiossauro
+export const FISH_VERT_FLY=4.6;            // ptero rasante: garra alcança da superfície
 export const FISH_MIN_DEPTH=1.1;           // profundidade mínima do centro do cardume
 export const FISH_ORBIT_DEPTH=.5;          // profundidade mínima na órbita do cardume
 export const FISH_FLEE_R=7;                // peixe foge devagar de quem chega perto
@@ -127,7 +129,8 @@ export function nearestFish(W,world,x,z,maxD=1e9,threats=[]){
 // idem) e cone largo (colado pega em qualquer direcao).
 export function findCatch(W,world,eater,{reach:range,threats}={}){
   if(!FISH_EATERS.includes(eater.k)||eater.h<=0)return null;
-  const st=fillFish(W),maxD=range??reach(eater)+FISH_RANGE_BONUS;
+  const st=fillFish(W),maxD=range??reach(eater)+FISH_RANGE_BONUS+((eater.huntT||0)>0?2.5:0);
+  const vert=eater.k==7?FISH_VERT_FLY:FISH_VERT;
   let best=null,bd=1e9;
   for(const f of fishField(world).fish){if(!fishAlive(W,f.id))continue;
     const s=fishField(world).schools[f.school];
@@ -135,7 +138,7 @@ export function findCatch(W,world,eater,{reach:range,threats}={}){
     const p=fishPos(world,f,st.ft,threats||[eater]),d=Math.hypot(p.x-eater.x,p.z-eater.z);
     if(d>maxD)continue;
     const front=(d<5||Math.cos(Math.atan2(p.x-eater.x,p.z-eater.z)-eater.r)>-.2)
-      &&(!Number.isFinite(eater.y)||Math.abs(p.y-eater.y)<FISH_VERT);
+      &&(!Number.isFinite(eater.y)||Math.abs(p.y-eater.y)<vert);
     if(front&&d<bd){bd=d;best={...p,id:f.id,size:f.size,dist:d,gain:fishGain(f.size)}}}
   return best;
 }
@@ -146,7 +149,9 @@ export function fishHint(W,world,p){
   const near=nearestFish(W,world,p.x,p.z,60,[p]);
   if(!near)return null;
   const c=findCatch(W,world,p);
-  return{near,catchable:!!c,catchFish:c};
+  const lvl=world.level(near.x,near.z);
+  const above=Number.isFinite(p.y)&&lvl>-50?Math.max(0,p.y-lvl):0;
+  return{near,catchable:!!c,catchFish:c,above,fly:p.k==7};
 }
 // captura por ataque: marca o respawn e devolve o ganho.
 export function catchFish(W,world,eater,opts={}){
@@ -163,7 +168,7 @@ export function playerCatch(W,world,p){
   if(W.ev?.k=='lago')c.gain=Math.round(c.gain*1.5);
   p.f=cl(p.f+c.gain/(1+(p.g||0)/150),0,100);
   p.kind='eat';p.act=1;p.ec=Math.max(p.ec||0,1.5);
-  p.fishN=(p.fishN||0)+1;p.fishGain=c.gain;
+  p.fishN=(p.fishN||0)+1;p.fishGain=c.gain;if(p.stats)p.stats.fish=(p.stats.fish||0)+1;
   p.fishX=Math.round(c.x*10)/10;p.fishZ=Math.round(c.z*10)/10;
   return c;
 }
@@ -177,12 +182,14 @@ export function wildFishing(W,world,dt){
     a.fishCd=Math.max(0,(a.fishCd||0)-dt);
     if((a.hu??0)<42||a.fishCd>0)continue;
     if(threats.some(p=>Math.hypot(p.x-a.x,p.z-a.z)<18))continue;
-    // espino pesca da margem/raso; plesio só onde nada (ou bem perto do peixe)
+    // espino pesca da margem/raso; plesio só onde nada; ptero desce
+    // rasante sobre o cardume (a IA de voo mira surf+3 perseguindo)
     const maxD=a.k==6?55:110;
     const f=nearestFish(W,world,a.x,a.z,maxD,[...threats,a]);
     if(!f)continue;
     if(a.k==6&&world.depth(f.x,f.z)>2.4)continue;
     if(a.k==8&&world.depth(a.x,a.z)<.25&&f.dist>25)continue;
+    if(a.k==7&&!a.air&&f.dist>20)continue; // pousado longe nao pesca
     if(f.dist<=reach(a)+2.2){
       const c=catchFish(W,world,a,{reach:reach(a)+1.8,threats:[...threats,a]});
       if(c){a.hu=Math.max(0,a.hu-c.gain*2.4);a.kind='eat';a.act=1;

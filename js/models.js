@@ -8,6 +8,7 @@ import {createPosture,createAnimLayer} from './posture.js';
 import {createGait} from './gait.js';
 import {trackSpeed,syncPhase} from './pose.js';
 import {hash} from './world.js';
+import {STAGE_LOOK,TINTS,stageOf} from './growth.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
 // etapa3: peso dos modelos medido (bytes) e carregamento preguicoso por
 // especie — o FBX so baixa quando a especie aparece (menu/jogador/fauna
@@ -138,7 +139,7 @@ function contactShadow(len){
 export async function prepare(k,len){
 const base=await load(k),f=clone(base),warn=[],bones=[];
 const box=measure(f),size=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3()),mats=[];
-f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null,role:speciesPaint(k,c.name).role});return c});if(o.material.length==1)o.material=o.material[0]}});
+f.traverse(o=>{if(o.material){o.material=[o.material].flat().map(m=>{const c=dressMaterial(m.clone(),k,box);mats.push({m:c,base:c.emissive?c.emissive.clone():null,col:c.color?c.color.clone():null,role:speciesPaint(k,c.name).role});return c});if(o.material.length==1)o.material=o.material[0]}});
 if(!(size.y>0&&Number.isFinite(size.length())))throw Error('geometria vazia ou inválida');
 f.traverse(o=>{if(o.isMesh)o.frustumCulled=false;if(o.isBone)bones.push(o)});
 const head=bones.find(b=>b.name=='Head'),tail=bones.find(b=>b.name=='Tail5');let yaw=0;
@@ -209,7 +210,16 @@ d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
 // depth: m de água no ponto (game.js passa; sem ele, espinossauro usa wet)
-export function animate(o,e,dt,scale,H,wet=0,depth=null){const u=o.userData,dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
+export function animate(o,e,dt,scale,H,wet=0,depth=null){const u=o.userData;
+// etapa6: aparencia por estagio + cor natural do individuo (so desenho;
+// materiais clonados, FBX intacto). Selvagem jovem usa sc, jogador usa g.
+if(u.d){const stg=e.g!==undefined?stageOf(e.g):(e.sc||1)<.8?0:2;
+ const tint=e.g!==undefined?Math.max(0,Math.min(2,e.tint|0)):((o.id%3)+3)%3;
+ const key=stg+'/'+tint;
+ if(u.lookKey!==key){u.lookKey=key;const look=STAGE_LOOK[stg],tn=TINTS[tint];
+  for(const mt of u.d.mats){if(!mt.col||mt.role=='black')continue;
+   mt.m.color.copy(mt.col).offsetHSL(tn.hue,look.sat+tn.sat,look.light+tn.light)}}}
+const dx=e.x-o.position.x,dz=e.z-o.position.z,jump=u.first||Math.hypot(dx,dz)>8;
 // suavização independente da taxa de quadros (30 fps no celular = mesmo gesto)
 const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
