@@ -13,6 +13,7 @@
 import {cfg} from './ui.js';
 import {line} from './ai.js';
 import {strideFactor} from './pose.js';
+import {moodAt} from './palette.js'; // etapa 4: abrigo de vento do bioma
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // peso percebido pelo comprimento visual (escala log: filhote ≠ adulto ≠ gigante)
@@ -83,23 +84,43 @@ export function impactProfile(kind,len=4){
  if(kind=='pouso')return{f:360-heavy*165,peak:.13+heavy*.36,total:.13+heavy*.36};
  if(kind=='queda')return{f:120-heavy*45,peak:.3+heavy*.3,total:.3+heavy*.3};
  return{f:180,peak:.25,total:.25}}
-// mistura ambiente alvo (0..1 por camada) — pura, testável
+// mistura ambiente alvo (0..1 por camada) — pura, testável.
+// Etapa 4: assinatura propria por bioma — vento pelo abrigo do mood
+// (mata abafa, serra/praia/canion canalizam), gaivotas na costa,
+// borbulha no pantano/lago, eco de chamada/pedra no canion/serra,
+// sapos/insetos/corujas com janelas proprias. Picos contidos: cada
+// camada <=1 e os eventos novos nascem <=.09 (ambienceEvents).
 export function ambientMix({biome='clearing',day=1,rain=0,wind=.25,cave=0,waterNear=0,falls=0,volcano=0}={}){
  const vulc=volcanoLevel(biome,volcano)*(1-cave);
  const wooded=biome=='jungle'||biome=='forest'||biome=='river'||biome=='fernwood',open=1-cave;
+ const shore=biome=='beach'||biome=='reef'||biome=='sea';
  const dawn=day>.15&&day<.55?1.25:1; // amanhecer/entardecer: coro de pássaros
+ const windK=moodAt(biome,vulc).windK;
+ const birdK=wooded?1:biome=='clearing'||biome=='plain'?.55:
+  biome=='mountain'?.32:biome=='canyon'?.28:shore?.22:biome=='swamp'?.4:0;
  return{
-  vento:(.12+wind*.75+vulc*.25)*open*(wooded?1:.7),
-  // chuva nas copas soma ao farfalhar (não some): mata molhada soa cheia
-  folhas:(wooded?Math.min(1,.22+wind*.55+rain*.45)*open:0)*(1-vulc),
+  vento:Math.min(1,(.12+wind*.75+vulc*.25)*open*(wooded?.85:.75)*windK),
+  // chuva nas copas soma ao farfalhar (não some): mata molhada soa cheia;
+  // mata fechada/samambaias farfalham mais denso que a margem do rio
+  folhas:(wooded?Math.min(1,(.22+wind*.55+rain*.45)*
+   (biome=='jungle'||biome=='fernwood'?1.15:1))*open:0)*(1-vulc),
   chuva:rain*open, trovao:0,
   agua:Math.max(waterNear,biome=='river'?.55:biome=='swamp'?.3:0)*open,
-  cachoeira:falls*open, mar:biome=='beach'?.8*open*(1-rain*.4):0,
-  caverna:cave, insetos:(day<.15&&(wooded||biome=='swamp')?.7:day>.5&&wooded?.25:0)*(1-rain)*open*(1-vulc),
-  passaros:day>.35&&(wooded||biome=='clearing'||biome=='plain')?
-   Math.min(1,(1-rain)*.8*dawn)*(wooded?1:.55)*(1-vulc):0,
-  sapos:(biome=='swamp'&&day<.45?.85:biome=='river'&&day<.3?.35:0)*(1-rain*.5),
-  corujas:day<.18&&wooded?(1-rain)*.6:0,
+  cachoeira:falls*open,
+  mar:(biome=='beach'?.8:biome=='reef'?.55:biome=='sea'?.9:0)*open*(1-rain*.4),
+  caverna:cave,
+  insetos:(day<.15&&(wooded||biome=='swamp')?(biome=='fernwood'?.8:.7):
+   day<.4&&(biome=='plain'||biome=='clearing')?.35:
+   day>.5&&wooded?.25:0)*(1-rain)*open*(1-vulc),
+  passaros:day>.35&&birdK>0?
+   Math.min(1,(1-rain)*.8*dawn)*birdK*(1-vulc)*open:0,
+  sapos:(biome=='swamp'?(day<.45?.85:.3):biome=='river'&&day<.3?.35:0)*(1-rain*.5)*open,
+  corujas:day<.18?(wooded?.6:biome=='mountain'?.3:0)*(1-rain)*open:0,
+  // costa: gaivotas de dia; pantano/lago: bolhas de gas/peixe;
+  // canion/serra: eco (chamada distante repetida, pedra rolando)
+  gaivotas:shore&&day>.3?Math.min(1,day)*.75*(1-rain)*open*(1-vulc):0,
+  borbulha:(biome=='swamp'?.65:biome=='river'?.3:0)*(1-rain*.4)*open*(1-vulc),
+  eco:(biome=='canyon'?.8:biome=='mountain'?.55:0)*open*(1-vulc),
   // vulcao: ronco grave contido (teto .8), sem passaros/insetos por cima
   vulcao:Math.min(.8,vulc*.8)}}
 // respiração do jogador (pura): cansado respira rápido e audível;
@@ -293,7 +314,10 @@ function ambienceEvents(mix,biome,dt,me,rain=0){
  const near=(r0,r1)=>{const a=rnd(6.28),r=rnd(r0,r1);
   return me?{x:me.x+Math.sin(a)*r,z:me.z+Math.cos(a)*r}:null};
  if(mix.passaros>0&&Math.random()<mix.passaros){ // três "espécies" de canto, ao redor
-  const kind=Math.random(),f=rnd(1700,3300),pos=near(14,40);
+  // etapa 4: timbre por bioma — mata grave/densa, campo agudo, serra fina
+  const kind=Math.random(),pos=near(14,40),
+   f=biome=='jungle'||biome=='fernwood'?rnd(1300,2400):
+     biome=='mountain'||biome=='canyon'?rnd(2400,3600):rnd(1700,3300);
   if(kind<.45){const n=2+(Math.random()*3|0); // trinados curtos subindo
    for(let i=0;i<n;i++)tone({f0:f,f1:f*rnd(1.15,1.5),dur:.1,peak:.07,delay:i*.15,pos,me})}
   else if(kind<.8){for(let i=0;i<3;i++) // assobio de duas notas
@@ -306,6 +330,24 @@ function ambienceEvents(mix,biome,dt,me,rain=0){
   for(let i=0;i<6;i++)tone({f0:rnd(3750,4200),f1:3700,dur:.045,peak:.026,delay:i*.075,pos,me})}
  if(mix.sapos>0&&Math.random()<mix.sapos){const pos=near(7,20);
   for(let i=0;i<3;i++)tone({f0:185,f1:118,dur:.13,peak:.1,type:'square',delay:i*.19,pos,me})}
+ if((mix.gaivotas||0)>0&&Math.random()<mix.gaivotas*.7){const pos=near(16,44);
+  // gaivota: grito descendente com vibrato, as vezes respondido de longe
+  tone({f0:rnd(1350,1650),f1:rnd(780,950),dur:.42,peak:.055,attack:.06,pos,me});
+  if(Math.random()<.45)tone({f0:rnd(1250,1500),f1:820,dur:.36,peak:.035,
+   delay:rnd(.5,.9),attack:.06,pos:near(24,52),me})}
+ if((mix.borbulha||0)>0&&Math.random()<mix.borbulha){const pos=near(4,13);
+  // bolha subindo na agua parada (gas do pantano / peixe no lago)
+  tone({f0:rnd(160,260),f1:rnd(420,640),dur:.14,peak:.045,attack:.03,pos,me});
+  if(Math.random()<.5)tone({f0:rnd(140,220),f1:480,dur:.12,peak:.03,
+   delay:rnd(.15,.4),attack:.03,pos:near(4,13),me})}
+ if((mix.eco||0)>0&&Math.random()<mix.eco*.55){const pos=near(30,60);
+  if(Math.random()<.55){ // chamada distante que volta do paredao
+   const f=rnd(1500,2300);
+   tone({f0:f,f1:f*1.18,dur:.18,peak:.05,attack:.04,pos,me});
+   tone({f0:f,f1:f*1.18,dur:.18,peak:.022,delay:.38,attack:.05,pos,me});
+   tone({f0:f,f1:f*1.15,dur:.16,peak:.01,delay:.76,attack:.05,pos,me})}
+  else noiseHit({f:rnd(500,900),type:'bandpass',q:1.6,dur:.3, // pedra rolando
+   peak:.05,busName:'amb',pos,me,f1:260})}
  if(mix.caverna>.4&&Math.random()<.5+rain*.5){ // goteira (mais com chuva lá fora)
   tone({f0:rnd(1300,2000),f1:520,dur:.16,peak:.05,verb:.8,pos:near(3,10),me});
   if(Math.random()<.35)tone({f0:rnd(1100,1700),f1:480,dur:.14,peak:.035,verb:.8,delay:rnd(.25,.6),pos:near(3,12),me})}

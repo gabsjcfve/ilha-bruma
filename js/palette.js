@@ -49,11 +49,37 @@ dusk:{zen:0x5c5cae,mid:0xda6f8c,hor:0xffab52,ground:0x7d5f3a}};
 export function mixHex(a,b,t){const m=(s)=>(a>>s&255)+(((b>>s&255)-(a>>s&255))*t);
 return (Math.round(m(16))<<16)|(Math.round(m(8))<<8)|Math.round(m(0))}
 // time: 0..1 (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol)
+// Etapa 4: interpolacao com smoothstep (antes linear) — amanhecer/
+// entardecer graduais: a cor "segura" perto de cada chave e atravessa
+// sem quina no meio; extremos identicos aos de antes (legibilidade
+// noite/crepusculo da 1.6.0 intacta, so o caminho entre chaves muda).
 export function skyAt(time){const t=((time%1)+1)%1;
 const keys=[[0,'night'],[.19,'night'],[.255,'dawn'],[.33,'day'],[.63,'day'],[.735,'dusk'],[.82,'night'],[1,'night']];
-for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const[t0,a]=keys[i-1],[t1,b]=keys[i],k=t1>t0?(t-t0)/(t1-t0):0;
+for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const[t0,a]=keys[i-1],[t1,b]=keys[i],r=t1>t0?(t-t0)/(t1-t0):0,k=r*r*(3-2*r);
 const o={};for(const f of['zen','mid','hor','ground'])o[f]=mixHex(SKY[a][f],SKY[b][f],k);return o}
 return{...SKY.night}}
+// Etapa 4: bruma sobre a agua ao amanhecer (0..1) — pico logo apos o
+// nascer do sol (.29), janela suave e assimetrica (sobe devagar no
+// pre-amanhecer, dissipa ate ~.42); zero a noite/meio-dia/entardecer.
+// atmosphere.js usa p/ engrossar a nevoa so perto de lago/rio/pantano
+// (mood.mist) e pousar as camadas baixas de bruma sobre a lamina.
+export function lakeMistAt(time){const t=((time%1)+1)%1;
+const d=t<.29?(.29-t)/.085:(t-.29)/.13;
+const k=Math.max(0,1-d);return k*k*(3-2*k)}
+// Etapa 4: molhado VISUAL (pocas/brilho no chao, scenery via uWet)
+// a partir do molhado oficial: curva que faz a poca aparecer cedo na
+// chuva e demorar a sumir, modulada pelo bioma (pantano/lago encharcam,
+// canion/pedra escoam). 0 seco sem chuva; teto 1 (sem estourar brilho).
+export function wetVisual(wet=0,rain=0,moodWet=1){
+const w=Math.max(0,Math.min(1,wet)),r=Math.max(0,Math.min(1,rain));
+return Math.max(0,Math.min(1,(Math.pow(w,.68)+r*.16)*moodWet))}
+// Etapa 4: envelope do relampago (idade em s desde a descarga) —
+// clarão principal, vale e repique mais fraco, como raio de verdade;
+// atmosphere.js deriva flash/opacidade do traco daqui (sem custo novo).
+export function lightningAt(age){
+if(age<0||age>.42)return 0;
+const pulse=(c,w,a)=>{const d=(age-c)/w;return a*Math.exp(-d*d)};
+return Math.min(1,pulse(.015,.035,1)+pulse(.13,.045,.62)+pulse(.26,.07,.3))}
 export const saturation=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
 return mx? (mx-mn)/mx:0};
 // Vegetação baixa modelada (melhorias-2 item 2): teto de altura local por
@@ -109,22 +135,41 @@ const t=Math.min(1,Math.max(0,(VOLCANO.r-d)/90));return t*t*(3-2*t)}
 // cima do horizonte), densidade local extra, dossel (quanto o sol
 // direto é filtrado) e rebote do chão. atmosphere.js interpola suave
 // entre biomas; valores contidos p/ não quebrar a leitura noturna.
+// Etapa 4 aprofunda sem trocar os campos antigos:
+//  tint/tintK — cor propria da luz (sol/hemisferio/reflexo de poca),
+//    aplicada escalada pelo dia (a noite nao muda: legibilidade 1.6.0);
+//  mist — quanto a bruma baixa/de lago pega aqui (pantano/lago altos);
+//  wet — propensao a poca/brilho molhado (wetVisual);
+//  windK — abrigo/exposicao ao vento (mata abafa, serra/praia/canion
+//    canalizam) p/ rajada visual e vento audivel (audio.js).
 export const BIOME_MOOD={
-sea:{fog:0x9fc4d8,thick:0,canopy:1,ground:0x3a5a6a},
-beach:{fog:0xf2e2b8,thick:.04,canopy:1,ground:0x8a7a4a},
-swamp:{fog:0x7d9a5e,thick:.6,canopy:.9,ground:0x3d5230},
-river:{fog:0xa8c8b0,thick:.25,canopy:.94,ground:0x46683a},
-mountain:{fog:0xb8c4dc,thick:.2,canopy:1,ground:0x5a6070},
-rocky:{fog:0xd8c0a0,thick:.1,canopy:1,ground:0x7a6248},
-plain:{fog:0xd8e4a8,thick:.05,canopy:1,ground:0x6a7a3a},
-jungle:{fog:0x5d8a68,thick:.24,canopy:.8,ground:0x33502e},
-forest:{fog:0x86b088,thick:.14,canopy:.9,ground:0x40603a},
-clearing:{fog:0xcfe4b0,thick:.06,canopy:.97,ground:0x5a7a3e},
-cave:{fog:0x020304,thick:1,canopy:.1,ground:0x2a2622},
-canyon:{fog:0xe0a878,thick:.16,canopy:1,ground:0x8a5638},
-fernwood:{fog:0x6da878,thick:.26,canopy:.82,ground:0x2e5234},
-reef:{fog:0xa8dcd8,thick:.08,canopy:1,ground:0x7a8a6a}};
+sea:{fog:0x9fc4d8,thick:0,canopy:1,ground:0x3a5a6a,tint:0xbfe0f2,tintK:.16,mist:.55,wet:1,windK:1.25},
+beach:{fog:0xf2e2b8,thick:.04,canopy:1,ground:0x8a7a4a,tint:0xffe9c0,tintK:.2,mist:.3,wet:.8,windK:1.2},
+swamp:{fog:0x7d9a5e,thick:.6,canopy:.9,ground:0x3d5230,tint:0xcfe0a0,tintK:.22,mist:1,wet:1.18,windK:.5},
+river:{fog:0xa8c8b0,thick:.25,canopy:.94,ground:0x46683a,tint:0xc8ecd8,tintK:.18,mist:1,wet:1.12,windK:.75},
+mountain:{fog:0xb8c4dc,thick:.2,canopy:1,ground:0x5a6070,tint:0xd4e2ff,tintK:.24,mist:.45,wet:.6,windK:1.35},
+rocky:{fog:0xd8c0a0,thick:.1,canopy:1,ground:0x7a6248,tint:0xf2d8b0,tintK:.18,mist:.2,wet:.55,windK:1.1},
+plain:{fog:0xd8e4a8,thick:.05,canopy:1,ground:0x6a7a3a,tint:0xfff2c0,tintK:.16,mist:.35,wet:.85,windK:1.05},
+jungle:{fog:0x5d8a68,thick:.24,canopy:.8,ground:0x33502e,tint:0xb8e0a0,tintK:.26,mist:.6,wet:1.05,windK:.5},
+forest:{fog:0x86b088,thick:.14,canopy:.9,ground:0x40603a,tint:0xd8f0b8,tintK:.2,mist:.5,wet:.95,windK:.65},
+clearing:{fog:0xcfe4b0,thick:.06,canopy:.97,ground:0x5a7a3e,tint:0xfff6cc,tintK:.15,mist:.4,wet:.9,windK:.9},
+cave:{fog:0x020304,thick:1,canopy:.1,ground:0x2a2622,tint:0xffc890,tintK:0,mist:0,wet:.7,windK:.15},
+canyon:{fog:0xe0a878,thick:.16,canopy:1,ground:0x8a5638,tint:0xffc490,tintK:.28,mist:.15,wet:.5,windK:1.15},
+fernwood:{fog:0x6da878,thick:.26,canopy:.82,ground:0x2e5234,tint:0xa8e8b0,tintK:.26,mist:.7,wet:1.08,windK:.5},
+reef:{fog:0xa8dcd8,thick:.08,canopy:1,ground:0x7a8a6a,tint:0xc8f4ec,tintK:.18,mist:.4,wet:.85,windK:1.2}};
+// vulcao nao e bioma do world.js: e overlay por proximidade
+// (volcanoK) sobre o bioma de baixo — cinza quente, ar seco e abafado.
+export const VOLCANO_MOOD={fog:0x9a8a7c,thick:.34,canopy:.96,ground:0x4a3c34,
+tint:0xffb088,tintK:.3,mist:.1,wet:.35,windK:.85};
 export const biomeMood=b=>BIOME_MOOD[b]||BIOME_MOOD.forest;
+// humor efetivo no ponto: bioma + overlay vulcanico (0..1). Puro:
+// atmosphere.js interpola o resultado no tempo (transicao suave).
+export function moodAt(biome,volc=0){const m=biomeMood(biome),
+k=Math.max(0,Math.min(1,volc));if(k<=0)return m;const v=VOLCANO_MOOD,
+n=f=>m[f]+(v[f]-m[f])*k;
+return{fog:mixHex(m.fog,v.fog,k),thick:n('thick'),canopy:n('canopy'),
+ground:mixHex(m.ground,v.ground,k),tint:mixHex(m.tint,v.tint,k),
+tintK:n('tintK'),mist:n('mist'),wet:n('wet'),windK:n('windK')}}
 // 2.0 — rajada de vento (visual, local): soma de senos lentos gera
 // frentes que atravessam a mata; 0 = calmaria, ~1 = rajada cheia.
 // gustiness vem do clima (weather.js); wind é a média oficial.

@@ -62,7 +62,7 @@ ok(css.includes('.brand{')&&css.includes('color:#f4f7e8')&&css.includes('.brand 
  'cores do título são as medidas no contraste');
 const atmo=ler('js/atmosphere.js');
 ok(atmo.includes('Math.abs(W.time-.285)/.115)*.72'),'bruma da manhã reforçada (pico e janela)');
-ok(atmo.includes('mist.material.opacity=.08+dawn*.09+mood.thick*.07'),'camadas baixas de bruma acompanham o amanhecer e o bioma (2.0)');
+ok(atmo.includes('mist.material.opacity=Math.min(.2,.08+dawn*.09+mood.thick*.07+lakeMist*.07)')&&atmo.includes('lakeMistAt(W.time)*mood.mist'),'camadas baixas de bruma acompanham amanhecer, bioma e lago (etapa4)');
 // tarefa 7: mapa útil desde o começo — zoom no explorado, contorno apagado
 // sem bioma, marco só depois de descoberto, escala em metros
 const mapa=ler('js/map.js');
