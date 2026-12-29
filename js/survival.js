@@ -1,4 +1,5 @@
 // Sobrevivência (Etapa D), sem DOM. Só o anfitrião altera estes valores.
+import {growthBonus} from './legacy.js';
 export const STAGES=['Filhote','Jovem','Adulto','Ancião'];
 export const stageProgress=g=>{const st=stage(g);return st>=3?1:Math.min(1,Math.max(0,(g-st*25)/25))};
 export const stage=g=>Math.min(3,g/25|0);
@@ -26,7 +27,7 @@ const fed=p.f>40&&p.w>40;
 if(p.bl>0){p.h-=dt*p.bl*.012;p.bl=cl(p.bl-dt*(p.rest?1.2:.25))}
 if(fed){const heal=dt*(p.rest?.5:.08);for(const k in p.inj)p.inj[k]=cl(p.inj[k]-heal)}
 if(!p.f||!p.w)p.h-=dt*(!p.f&&!p.w?1.2:.6);
-else if(fed&&!p.bl){p.h=cl(p.h+dt*(p.rest?2:.3));if(p.h>50)p.g=cl(p.g+dt*.042)}
+else if(fed&&!p.bl){p.h=cl(p.h+dt*(p.rest?2:.3));if(p.h>50)p.g=cl(p.g+dt*.042*growthBonus(p))}
 p.h=Math.max(0,p.h)}
 export function alerts(p){const a=[];
 if(p.h<30)a.push('Vida crítica');if(p.f<20)a.push('Fome');if(p.w<20)a.push('Sede');if(p.en<20)a.push('Exausto: descanse');

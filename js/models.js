@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,bankAngle,jumpArc,jumpDuration,jumpPhase,jumpSquash,hitstopFor,recoilFor} from './pose.js';
 import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO,SSS,sssFor} from './palette.js';
 import {heightNormal} from './flora.js';
+import {createPosture} from './posture.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
 // Cinema item 2: pele com escamas/rugas — mapa de normais procedural em
@@ -192,7 +193,7 @@ side.addColorStop(.7,'rgba(0,0,0,1)');side.addColorStop(1,'rgba(0,0,0,0)');
 g.fillStyle=side;g.fillRect(0,0,64,128);
 _reflTex=new T.CanvasTexture(c)}return _reflTex}
 function reflGeo(){return _reflGeo??=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5)}
-export function makeDino(scene,k,len){const o=new T.Group(),u=o.userData={t:0,v:0,bow:0,lie:0,sh:0,k,len,first:true,roll:0,ang:0,prevR:null,stepAcc:0,wasJump:0,flash:0,gait:'Walk',hitstop:0,recoil:0,landT:0,wasHurt:0,wasDead:false,atkHit:false,fxT:0,lean:0,acc:0};scene.add(o);
+export function makeDino(scene,k,len){const o=new T.Group(),u=o.userData={t:0,v:0,feed:0,sip:0,lie:0,sh:0,k,len,first:true,roll:0,ang:0,prevR:null,stepAcc:0,wasJump:0,flash:0,gait:'Walk',hitstop:0,recoil:0,landT:0,wasHurt:0,wasDead:false,atkHit:false,fxT:0,lean:0,acc:0};scene.add(o);
 // marcador visível enquanto o modelo não carrega
 const mark=new T.Mesh(new T.BoxGeometry(len*.2,len*.3,len*.8).translate(0,len*.15,0),new T.MeshBasicMaterial({color:0xff40c0,wireframe:true}));o.add(mark);
 const blob=contactShadow(len);u.blob=blob;o.add(blob);
@@ -202,7 +203,7 @@ const blob=contactShadow(len);u.blob=blob;o.add(blob);
 const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
 color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
 refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
-const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);
+const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.posture=createPosture(d,k);
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
@@ -275,12 +276,12 @@ u.fxT-=dt;
 if((p.fx=='eat'||p.fx=='drink')&&u.fxT<=0){u.fxT=p.fx=='eat'?.55:1.1;u.fx?.(p.fx,o,e,u)}
 // hitstop: só o mixer deste bicho desacelera por milissegundos
 const mdt=u.hitstop>0?dt*.12:dt;u.hitstop=Math.max(0,u.hitstop-dt);
-const up=c.update(mdt),s=damp(8);
-// reações por código: comer (bicadas), beber (pescoço baixo e lento),
-// descansar (respira e deita), dano (recuo+flash), parado (respira leve)
-const eat=p.fx=='eat',drink=p.fx=='drink';
-u.bow+=((eat?.24+Math.sin(u.t*7)*.07:drink?.3+Math.sin(u.t*2.4)*.04:p.fx=='lie'?.1:0)-u.bow)*s;
-u.lie+=((p.fx=='lie'?1:0)-u.lie)*damp(3.5);
+u.posture?.restore();const up=c.update(mdt),s=damp(8);
+// reações por código: comer, beber e deitar mexem no esqueleto (posture.js);
+// dano (recuo+flash), parado (respira leve)
+u.feed+=((p.fx=='eat'?1:0)-u.feed)*damp(6);u.sip+=((p.fx=='drink'?1:0)-u.sip)*damp(4.5);
+u.lie+=((p.fx=='lie'&&!u.moving?1:0)-u.lie)*damp(3);
+if(dead)u.feed=u.sip=u.lie=0;
 // flash/recuo valem mesmo atacando ou pulando (a pose prioriza o clipe e
 // perderia o fx 'hurt' justamente no troca-troca da mordida)
 u.sh+=((e.hurt>0?.07:0)-u.sh)*s;
@@ -292,10 +293,11 @@ if(d.mats&&Math.abs(u.wet-(u.wetApplied??-1))>.015){u.wetApplied=u.wet;
 for(const{m,role}of d.mats)if('shininess'in m){
 m.shininess=shininessFor(roughnessFor(role,u.wet));
 const si=specFor(role,u.wet);m.specular?.setRGB(si,si,si)}}
-const breathe=(u.lie*Math.sin(u.t*1.6)*.012+(c.cur=='Idle'&&!dead?Math.sin(u.t*1.9)*.004:0))*u.len;
+const breathe=(u.lie*Math.sin(u.t*1.6)*.006+(c.cur=='Idle'&&!dead?Math.sin(u.t*1.9)*.004:0))*u.len;
 const squash=(e.jump>0?jumpSquash(jumpPhase(e.jump,u.len)):1)*(u.landT>0?1-Math.sin(u.landT/.16*Math.PI)*.06:1);
 d.pivot.scale.set(d.scale*(2-squash)*.5+d.scale*.5,d.scale*squash,d.scale*(2-squash)*.5+d.scale*.5);
-d.pivot.rotation.set(u.bow-u.recoil*.12,d.yaw+(c.cur=='Idle'?Math.sin(u.t*.7)*.02:0),Math.sin(u.t*40)*u.sh+u.lie*.06);
-d.pivot.position.set(0,up-u.lie*u.len*.08+breathe,-u.sh*u.len*.5-u.recoil*recoilFor(visual)*u.len)}
+d.pivot.rotation.set(-u.recoil*.12,d.yaw+(c.cur=='Idle'?Math.sin(u.t*.7)*.02*(1-u.lie):0),Math.sin(u.t*40)*u.sh);
+d.pivot.position.set(0,up+breathe,-u.sh*u.len*.5-u.recoil*recoilFor(visual)*u.len);
+u.posture?.apply({feed:u.feed,drink:u.sip,lie:u.lie,time:u.t,meat:u.k==0||u.k==3})}
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 const w2=(c,n)=>c.w[n]??1;

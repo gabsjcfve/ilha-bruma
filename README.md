@@ -22,6 +22,7 @@ node testes/test-audio.mjs    # sistema de áudio
 node testes/test-survival.mjs
 node testes/test-ai.mjs
 cd testes && node test-world.mjs
+node testes/test-melhorias3.mjs  # tutorial, combate, legado, save, medidor
 ```
 
 ## Publicar

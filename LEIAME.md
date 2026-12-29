@@ -603,3 +603,35 @@ explorada e contorno apagado da costa, sem revelar o não
 descoberto. Cache do PWA: bruma-1.6.0. Publicar = merge da branch
 legibilidade-1.6.0 na main (GitHub Pages), com autorização do
 Gabriel — os dois aparelhos precisam atualizar para a mesma versão.
+
+## 1.7.0 — Tutorial, combate, legado, save solo, desempenho e poses
+- **Tutorial** (js/tutorial.js): andar, beber, comer, atacar. Cada passo só
+  avança com a ação feita. Botão Pular; rever em Ajustes. Carnívoro ganha uma
+  carcaça perto, uma vez.
+- **Combate** (js/combat.js): barra de vida no alvo, número de dano (dado e
+  recebido), anel de recarga no botão Atacar, botão apagado sem fôlego.
+- **Legado** (js/legacy.js, js/legacyui.js): com Ancião (75%) e as 7 missões
+  completas, pôr um ovo num ninho recomeça como filhote de qualquer espécie.
+  Por geração: +5% de dano e +10% de crescimento (teto de 5 gerações). Sete
+  feitos com 3 níveis. Meta final: criar as 6 espécies ("Lenda da Ilha").
+- **Save** (js/save.js): solo tem chave própria e não expira; "Continuar solo"
+  no menu; "Sair" mantém o progresso; novo jogo pede confirmação. A sala
+  multiplayer continua valendo 6 h. Limpar os dados do navegador apaga tudo.
+- **Correção**: o anfitrião sozinho na sala ficava sem painel e sem bússola
+  (um comentário no meio da linha em game.js engolia o resto dela).
+- **Poses** (js/posture.js): comer, beber e deitar pelo esqueleto, com os pés
+  no lugar. Antes o modelo inteiro inclinava ou afundava.
+- Protocolo 8 e cache bruma-1.7.0: **atualizem os dois aparelhos**.
+
+### Como medir desempenho num aparelho intermediário
+1. Publique, instale o app, carregue a bateria e tire do carregador.
+2. Entre no jogo, Ajustes → "Medir desempenho (10 min)", e jogue normalmente.
+3. No fim, "Copiar ou enviar". Repita em Baixo e em Médio, com o aparelho frio.
+4. Anote se esquentou. Temperatura da bateria no Android, com o celular no
+   computador (depuração USB): `adb shell dumpsys battery` antes e depois
+   (`temperature` vem em décimos de grau).
+Referência sugerida: média acima de 30 FPS e queda menor que 15% do primeiro ao
+último minuto. A queda da escala de resolução também conta: o jogo a reduz
+sozinho para segurar o FPS.
+
+Testes novos: `node testes/test-melhorias3.mjs`.
