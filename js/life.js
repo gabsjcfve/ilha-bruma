@@ -32,26 +32,19 @@ gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.
 gr.addColorStop(.7,'rgba(255,255,255,.28)');gr.addColorStop(1,'rgba(255,255,255,0)');
 x.fillStyle=gr;x.fillRect(0,0,64,64);
 const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;return tx}
-// --- 2.0 vida ambiente: bandos, borboletas e caranguejos (3 draw calls) ---
+// --- vida ambiente: bandos e caranguejos (2 draw calls).
+// Borboletas removidas a pedido do Gabriel (29/12/2026): ficavam no
+// caminho como quadradinhos coloridos enchendo a tela. ---
 // deslocamento do passaro i na formacao em V + balanco (puro)
 export function flockBird(i,t){const row=Math.ceil(i/2),side=i%2?1:-1;
 return{x:side*row*2.6,z:-row*2.2,y:Math.sin(t*2.1+i*1.3)*.7,flap:Math.sin(t*9+i*2.1)}}
-// borboleta i rondando flores perto do jogador (puro, deterministico)
-export function butterflyAt(i,t){const a=t*(.25+(i%5)*.05)+i*2.4,r=3+(i%7)*1.6;
-return{x:Math.sin(a)*r+Math.sin(t*1.7+i)*1.2,z:Math.cos(a*.83+i)*r,
-y:1+((i*37)%10)/6+Math.sin(t*3.1+i*2)*.35,flap:Math.sin(t*16+i*3)}}
-export const LIFE_COUNTS={low:{birds:6,butterflies:10,crabs:5},
-med:{birds:10,butterflies:18,crabs:8},high:{birds:14,butterflies:26,crabs:12}};
+export const LIFE_COUNTS={low:{birds:6,crabs:5},med:{birds:10,crabs:8},high:{birds:14,crabs:12}};
 function geoPassaro(){const v=new Float32Array([
 0,0,.55, -.14,0,-.4, .14,0,-.4,           // corpo
 0,0,.25, -1.25,.12,-.35, -.12,0,-.3,      // asa esquerda
 0,0,.25, .12,0,-.3, 1.25,.12,-.35]);      // asa direita
 const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(v,3));
 g.computeVertexNormals();return g}
-const geoBorboleta=()=>fundir([
-[new T.SphereGeometry(.16,5,3),M(-.15,0,0,0,1.3,.14,.8)],
-[new T.SphereGeometry(.16,5,3),M(.15,0,0,0,1.3,.14,.8)],
-[new T.SphereGeometry(.05,4,3),M(0,0,0,0,.6,.6,2.2)]]);
 const geoCaranguejo=()=>fundir([
 [new T.SphereGeometry(.22,6,4),M(0,.1,0,0,1.25,.55,.9)],
 [new T.SphereGeometry(.11,5,3),M(-.3,.08,.16)],
@@ -73,14 +66,9 @@ const rnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5;return v-Math.floor(
 let counts=LIFE_COUNTS.med;
 const birds=new T.InstancedMesh(geoPassaro(),
 new T.MeshBasicMaterial({color:0x33404a,side:T.DoubleSide}),LIFE_COUNTS.high.birds);
-const flies=new T.InstancedMesh(geoBorboleta(),
-new T.MeshBasicMaterial({color:0xffffff}),LIFE_COUNTS.high.butterflies);
 const crabs=new T.InstancedMesh(geoCaranguejo(),
 new T.MeshLambertMaterial({color:0xd96a3a}),LIFE_COUNTS.high.crabs);
-for(const m of[birds,flies,crabs]){m.frustumCulled=false;S.add(m)}
-for(let i=0;i<LIFE_COUNTS.high.butterflies;i++)
-flies.setColorAt(i,c.set([0xf28c3c,0x7ab8f5,0xe86a92,0xf6e27a,0x9a7ae0][i%5]));
-if(flies.instanceColor)flies.instanceColor.needsUpdate=true;
+for(const m of[birds,crabs]){m.frustumCulled=false;S.add(m)}
 let crabAnchors=[],crabCheck=0,flockA=0;
 const update=(dt,p,time)=>{t+=dt;
 if(Math.hypot(p.x-cx,p.z-cz)>8){cx=p.x;cz=p.z;let n=0;for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++){const gx=Math.round(cx/3)+i,gz=Math.round(cz/3)+j,r=rnd(gx,gz);if(n>=N||r>.3)continue;
@@ -105,13 +93,6 @@ o.position.set(fx+Math.cos(head)*b.x-Math.sin(head)*b.z,fy+b.y,
 fz-Math.sin(head)*b.x-Math.cos(head)*b.z);
 o.rotation.set(0,head+Math.PI/2,b.flap*.35);o.scale.set(1.6,1,1.6);o.updateMatrix();
 birds.setMatrixAt(i,o.matrix)}birds.instanceMatrix.needsUpdate=true}
-// borboletas de dia perto do jogador
-flies.visible=dayF;
-if(dayF){flies.count=counts.butterflies;
-for(let i=0;i<counts.butterflies;i++){const b=butterflyAt(i,t),x=p.x+b.x,z=p.z+b.z;
-o.position.set(x,world.H(x,z)+b.y,z);o.rotation.set(0,t*.4+i,0);
-o.scale.set(.45+.4*Math.abs(b.flap),1,1);o.updateMatrix();flies.setMatrixAt(i,o.matrix)}
-flies.instanceMatrix.needsUpdate=true}
 // caranguejos na areia molhada: ancoras na beira da agua, andam de lado
 crabCheck-=dt;
 if(crabCheck<=0){crabCheck=2.5;crabAnchors=[];
@@ -127,7 +108,8 @@ o.position.set(x,world.H(x,z)+.02,z);
 o.rotation.set(0,Math.cos(t*.7+an.ph)>0?Math.PI/2:-Math.PI/2,0);
 o.scale.setScalar(.8+(i%3)*.25);o.updateMatrix();crabs.setMatrixAt(i,o.matrix)});
 if(crabAnchors.length)crabs.instanceMatrix.needsUpdate=true};
-update.setQuality=q=>{counts=LIFE_COUNTS[q]||LIFE_COUNTS.med};
+update.setQuality=(q,veg=1)=>{const b=LIFE_COUNTS[q]||LIFE_COUNTS.med;
+counts={birds:Math.round(b.birds*Math.min(1.2,veg)),crabs:b.crabs}};
 update.stats=()=>({birds:birds.visible?birds.count:0,
-butterflies:flies.visible?flies.count:0,crabs:crabs.visible?crabs.count:0,calls:3});
+butterflies:0,crabs:crabs.visible?crabs.count:0,calls:2});
 return update}

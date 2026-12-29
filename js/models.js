@@ -9,6 +9,15 @@ import {createGait} from './gait.js';
 import {trackSpeed,syncPhase} from './pose.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
+// etapa3: peso dos modelos medido (bytes) e carregamento preguicoso por
+// especie — o FBX so baixa quando a especie aparece (menu/jogador/fauna
+// perto) e fica no cache do service worker. FBX nao e alterado (regra do
+// documento), entao o ganho e nao baixar os ~10 MB de uma vez.
+export const MODEL_BYTES=[1047948,1054828,1087452,1074060,1133964,1142508,1211084,1302508,1169004];
+const loadedSpecies=new Set();
+export const modelStats=()=>({loaded:loadedSpecies.size,total:SPECIES.length,
+ bytesLoaded:[...loadedSpecies].reduce((s,k)=>s+MODEL_BYTES[k],0),
+ bytesTotal:MODEL_BYTES.reduce((s,v)=>s+v,0)});
 // Cinema item 2: pele com escamas/rugas — mapa de normais procedural em
 // canvas. Os FBX Quaternius nao tem UV, entao geramos UV cilindrico em
 // volta do eixo do corpo (costura na barriga) uma vez por especie; a
@@ -58,7 +67,7 @@ const load=k=>cache[k]??=loader.loadAsync(`models/${SPECIES[k]}.fbx`).then(f=>{f
 const st=SPECIES_STYLE[k],done=new Set();
 f.traverse(o=>{for(const m of[o.material].flat())if(m&&!done.has(m)){done.add(m);
 if(m.color)m.color.set(speciesPaint(k,m.name).color);
-if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});genUV(f);return f})
+if(m.emissive)m.emissive.set(st.emissive);m.flatShading=true;m.needsUpdate=true}});genUV(f);loadedSpecies.add(k);return f})
 .catch(e=>{delete cache[k];throw e});
 // limites reais da geometria já deformada pelos ossos (precise=true)
 export function measure(f){f.updateMatrixWorld(true);f.traverse(o=>o.isSkinnedMesh&&o.skeleton.update());return new T.Box3().setFromObject(f,true)}

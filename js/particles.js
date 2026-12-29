@@ -113,7 +113,7 @@ const x=tx+(rnd()-.5)*7,z=tz+(rnd()-.5)*7;
 spawn(x,ctx.H(x,z)+3.5+rnd()*4.5,z,(ctx.wind||.25)*1.1,-.25-rnd()*.3,(ctx.wind||.25)*.4,
 2.8+rnd()*1.8,.32+rnd()*.2,.42+rnd()*.26,.58,.22,.06,.5,1.7,.85)}}
 return{burst,update,ambient,setStretch:v=>{stretch=v;mat.uniforms.uStretch.value=v},stretch:()=>stretch,
-setQuality(q){quality=PARTICLES[q]?q:'med';cap=CAP[q]||CAP.med;rate=RATE[q]||RATE.med;head%=cap;
+setQuality(q,scale=1){quality=PARTICLES[q]?q:'med';cap=Math.min(CAP.high,Math.max(40,Math.round((CAP[q]||CAP.med)*scale)));rate=(RATE[q]||RATE.med)*Math.min(1.4,scale);head%=cap;
 for(let i=cap;i<CAP.high;i++){life[i]=0;alpha[i]=0}},
 alive:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;return n},
 stats:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;
