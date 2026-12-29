@@ -663,3 +663,38 @@ Testes novos: `node testes/test-melhorias3.mjs`.
   Relatório completo em docs/AUDITORIA-ANIMACOES.md.
 - Protocolo 9 (o mesmo da 1.8.1) e cache bruma-1.8.2: fechem e reabram o
   app nos **dois aparelhos** para a mesma versão.
+
+## 1.8.3 — World Overhaul: terreno, rios, água, praia e assentamento
+- **Rios e margens (js/world.js)**: a margem era uma mistura fraca que mal
+  levantava o terreno abaixo do nível — medido antes: margem 0,5–3 m abaixo
+  do nível do rio em trechos longos, 16 células de borda suspensa, 20 pontos
+  de borda de lago abaixo do nível. Margem agora tem perfil próprio (leito
+  nível−0,3 → nível+0,9 em ~6 m, face externa em rampa, dique some na
+  foz/pântano, vau da trilha raso), meandro do canal ±9 m → ±4 m alinhando
+  leito/margem/linha central, borda de lago com perfil (exceto entrada/saída
+  de rio). Depois: margem abaixo do nível 19→0, borda suspensa 16→1, borda
+  de lago 20→1, rio seco 0.
+- **Praia**: o bioma era ~40% da terra, com praia no meio da mata
+  ("Praia Longa" caía em mata a 8,7 m). Faixa de areia estreitada e bioma
+  h<1,9: praia 6.311→4.028 células, praia interior 2.169→544, floresta
+  costeira de volta.
+- **Assentamento**: arbusto pequeno afogado 9→1, tronco caído 14→3 (restam
+  árvores de pântano na água rasa, intencionais); profundidade máxima por
+  tipo; planta de margem fora de encosta >1; árvore em encosta impossível 0;
+  props/arbustos dentro d'água 0.
+- **Água menos plástica (js/scenery.js)**: faixa de margem úmida (lama/areia
+  molhada entre o nível e +1 m) — terra seca, margem, raso e fundo legíveis.
+  Reflexo teto 0,72→0,58, brilho 0,35→0,20. Causa raiz da água leitosa: as
+  cores do corpo estavam em sRGB num shader que converte linear→sRGB; agora
+  em linear, o pântano lê verde escuro com junco e vitória-régia.
+- **Desempenho**: bloco além do fim da névoa não desenha. Custo igual ou
+  levemente menor nos três perfis (Médio ~379–401 calls), sem geometria nova.
+- **Diagnóstico do mundo** (testes/diagnostico-mundo.mjs): mede terreno,
+  água, margens, assentamento, inclinação, spawns, biomas e seed. Testes
+  novos: `node testes/test-overhaul.mjs` (seeds 20261/777). Relatório
+  completo em docs/AUDITORIA-MUNDO.md.
+- **ATENÇÃO — o mapa da mesma seed MUDA em relação à 1.8.2** (a geração foi
+  corrigida): a mesma seed continua gerando sempre o mesmo mapa, mas é um
+  mapa diferente do da versão anterior. Protocolo 9 e saves intactos; cache
+  bruma-1.8.3: fechem e reabram o app nos **dois aparelhos** para a mesma
+  versão antes de jogar juntos.
