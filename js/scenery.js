@@ -1,6 +1,6 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
-import {waterY,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
+import {waterY,waterQuads,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
 import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
 
@@ -215,7 +215,9 @@ vec3 col=mix(body,mix(uSky,envCol,.82)*(.35+.65*uLight),reflK);
 float sunDot=max(dot(rDir,uSun),0.);
 col+=uSunCol*(pow(sunDot,240.)*1.4+pow(sunDot,36.)*.16)*(1.-vT*.7)*(0.35+uRefl*.65);
 vec2 cell=floor(vW.xz*2.6);float tw=h21(cell);
-float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw);
+// brilho redondo dentro da celula (antes a celula inteira acendia e lia
+// como placa retangular clara boiando na agua)
+float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw)*smoothstep(.5,.06,length(fract(vW.xz*2.6)-.5));
 col+=uSunCol*spark*.2*(1.-vT)*uLight;
 float ring=uRain*smoothstep(.92,1.,sin(length(fract(vW.xz*.55)-.5)*22.-uTime*7.))*.35;
 float lace=.5+.5*sin(vW.x*3.1+vW.z*2.7+uTime*2.2+sin(vW.x*1.3-uTime)*2.);
@@ -231,13 +233,15 @@ gl_FragColor=vec4(mix(col,uFog,f),mix(a,1.,f*.6));
 #include <colorspace_fragment>
 }`});
 function waterGeometry(P,D,Tb,F,I){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('depth',new T.Float32BufferAttribute(D,1));g.setAttribute('turb',new T.Float32BufferAttribute(Tb,1));g.setAttribute('flow',new T.Float32BufferAttribute(F,1));g.setIndex(I);g.computeBoundingSphere();return g}
-function waterChunk(ci,cj){const P=[],D=[],Tb=[],F=[],I=[],s=2;
-for(let b=0;b<CH;b+=s)for(let a=0;a<CH;a+=s){const i=ci*CH+a,j=cj*CH+b,ks=[j*N+i,j*N+i+s,(j+s)*N+i,(j+s)*N+i+s];
-let top=-99,low=1e9,turb=0,wet=false;for(const k of ks){if(WL[k]>-50){top=Math.max(top,WL[k]);low=Math.min(low,WL[k]);turb=Math.max(turb,TURB[k])}}
-if(top<-50||ks.every(k=>H0[k]>top))continue;
+// margem subdividida a 2 m (waterQuads): sem placa de agua sobre a terra
+// e sem borda em degrau quadrado de 4 m; miolo fundo segue em quad de 4 m
+function waterChunk(ci,cj){const P=[],D=[],Tb=[],F=[],I=[];
+for(const[i,j,s]of waterQuads(H0,WL,ci*CH,cj*CH,CH)){
+const ks=[j*N+i,j*N+i+s,(j+s)*N+i,(j+s)*N+i+s];
+let top=-99,low=1e9,turb=0;for(const k of ks){if(WL[k]>-50){top=Math.max(top,WL[k]);low=Math.min(low,WL[k]);turb=Math.max(turb,TURB[k])}}
 const base=P.length/3,flow=(top-low)/(s*CELL);
 ks.forEach((k,n)=>{const y=waterY(WL,N,i+(n&1)*s,j+(n>>1)*s,s);P.push((i+(n&1)*s)*CELL-HALF,y,(j+(n>>1)*s)*CELL-HALF);D.push(y-H0[k]);Tb.push(turb);F.push(flow)});
-I.push(base,base+2,base+1,base+1,base+2,base+3);wet=true}
+I.push(base,base+2,base+1,base+1,base+2,base+3)}
 return P.length?waterGeometry(P,D,Tb,F,I):null}
 // oceano além da grade
 {const P=[],I=[],o=2600,e=HALF;for(const[x0,z0,x1,z1]of[[-o,-o,o,-e],[-o,e,o,o],[-o,-e,-e,e],[e,-e,o,e]]){const b=P.length/3;P.push(x0,0,z0,x1,0,z0,x0,0,z1,x1,0,z1);I.push(b,b+2,b+1,b+1,b+2,b+3)}
