@@ -31,8 +31,8 @@ const bar=layer.firstChild,[name,track,hpText]=bar.children,[ghost,fill]=track.c
 let hn=null,myH=null,last=null,until=0,shown=-1,barI=-1;const floats=[];
 // posição 3D -> tela; null atrás da câmera
 function project(C,x,y,z){v.set(x,y,z).project(C);if(v.z>1)return null;return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}
-function float(text,cls,x,y,z){const el=document.createElement('div');el.className='dmg '+cls;el.textContent=text;layer.appendChild(el);
-floats.push({el,x,y,z,t:0,off:(floats.length%3-1)*18});while(floats.length>12)floats.shift().el.remove()}
+function float(text,cls,x,y,z,delay=0){const el=document.createElement('div');el.className='dmg '+cls;el.textContent=text;layer.appendChild(el);
+el.style.display='none';floats.push({el,x,y,z,t:-delay,off:(floats.length%3-1)*18});while(floats.length>12)floats.shift().el.remove()}
 const api={
 // chamada ao apertar atacar (o convidado não tem p.cd em tempo real)
 pressed(stamina,now){if(stamina>10&&now>=until)until=now+ATK_CD},
@@ -42,13 +42,13 @@ const height=(a,i)=>{const o=meshes[i]?.o;return{x:o?o.position.x:a.x,z:o?o.posi
 if(hn===null||(p.hn||0)<hn)hn=p.hn||0;
 else if((p.hn||0)>hn){hn=p.hn;const main=primary(W,p,p.ht||[],last?.i);if(main>=0)last={i:main,at:now};
 for(const[i,d,strong]of p.ht||[]){const a=W.a[i];if(!a)continue;const at=height(a,i);
-float('-'+d,a.h<=0?'kill':strong?'strong':'out',at.x,at.y,at.z)}}
+float('-'+d,a.h<=0?'kill':strong?'strong':'out',at.x,at.y,at.z,.3)}}
 // dano recebido
 if(myH!==null&&p.hurt>0&&myH-p.h>=1&&mine)float('-'+Math.round(myH-p.h),'in',mine.position.x,mine.position.y+SP[p.k].len*.3,mine.position.z);
 myH=p.h;
 for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;const s=project(C,f.x,f.y+f.t*1.6,f.z);
 if(f.t>1.1){f.el.remove();floats.splice(i,1);continue}
-f.el.style.display=s?'':'none';if(s){f.el.style.transform=`translate(${s[0]+f.off}px,${s[1]-f.t*34}px) translate(-50%,-50%)`;f.el.style.opacity=Math.min(1,(1.1-f.t)*2.5)}}
+f.el.style.display=s&&f.t>=0?'':'none';if(s){f.el.style.transform=`translate(${s[0]+f.off}px,${s[1]-f.t*34}px) translate(-50%,-50%)`;f.el.style.opacity=Math.min(1,(1.1-f.t)*2.5)}}
 // quem continua me atacando de perto não perde a barra
 const foe=last&&W.a[last.i];if(foe&&foe.h>0&&foe.s=='Attacking'&&Math.hypot(foe.x-p.x,foe.z-p.z)<reach(p)+SP[foe.k].len)last.at=now;
 const i=p.h>0?pickTarget(W,p,last,now,{yaw:C&&Math.atan2(p.x-C.position.x,p.z-C.position.z),clear:world&&((a,b)=>line(world,a,b))}):-1,a=W.a[i];

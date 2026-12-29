@@ -1,6 +1,6 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
-import {waterY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
+import {waterY,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
 import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
 
@@ -241,7 +241,7 @@ const n=P.length/3,m=new T.Mesh(waterGeometry(P,Array(n).fill(13),Array(n).fill(
 const chunks=[];
 for(let cj=0;cj<NC;cj++)for(let ci=0;ci<NC;ci++)chunks.push({ci,cj,x:(ci+.5)*CS-HALF,z:(cj+.5)*CS-HALF,lod:-1,geo:[],mesh:null,solids:[],props:[],water:undefined});
 const chunkOf=(x,z)=>chunks[clamp(Math.floor((z+HALF)/CS),0,NC-1)*NC+clamp(Math.floor((x+HALF)/CS),0,NC-1)];
-for(const o of world.solids){o.y=H(o.x,o.z);if(!o.cave)chunkOf(o.x,o.z).solids.push(o)}
+for(const o of world.solids){o.y=groundY(H,o);if(!o.cave)chunkOf(o.x,o.z).solids.push(o)}
 for(const o of world.props){o.y=H(o.x,o.z);if(!o.hidden)chunkOf(o.x,o.z).props.push(o)}
 const caveRocks=world.solids.filter(o=>o.cave);
 const STEPS=[1,2,5];

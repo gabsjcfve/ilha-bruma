@@ -24,7 +24,7 @@ if(t.g===undefined){t.bl=Math.min(60,(t.bl||0)+dmg*.4);if(!t.h)t.age=0}else woun
 // pontos de água doce do mundo, calculados uma vez
 const shores=new WeakMap();
 const fresh=(world,x,z,r)=>world.drink?!!world.drink(x,z,r):world.depth(x,z)>.05;
-function water(a,world){let l=shores.get(world);if(!l){l=[];for(let x=-440;x<=440;x+=8)for(let z=-440;z<=440;z+=8){const d=world.depth(x,z);if(d>.1&&d<1&&(world.slope?.(x,z)??0)<.6&&fresh(world,x,z,1))l.push({x,z})}shores.set(world,l)}
+function water(a,world){let l=shores.get(world);if(!l){l=[];for(let x=-640;x<=640;x+=8)for(let z=-640;z<=640;z+=8){const d=world.depth(x,z);if(d>.1&&d<1&&(world.slope?.(x,z)??0)<.6&&fresh(world,x,z,1))l.push({x,z})}shores.set(world,l)}
 // distância, com punição se houver água funda no caminho
 const cost=p=>{let c=dist(a,p);for(let i=1;i<8;i++)if(world.depth(a.x+(p.x-a.x)*i/8,a.z+(p.z-a.z)*i/8)>1.2)c+=60;return c};
 return l.slice().sort((p,q)=>dist(a,p)-dist(a,q)).slice(0,12).sort((p,q)=>cost(p)-cost(q))[0]||null}

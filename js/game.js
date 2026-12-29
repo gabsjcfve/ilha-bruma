@@ -177,13 +177,18 @@ $('q').onchange=()=>setQuality($('q').value);setQuality(quality);initUI(()=>qual
 const preview=createPreview($('preview'),st=>{const m=$('preview-msg');
 m.textContent=st=='ok'?'':st=='erro'?'Prévia 3D indisponível neste aparelho — a escolha continua valendo.':'Carregando dinossauro…'});
 initSpeciesMenu(k=>preview.show(k));preview.show(+$('sp').value||0);
+let pace=0;
 function step(dt){if(document.hidden)return;const p=host?W.p[0]:mine;if(!host)mine.jump=Math.max(0,(mine.jump||0)-dt);
 ax=damp(ax,rawX,14,dt);ay=damp(ay,rawY,14,dt);if(Math.abs(ax)<.01)ax=0;if(Math.abs(ay)<.01)ay=0;
 let x=ax+(keys.KeyD|0)-(keys.KeyA|0),y=ay+(keys.KeyS|0)-(keys.KeyW|0);const l=Math.min(1,Math.hypot(x,y)),sr=W.p[me]||p;p.run=(run||keys.ShiftLeft)&&l>.1&&canRun(sr);
-if(l>.1&&sr.h>0&&!paused){p.r=Math.atan2(-x,-y)+yaw;
-// água rasa atrasa um pouco
-const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),v=SP[p.k].v*(.7+sr.g*.003)*(p.run?1.7:1)*legs(sr)*l*wade*dt;
-world.move(p,p.x+Math.sin(p.r)*v,p.z+Math.cos(p.r)*v,Math.min(9,SP[p.k].len));p.rest=0}
+const going=l>.1&&sr.h>0&&!paused;
+// curva suave (bicho grande vira mais devagar)
+if(going){const want=Math.atan2(-x,-y)+yaw;p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*Math.max(8,18-SP[p.k].len*.6)));p.rest=0}
+// água rasa atrasa um pouco; arranca progressivo e freia curto
+const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),top=going?SP[p.k].v*(.7+sr.g*.003)*(p.run?1.7:1)*legs(sr)*l*wade:0;
+pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?Math.max(4,10-SP[p.k].len*.3):16)));
+if(sr.h<=0||paused||(!going&&pace<.4))pace=0;
+if(pace>0)world.move(p,p.x+Math.sin(p.r)*pace*dt,p.z+Math.cos(p.r)*pace*dt,Math.min(9,SP[p.k].len));
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
 let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
