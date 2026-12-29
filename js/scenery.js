@@ -1,6 +1,6 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
-import {HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
+import {waterY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
 import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
 
@@ -231,7 +231,7 @@ for(let b=0;b<CH;b+=s)for(let a=0;a<CH;a+=s){const i=ci*CH+a,j=cj*CH+b,ks=[j*N+i
 let top=-99,low=1e9,turb=0,wet=false;for(const k of ks){if(WL[k]>-50){top=Math.max(top,WL[k]);low=Math.min(low,WL[k]);turb=Math.max(turb,TURB[k])}}
 if(top<-50||ks.every(k=>H0[k]>top))continue;
 const base=P.length/3,flow=(top-low)/(s*CELL);
-ks.forEach((k,n)=>{const y=WL[k]>-50?WL[k]:low;P.push((i+(n&1)*s)*CELL-HALF,y,(j+(n>>1)*s)*CELL-HALF);D.push(y-H0[k]);Tb.push(turb);F.push(flow)});
+ks.forEach((k,n)=>{const y=waterY(WL,N,i+(n&1)*s,j+(n>>1)*s,s);P.push((i+(n&1)*s)*CELL-HALF,y,(j+(n>>1)*s)*CELL-HALF);D.push(y-H0[k]);Tb.push(turb);F.push(flow)});
 I.push(base,base+2,base+1,base+1,base+2,base+3);wet=true}
 return P.length?waterGeometry(P,D,Tb,F,I):null}
 // oceano além da grade
