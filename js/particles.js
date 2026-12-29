@@ -7,7 +7,8 @@ import * as T from 'three';
 // Cinema item 11: particula alonga na direcao da velocidade quando o
 // jogador corre (setStretch 0..1) — risco de poeira, nao blur real.
 import {PARTICLES,ambientRates} from './palette.js';
-const CAP={low:PARTICLES.low.cap,med:PARTICLES.med.cap,high:PARTICLES.high.cap},
+export const PARTICLE_CAPS={low:PARTICLES.low.cap,med:PARTICLES.med.cap,high:PARTICLES.high.cap};
+const CAP=PARTICLE_CAPS,
 RATE={low:PARTICLES.low.rate,med:PARTICLES.med.rate,high:PARTICLES.high.rate};
 export function createParticles(scene){
 let cap=CAP.med,rate=RATE.med,head=0,quality='med',accP=0,accL=0;
@@ -44,7 +45,7 @@ col[i3]=r;col[i3+1]=g;col[i3+2]=b;size[i]=sz;grow[i]=gr;grav[i]=gv;
 sway[i]=sw;alphaK[i]=ak;life[i]=span[i]=ttl;alpha[i]=ak}
 // dir (dx,dz) opcional: poeira de corrida/derrapagem sai para trás do bicho
 function burst(x,y,z,type,scale=1,count=8,dx=0,dz=0){
-const n=Math.max(1,Math.round(count*rate));
+const n=Math.max(1,Math.min(72,Math.round(count*rate)));
 for(let k=0;k<n;k++){const a=rnd()*6.28,sp=(.4+rnd()*.9)*scale;
 if(type=='spark')spawn(x+(rnd()-.5)*scale,y+rnd()*scale*.5,z+(rnd()-.5)*scale,
  (rnd()-.5)*1.2,2.2+rnd()*2.4*scale,(rnd()-.5)*1.2,.8+rnd()*.7,.5+rnd()*.6,1,.82,.3,.6);
@@ -63,6 +64,11 @@ else if(type=='pollen')spawn(x+(rnd()-.5)*2*scale,y+rnd()*scale,z+(rnd()-.5)*2*s
 else if(type=='leafFall')spawn(x+(rnd()-.5)*2.4*scale,y+rnd()*scale,z+(rnd()-.5)*2.4*scale,
  (rnd()-.5)*.5+dx,-.25-rnd()*.3,(rnd()-.5)*.5+dz,2.6+rnd()*1.6,
  .32+rnd()*.2,.42+rnd()*.26,.58,.22,.06,.5,1.7,.85);
+else if(type=='ripple')spawn(x,y+.03,z,Math.cos(a)*.55*scale,0,Math.sin(a)*.55*scale,
+1.6+rnd()*.9,.7*scale,.8,.93,.96,2.2*scale,0,0,.32);
+else if(type=='print')spawn(x,y+.02,z,0,0,0,7+rnd()*5,.55*scale,.32,.26,.18,.01,0,0,.4);
+else if(type=='ember')spawn(x+(rnd()-.5)*scale,y+rnd()*.4,z+(rnd()-.5)*scale,
+(rnd()-.5)*.5+dx,.9+rnd()*1.3,(rnd()-.5)*.5+dz,1.4+rnd()*1.6,.16+rnd()*.2,1,.45,.12,.05,-.55,1.4,.85);
 else spawn(x+Math.cos(a)*.35*scale,y+.12,z+Math.sin(a)*.35*scale,
  Math.cos(a)*sp*.7+dx,.5+rnd()*1.1*scale,Math.sin(a)*sp*.7+dz,.7+rnd()*.7,1.1+rnd()*1.6,.72,.64,.5,2.6)}}
 function update(dt){
@@ -90,6 +96,18 @@ while(accP>=1){accP-=1;const a=rnd()*6.28,d=4+rnd()*11;
 const x=ctx.x+Math.cos(a)*d,z=ctx.z+Math.sin(a)*d;
 spawn(x,ctx.H(x,z)+.5+rnd()*2.2,z,(ctx.wind||.25)*.7,.04+rnd()*.12,(ctx.wind||.25)*.25,
 3.2+rnd()*2.2,.17+rnd()*.14,1,.86,.45,.02,-.015,1,.5)}
+const volc=['volcano','vulcao','lava','ash'].includes(ctx.biome)||(ctx.volcano||0)>.25;
+if(volc){accP+=dt*(quality=='low'?2:quality=='med'?4:7);
+while(accP>=1){accP-=1;const a=rnd()*6.28,d=3+rnd()*13;
+const x=ctx.x+Math.cos(a)*d,z=ctx.z+Math.sin(a)*d;
+spawn(x,ctx.H(x,z)+.3+rnd()*1.6,z,(ctx.wind||.25)*.9,.7+rnd(),(ctx.wind||.25)*.3,
+1.6+rnd()*1.8,.14+rnd()*.18,1,.42,.1,.04,-.5,1.4,.8)}}
+else if(ctx.day<.2&&['jungle','forest','swamp','river','fernwood'].includes(ctx.biome)){
+accP+=dt*(quality=='low'?1.2:2.6);
+while(accP>=1){accP-=1;const a=rnd()*6.28,d=3+rnd()*12;
+const x=ctx.x+Math.cos(a)*d,z=ctx.z+Math.sin(a)*d;
+spawn(x,ctx.H(x,z)+.5+rnd()*1.8,z,(rnd()-.5)*.4,.06,(rnd()-.5)*.4,
+2.6+rnd()*2,.15+rnd()*.12,.75,1,.42,.02,-.02,1.6,.9)}}
 while(accL>=1){accL-=1;const tx=ctx.tree?ctx.tree[0]:ctx.x,tz=ctx.tree?ctx.tree[1]:ctx.z;
 const x=tx+(rnd()-.5)*7,z=tz+(rnd()-.5)*7;
 spawn(x,ctx.H(x,z)+3.5+rnd()*4.5,z,(ctx.wind||.25)*1.1,-.25-rnd()*.3,(ctx.wind||.25)*.4,
@@ -97,4 +115,6 @@ spawn(x,ctx.H(x,z)+3.5+rnd()*4.5,z,(ctx.wind||.25)*1.1,-.25-rnd()*.3,(ctx.wind||
 return{burst,update,ambient,setStretch:v=>{stretch=v;mat.uniforms.uStretch.value=v},stretch:()=>stretch,
 setQuality(q){quality=PARTICLES[q]?q:'med';cap=CAP[q]||CAP.med;rate=RATE[q]||RATE.med;head%=cap;
 for(let i=cap;i<CAP.high;i++){life[i]=0;alpha[i]=0}},
-alive:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;return n}}}
+alive:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;return n},
+stats:()=>{let n=0;for(let i=0;i<cap;i++)if(life[i]>0)n++;
+return{cap,alive:n,quality,calls:1}}}}

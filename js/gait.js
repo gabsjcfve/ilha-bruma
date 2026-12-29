@@ -45,7 +45,7 @@ const body=piv.parent;
 legs.forEach((l,j)=>{const mix=key=>((info.Walk?info.Walk[key][j]*W:0)+(info.Run?info.Run[key][j]*R:0))/sum;
 // relevo: diferença entre o chão sob a pata e o plano do corpo
 let lift=0;if(ground&&body){l.foot.getWorldPosition(v);const q=body.worldToLocal(u.copy(v));q.y=0;body.localToWorld(q);
-const max=len*.1,want=Math.max(-max,Math.min(max,ground(v.x,v.z)-q.y));l.y+=(want-l.y)*Math.min(1,dt*12);lift=l.y}else l.y=0;
+const max=len*.1,want=Math.max(-max,Math.min(max,ground(v.x,v.z)-q.y));l.y+=(want-l.y)*Math.min(1,dt*12);lift=l.y}else{l.y+=(0-l.y)*(dt>0?Math.min(1,dt*10):1);lift=l.y} // 2.0: sair do chão (decolar/entrar na água) decai suave, sem salto do pé
 const cur=local(l.foot),stance=l.prev===null||cur-l.prev<=.001;l.prev=cur;
 const delta=sum<.01?0:(cur-mix('mean'))*(mix('gain')-1)*Math.min(1,sum)*scale;
 // apoio: pata em fase de apoio perto do chao mas flutuando (clipes assimetricos,

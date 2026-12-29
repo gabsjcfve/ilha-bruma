@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun} from './models.js';
-import {SP,P,modeOf,carcass,action as act_} from './rules.js';
+import {SP,P,modeOf,carcass,moveProfile,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
 import {eventInfo,objectiveText} from './quests.js';
@@ -26,7 +26,7 @@ import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,da
 import {ensureMotion,stepFly,stepSwim,flyCollide,surfaceAt} from './motion.js';
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
-import {stepSurface,stepBurst,motionFactor,fovFor} from './palette.js';
+import {stepSurface,stepBurst,motionFactor,fovFor,volcanoK} from './palette.js';
 import {createFishRender,playerCatch,nearestFish,fishHint,fishInRange,FISH_EATERS} from './fish.js';
 import {createMysteryRender,MYS_TOTAL,nextClue,mysCount} from './mysteries.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
@@ -42,7 +42,7 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
 let world,scenery,atmo,map,env_,life,fishRender,mysteryRender,solo=false,hp=100,gradeKey='';const particles=createParticles(S);
-function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');gradeKey='';const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
+function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');gradeKey='';const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);life?.setQuality?.(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
 atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);fishRender?.mesh.removeFromParent();fishRender=createFishRender(T,S,world);mysteryRender?.group.removeFromParent();mysteryRender=createMysteryRender(T,S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
@@ -211,13 +211,13 @@ const vert=paused||sr.h<=0?0:vertHold||(keys.Space?1:0)||(keys.KeyX?-1:0);
 p.vert=vert;
 // curva suave (bicho grande e voo em velocidade viram mais devagar)
 if(going){const want=Math.atan2(-x,-y)+yaw;
-const turnRate=(SP[p.k].fly&&p.air?5.5:Math.max(8,18-SP[p.k].len*.6));
+const turnRate=moveProfile(p.k,sr.g).turn*(SP[p.k].fly&&!p.air?.8:1);
 p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*turnRate));p.rest=0}
 // velocidades por modo: voo cruzeiro/impulso, pousado devagar, nado fundo
 const dep=world.depth(p.x,p.z);
 const modeK=SP[p.k].fly?(p.air?(p.run?2.15:1.45):.55):SP[p.k].swim?(dep>.4?(p.run?1.55:1.18):.8):1-Math.min(.45,dep*.3);
 const top=going?SP[p.k].v*(.7+sr.g*.003)*(SP[p.k].fly||SP[p.k].swim?1:p.run?1.7:1)*legs(sr)*l*modeK:0;
-pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?Math.max(4,10-SP[p.k].len*.3):16)));
+{const mp=moveProfile(p.k,sr.g);pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?mp.accel*1.6:mp.brake*1.8)))}
 if(sr.h<=0||paused||(!going&&pace<.4&&!p.air))pace=0;
 if(pace>0){const nx=p.x+Math.sin(p.r)*pace*dt,nz=p.z+Math.cos(p.r)*pace*dt;
 if(SP[p.k].fly&&p.air){const[fx,fz,hit]=flyCollide(p,world,nx,nz,1.1);p.x=fx;p.z=fz;
@@ -318,7 +318,7 @@ const y=surf=='splash'?world.level(x,z):gy;
 particles.burst(x-fx*sc*.6,y,z-fz*sc*.6,b.type,b.scale,b.count,
 -fx*u.v*.16,-fz*u.v*.16)}}}
 if(d.o.visible=show){const dep=world.depth(e.x,e.z),wetF=dep>.04?.85:Math.min(1,W.wet*.75+W.rain*.35);
-animate(d.o,e,dt,sc,H,wetF);
+animate(d.o,e,dt,sc,H,wetF,dep); // 2.0: profundidade real p/ nado do espinossauro
 // cinema item 7: borrao de reflexo na agua esticado p/ a camera
 const u=d.o.userData;
 if(u.refl){const lvl=world.level(e.x,e.z),on=dep>.05&&lvl>-50&&quality!='low';
@@ -446,7 +446,7 @@ ambT-=dt;if(ambT<=0){ambT=.5;const t=world.nearby(p.x,p.z,20)
 .find(o=>['tall','tall2','ancient','small','palm','araucaria','swamp'].includes(o.kind));
 ambTree=t?[t.x,t.z]:null}
 particles.ambient(dt,{x:p.x,z:p.z,biome,day:atmoDay,wind:W.wind,H,
-nearTree:!!ambTree,tree:ambTree});
+nearTree:!!ambTree,tree:ambTree,volcano:volcanoK(p.x,p.z)});
 {const qq=W.p[me],ev=eventInfo(W);
 if(qq){if(lastEvo===null)lastEvo=qq.evo||0;
 else if((qq.evo||0)>lastEvo){lastEvo=qq.evo;lastQc=qq.qc||0; // crescer: celebração maior
@@ -465,7 +465,7 @@ uiSound('alarm');voice(3,'longa',{x:ev.x,z:ev.z},p,.85);navigator.vibrate?.([90,
 else if(ev.k=='ninho'){found='Ninho em perigo! Predadores rondam os ovos — defenda o ninho.';foundT=7;
 uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
-sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,meId:'p'+me});
+sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,volcano:volcanoK(p.x,p.z),meId:'p'+me});
 if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
 scenery.update(p.x,p.z,yaw,W.b,dt);
 // camera submersa? nivel da agua no ponto da camera x altura dela

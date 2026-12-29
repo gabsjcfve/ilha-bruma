@@ -64,7 +64,7 @@ return mx? (mx-mn)/mx:0};
 export const PLANT_SCALE_MAX=1.4;
 export const VEG={
 grass:{maxH:.58,shrink:.45,blades:12},
-flower:{maxH:.72,shrink:.5,petals:6,heads:5},
+flower:{maxH:.72,shrink:.5,petals:6,heads:4},
 fern:{maxH:.68,shrink:.55,fronds:15},
 bush:{maxH:.88,shrink:.55,layers:5},
 broad:{maxH:.82,shrink:.6,leaves:7},
@@ -72,7 +72,9 @@ reeds:{maxH:1.9,shrink:.55},
 shore:{maxH:.5,shrink:.6},
 food:{maxH:1.15,shrink:.7,layers:5},
 lily:{maxH:.22,shrink:1},roots:{maxH:.5,shrink:1},litter:{maxH:.08,shrink:1},
-twigs:{maxH:.25,shrink:1},pebbles:{maxH:.3,shrink:1}};
+twigs:{maxH:.25,shrink:1},pebbles:{maxH:.3,shrink:1},
+// 2.0: cogumelos (sombra úmida/caverna) e broto pré-histórico enrolado
+mushroom:{maxH:.42,shrink:.6},sprout:{maxH:.55,shrink:.55}};
 export const FLOWER_COLORS=[0xff5f9e,0xffd23e,0xa855f7,0xff7a45,0xffffff];
 export const GRASS_COLORS=[0x7fbf3a,0x9ccf4a,0x5da83e,0xb5d95e,0x6cb84a];
 export function vegNearFactor(kind,d){const m=VEG[kind];if(!m||m.shrink>=1)return 1;
@@ -84,7 +86,7 @@ VEG[kind].maxH*scale*vegNearFactor(kind,d);
 // sólido (geometrias em js/flora.js), cor/escala por bioma e água.
 // Tudo puro e determinístico: a variante sai do tint já gerado pela seed,
 // sem mudar posição, colisão nem distribuição dos sólidos existentes.
-export const SOLID_VARIANTS={tall:3,tall2:3,ancient:1,small:3,palm:2,araucaria:2,
+export const SOLID_VARIANTS={tall:3,tall2:3,ancient:2,small:3,palm:3,araucaria:2,
 swamp:2,dead:2,fallen:2,cycad:2,rock:3,rock2:2,spire:2,bones:2,nest:2};
 export const variantOf=(kind,tint=0)=>{const n=SOLID_VARIANTS[kind]||1;
 return Math.min(n-1,Math.floor(((tint%1)+1)%1*n))};
@@ -92,7 +94,44 @@ return Math.min(n-1,Math.floor(((tint%1)+1)%1*n))};
 // pântano musgoso, serra fria, praia clara; pedra ganha tom quente/frio.
 const BIOME_TINT={jungle:[.82,1.02,.8],forest:[.95,1.05,.88],clearing:[1.08,1.1,.82],
 plain:[1.18,1.08,.72],river:[.92,1.08,.95],swamp:[.78,.95,.68],mountain:[.88,.98,1.08],
-rocky:[1.12,1,.85],beach:[1.2,1.12,.9],cave:[.8,.82,.9],sea:[1,1,1]};
+rocky:[1.12,1,.85],beach:[1.2,1.12,.9],cave:[.8,.82,.9],sea:[1,1,1],
+// 2.0: cânion/samambaias/recife não tinham tint (caíam no neutro)
+canyon:[1.22,.92,.72],fernwood:[.8,1.06,.82],reef:[1.14,1.1,.88]};
+// 2.0 — vulcão (visual sobre a mesma geografia): centro da cratera e
+// raio de influência da rocha escura/cinza; scenery.js pinta terreno,
+// sólidos e fendas de lava a partir daqui, sem tocar no relevo.
+export const VOLCANO={x:-370,z:300,r:150,basalt:0x3d3833,ash:0x6e675e,
+lava:0xff5a1e,lavaHot:0xffc23e,smoke:0x8a8d90};
+// quanto o ponto está sob influência vulcânica (0 longe, 1 na cratera)
+export function volcanoK(x,z){const d=Math.sqrt((x-VOLCANO.x)**2+(z-VOLCANO.z)**2);
+const t=Math.min(1,Math.max(0,(VOLCANO.r-d)/90));return t*t*(3-2*t)}
+// 2.0 — identidade de bioma p/ atmosfera: cor da névoa (misturada por
+// cima do horizonte), densidade local extra, dossel (quanto o sol
+// direto é filtrado) e rebote do chão. atmosphere.js interpola suave
+// entre biomas; valores contidos p/ não quebrar a leitura noturna.
+export const BIOME_MOOD={
+sea:{fog:0x9fc4d8,thick:0,canopy:1,ground:0x3a5a6a},
+beach:{fog:0xf2e2b8,thick:.04,canopy:1,ground:0x8a7a4a},
+swamp:{fog:0x7d9a5e,thick:.6,canopy:.9,ground:0x3d5230},
+river:{fog:0xa8c8b0,thick:.25,canopy:.94,ground:0x46683a},
+mountain:{fog:0xb8c4dc,thick:.2,canopy:1,ground:0x5a6070},
+rocky:{fog:0xd8c0a0,thick:.1,canopy:1,ground:0x7a6248},
+plain:{fog:0xd8e4a8,thick:.05,canopy:1,ground:0x6a7a3a},
+jungle:{fog:0x5d8a68,thick:.24,canopy:.8,ground:0x33502e},
+forest:{fog:0x86b088,thick:.14,canopy:.9,ground:0x40603a},
+clearing:{fog:0xcfe4b0,thick:.06,canopy:.97,ground:0x5a7a3e},
+cave:{fog:0x020304,thick:1,canopy:.1,ground:0x2a2622},
+canyon:{fog:0xe0a878,thick:.16,canopy:1,ground:0x8a5638},
+fernwood:{fog:0x6da878,thick:.26,canopy:.82,ground:0x2e5234},
+reef:{fog:0xa8dcd8,thick:.08,canopy:1,ground:0x7a8a6a}};
+export const biomeMood=b=>BIOME_MOOD[b]||BIOME_MOOD.forest;
+// 2.0 — rajada de vento (visual, local): soma de senos lentos gera
+// frentes que atravessam a mata; 0 = calmaria, ~1 = rajada cheia.
+// gustiness vem do clima (weather.js); wind é a média oficial.
+export function gustAt(t,wind=.25,gustiness=.4){
+const wave=.5+.5*Math.sin(t*.43+Math.sin(t*.17)*2.1)*Math.sin(t*.29+1.7);
+const front=Math.pow(wave,2.2);
+return Math.min(1.4,wind*(.55+gustiness*1.5*front))}
 export function solidTint(kind,biome,tint=0){const b=BIOME_TINT[biome]||[1,1,1];
 const v=((tint*7)%1),w=((tint*13)%1),rock=kind=='rock'||kind=='rock2'||kind=='spire';
 const base=kind=='bones'||kind=='nest'?[.96+v*.1,.93+tint*.08,.86+w*.1]

@@ -67,9 +67,12 @@ export function stepFly(e,world,dt,{vert=0,forward=0,stamina=100}={}){
   return ev}
  let target;
  if(vert>0)target=(stamina>1?FLY.climb:FLY.climb*.22)*Math.min(1,vert);
- else if(vert<0)target=-FLY.sink*Math.min(1,-vert);
+ else if(vert<0){target=-FLY.sink*Math.min(1,-vert);
+  // flare de pouso (2.0): perto do solo a descida amortece p/ as asas
+  // abertas frearem, em vez de despencar até o toque
+  if(e.y<surf+9)target=Math.max(target,-2.6)}
  else target=forward>.15?-FLY.glide:-FLY.stall; // planar quase mantém
- e.vy=damp(e.vy,target,2.4,dt);
+ e.vy=damp(e.vy,target,vert<0&&e.y<surf+9?4.2:2.4,dt); // flare freia rápido
  e.y+=e.vy*dt;
  const ceil=Math.min(FLY.ceil,surf+FLY.above);
  if(e.y>ceil){e.y=ceil;e.vy=Math.min(e.vy,0);ev.ceiling=1}

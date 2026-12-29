@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {waterY,waterQuads,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
 import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS} from './palette.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS,VOLCANO,volcanoK} from './palette.js';
 
 export const QUALITY={
 low:{n:'Baixo',pr:1,view:170,lod:45,far:165,plants:30,step:3.3,shadow:0,drops:300,motes:40,rays:false,terrain:[90,170]},
@@ -17,16 +17,26 @@ const tex=atlas();
 // vegetação baixa (atributo shrink<1) encolhe perto do jogador p/ não tapar o dino
 const playerU={value:new T.Vector2(1e6,1e6)};
 const sssU={value:SSS.med.leaf}; // cinema item 8
-const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uPlayer=playerU;
+uni.gust??={value:.25}; // 2.0 rajada (atmosphere escreve; visual local)
+const windAmpU={value:1}; // Baixo reduz o balanço, não apaga
+const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.uTime=uni.time;s.uniforms.uWind=uni.wind;s.uniforms.uGust=uni.gust;s.uniforms.uWindAmp=windAmpU;s.uniforms.uRainW=uni.rain;s.uniforms.uPlayer=playerU;
 s.uniforms.uSun=uni.sunDir;s.uniforms.uSunCol=uni.sunCol;s.uniforms.uWet=uni.wet;s.uniforms.uLight=uni.light;s.uniforms.uSss=sssU;
-s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind;uniform vec2 uPlayer;uniform vec3 uSun;varying vec3 vSunV;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+s.vertexShader='attribute float sway;attribute float shrink;uniform float uTime,uWind,uGust,uWindAmp,uRainW;uniform vec2 uPlayer;uniform vec3 uSun;varying vec3 vSunV;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vSunV=normalMatrix*uSun;
 #ifdef USE_INSTANCING
 float kf=mix(shrink,1.,smoothstep(1.4,6.,distance(instanceMatrix[3].xz,uPlayer)));
 transformed.y*=kf;transformed.xz*=mix(.85,1.,kf);
-float ph=instanceMatrix[3].x*.13+instanceMatrix[3].z*.11;
-float g=sin(uTime*(1.1+uWind)+ph)+.4*sin(uTime*3.1+ph*2.7+position.y);
-transformed.x+=g*sway*(.08+uWind*.55);transformed.z+=sin(uTime*1.7+ph+position.x)*sway*(.05+uWind*.3);
+vec2 ipos=instanceMatrix[3].xz;
+float ph=ipos.x*.13+ipos.y*.11;
+// 2.0 frente de vento viajante: a rajada atravessa a mata em onda
+// (fase pela posicao no mundo), copa inclina junto e a folha treme
+float front=.5+.5*sin(uTime*1.15-(ipos.x*.055+ipos.y*.038));
+float amp=(.05+uGust*.6*(.45+.55*front))*uWindAmp;
+float g=sin(uTime*(1.1+uWind*1.6)+ph)+.4*sin(uTime*3.4+ph*2.7+position.y);
+float tremor=sin(uTime*9.+ph*7.+position.y*2.)*uRainW*.35;
+transformed.x+=(g+tremor)*sway*amp;
+transformed.z+=sin(uTime*1.7+ph+position.x)*sway*amp*.55;
+transformed.y-=abs(g)*sway*amp*.14; // copa abaixa na rajada
 #endif`);
 // folha iluminada igual dos dois lados; o que encosta na câmera se desfaz para não tapar a visão
 s.fragmentShader=('uniform vec3 uSunCol;uniform float uWet,uLight,uSss;varying vec3 vSunV;\n')+s.fragmentShader
@@ -128,7 +138,7 @@ gCol*=.84+.32*gn2.r;
 vec3 dirtCol=gCol*vec3(1.2,1.02,.66)+vec3(.03,.018,.004);
 gCol=mix(gCol,dirtCol,vSurf.z*smoothstep(.26,.72,gPatch)*.95);
 gCol=mix(gCol,uMoss*(.55+.55*gn2.r),vSurf.y*smoothstep(.24,.68,gPatch*.7+gn2.g*.3)*.92);
-vec3 stoneCol=uStone*(.78+.4*gn2.r)*(.92+.16*sin(vW.y*1.7+gn1.b*4.));
+vec3 stoneCol=uStone*(.78+.4*gn2.r)*(.86+.28*smoothstep(.35,.65,fract(vW.y*.31+gn1.b*.8)));
 gCol=mix(gCol,stoneCol,vSurf.w*smoothstep(.16,.6,gPatch)*.95);
 float mudK=vSurf.x*smoothstep(.1,.55,gn1.b*.65+gPatch*.35);
 gCol=mix(gCol,mix(uMud,uMudDark,gn2.g)*(.8+.35*gn2.r),clamp(mudK,0.,1.)*.94);
@@ -159,7 +169,18 @@ const sv=groundMix(b,{h,ny,nearWater:nw,trail:TRAIL[k],noise:vnoise(x/26,z/26)})
 surfTmp[0]=sv[0];surfTmp[1]=sv[1];surfTmp[2]=sv[2];surfTmp[3]=sv[3];
 const n=hash(i>>3,j>>3,4),n2=hash(i,j,5);
 if(b=='jungle'||b=='forest'||b=='fernwood')c.lerp(d.set(0x6a5636),n*.28);if(b=='canyon')c.lerp(d.set(0xd98a52),n*.4);if(b=='plain'||b=='clearing')c.lerp(d.set(0xc4b45e),n*.3);
-if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.2));c.offsetHSL(0,0,(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.14)}
+// 2.0 transicao praia-floresta: areia alta ganha manchas de grama
+if(b=='beach'&&h>1.1)c.lerp(d.set(0x7ab84a),smooth((h-1.1)/1.6)*(.25+.55*vnoise(x/18,z/18)));
+if(b=='reef'&&h>.8)c.lerp(d.set(0x8ab85a),smooth((h-.8)/1.2)*.4*vnoise(x/15,z/15));
+// 2.0 vulcao: basalto escuro + cinza por cima da mesma geografia;
+// musgo some, pedra domina os pesos do shader
+const vk=volcanoK(x,z);
+if(vk>0){c.lerp(d.set(VOLCANO.ash),vk*.45);c.lerp(d.set(VOLCANO.basalt),vk*vk*.75);
+surfTmp[1]*=1-vk;surfTmp[3]=Math.max(surfTmp[3],vk*.9);surfTmp[2]*=1-vk*.7}
+if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:b=='canyon'?0xa85a38:0x8d8474),smooth((.8-ny)/.2));
+// 2.0 estratos do penhasco/canion: bandas alternadas por altura
+const band=Math.floor((h+hash(i>>4,j>>4,6)*3)/3.2)%2;
+c.offsetHSL(band?.015:-.01,band?.05:-.03,(band?.055:-.05)+(hash(Math.floor((h+hash(i>>4,j>>4,6)*5)/4),0,8)-.5)*.08)}
 // musgo e vegetação rala nas encostas da serra
 if(b=='mountain'&&ny>.55&&hash(i>>2,j>>2,11)>.55)c.lerp(d.set(0x5da244),.55);
 if(h>78)c.lerp(d.set(0xc9ccd6),smooth((h-78)/30));
@@ -167,7 +188,8 @@ const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl
 else if(wl>-50&&h<wl+1){ // margem umida legivel (overhaul): faixa de
 // lama/areia molhada entre a agua e a terra seca, some em 1 m de altura
 const t=1-(h-wl);c.lerp(d.set(b=='beach'?0xa89478:0x5c4a3a),t*.62);c.multiplyScalar(1-t*.24)}
-if(TRAIL[k])c.set(PAL.trail);
+if(TRAIL[k]){c.set(PAL.trail); // caminho de terra batida com desgaste
+c.lerp(d.set(0x9a8468),n*.5);c.lerp(d.set(0xcbb894),vnoise(x/7,z/7)*.45)}
 return c.offsetHSL(0,0,(n2-.5)*.035)}})();
 function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],Sf=[],U=[],I=[];
 const h=(i,j)=>H0[clamp(j,0,N-1)*N+clamp(i,0,N-1)];
@@ -222,9 +244,17 @@ col+=uSunCol*spark*.2*(1.-vT)*uLight;
 float ring=uRain*smoothstep(.92,1.,sin(length(fract(vW.xz*.55)-.5)*22.-uTime*7.))*.35;
 float lace=.5+.5*sin(vW.x*3.1+vW.z*2.7+uTime*2.2+sin(vW.x*1.3-uTime)*2.);
 float foam=(smoothstep(.85,0.,vD)*.45+smoothstep(.34,0.,vD)*(.35+.65*lace))*(1.-vT*.75);
+// 2.0 arrebentacao da praia: faixa de espuma que avanca e recua no
+// raso do mar (nivel ~0), duas ondas defasadas
+float seaK=1.-smoothstep(.4,1.6,vW.y);
+float surf=(smoothstep(.75,.25,abs(vD-(.42+.3*sin(uTime*.85+sin(vW.x*.05+vW.z*.04)*3.))))*.8
++smoothstep(.5,.15,abs(vD-(.16+.12*sin(uTime*.85+2.1))))*.9)*seaK*(.45+.55*lace);
+foam=max(foam,surf*.85);
 float fall=smoothstep(.1,.55,vF)*(.5+.5*sin(vW.x*2.2+vW.z*2.6+vW.y*3.4+uTime*12.));
-float streak=smoothstep(.05,.3,vF)*pow(.5+.5*sin((vW.x+vW.z)*4.5-uTime*7.),4.)*.5;
-col=mix(col,vec3(1.000,1.000,1.000)*(.22+uLight),clamp(foam*.55+fall+streak+ring,0.,.92));
+// 2.0 correnteza: riscos alongados descendo o rio (fluxo vF manda)
+float streak=smoothstep(.03,.26,vF)*pow(.5+.5*sin((vW.x+vW.z)*3.4-uTime*(5.+vF*22.)+sin((vW.x-vW.z)*1.7)*2.4),4.)*.65;
+float eddy=smoothstep(.04,.2,vF)*pow(.5+.5*sin(vW.x*5.2-uTime*9.+sin(vW.z*4.1+uTime*6.)),6.)*.4;
+col=mix(col,vec3(1.000,1.000,1.000)*(.22+uLight),clamp(foam*.55+fall+streak+eddy+ring,0.,.92));
 float a=clamp(mix(0.5,0.94,d)+vT*.4+reflK*.3+fall+foam*.35,0.,.97);
 a*=smoothstep(0.,.16,vD);
 float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
@@ -265,7 +295,7 @@ for(let v=0;v<nv;v++){near[k].push(pool(solidGeometry(k,false,v),Math.ceil(capN/
 farM[k].push(pool(solidGeometry(k,true,v),Math.ceil(capF/nv)+60,false))}};
 for(const k of SOLID_KINDS)poolSet(k,k=='tall'||k=='tall2'||k=='small'?420:260,k=='tall'||k=='tall2'||k=='small'?1500:700);
 for(const k of PROP_KINDS)poolSet(k,40,40);
-for(const k of PLANT_KINDS)plantM[k]=pool(plantGeometry(k),k=='fern'||k=='grass'?2200:1100,false);
+for(const k of PLANT_KINDS)plantM[k]=pool(plantGeometry(k),k=='fern'||k=='grass'?2600:1300,false);
 const food=pool(plantGeometry('food'),world.bushes.length,true);
 const put=(m,x,y,z,rot,sx,sy,tint,opt)=>{const i=m.count;if(i>=m.instanceMatrix.count)return;D.position.set(x,y,z);
 D.rotation.set(opt?.tilt||0,rot,(opt?.tilt||0)*.6);D.scale.set(sx,sy,opt?.sz??sx);D.updateMatrix();m.setMatrixAt(i,D.matrix);
@@ -274,8 +304,11 @@ else col.setRGB(.78+((tint*7)%1)*.42,.88+tint*.28,.72+((tint*13)%1)*.3);
 m.setColorAt(i,col);m.count=i+1};
 // sólido/prop com variante, cor por bioma e silhueta (largura/altura/inclinação)
 const putSolid=(set,o,y,boost=1)=>{const sh=solidShape(o.kind,o.tint),v=variantOf(o.kind,o.tint);
+let rgb=solidTint(o.kind,o.b,o.tint);
+const vk=volcanoK(o.x,o.z); // 2.0: perto do vulcão tudo escurece/cinza
+if(vk>0){const k=vk*.62;rgb=[rgb[0]*(1-k)+.34*k,rgb[1]*(1-k)+.33*k,rgb[2]*(1-k)+.32*k]}
 put(set[o.kind][v],o.x,y,o.z,o.rot,o.s*sh.w,o.s*sh.h*boost,o.tint,
-{sz:o.s*sh.w*(0.9+((o.tint*17)%1)*.25),tilt:sh.lean,rgb:solidTint(o.kind,o.b,o.tint)})};
+{sz:o.s*sh.w*(0.9+((o.tint*17)%1)*.25),tilt:sh.lean,rgb})};
 const flush=m=>{m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true};
 
 // pontos de referência procedurais (1 draw call): arco, cristais, círculo
@@ -322,8 +355,111 @@ const cf=(1-.5*Math.min(1,s/c.len))*(.7+.3*Math.sin(t));C.push(col.r*cf,col.g*cf
 const rings=[];for(let i=0;i<=S;i++)rings.push(ring(i/S*c.len,1,0));
 rings.push(ring(c.len+1.5,.55,0),ring(c.len+2,0,0));
 for(let i=1;i<rings.length;i++)for(let a=0;a<A;a++){const p=rings[i-1]+a,q=rings[i]+a;I.push(p,q,p+1,p+1,q,q+1)}
+// 2.0 estalactites/estalagmites na mesma malha (0 draw call novo) e
+// musgo esverdeando a boca; fundo segue escuro p/ leitura da lanterna
+for(let i=0;i<26;i++){const s=3+hash(i,1,61)*(c.len-5),side=(hash(i,2,61)-.5)*(c.w*1.1),
+hang=i%3!==0,len=1.2+hash(i,3,61)*2.6,r=.32+hash(i,4,61)*.4,
+cx=c.x+c.dx*s+lx*side,cz=c.z+c.dz*s+lz*side,
+top=c.floor+8.6-Math.abs(side)*.55,base=P.length/3;
+const tipY=hang?top-len:c.floor+len*.8,ringY=hang?top:c.floor-.2;
+for(let a=0;a<5;a++){const t=a/5*6.283;
+P.push(cx+Math.cos(t)*r,ringY,cz+Math.sin(t)*r);
+col.copy(base).offsetHSL(0,0,(hash(i,a,62)-.5)*.09);
+const cf=.32+.4*Math.min(1,s/c.len);C.push(col.r*cf,col.g*cf,col.b*cf);U.push(a,3)}
+P.push(cx,tipY,cz);col.copy(base).offsetHSL(0,0,.06);
+C.push(col.r*.5,col.g*.5,col.b*.5);U.push(2.5,4);
+for(let a=0;a<5;a++)I.push(base+a,base+5,base+(a+1)%5)}
+for(let i=0;i<P.length/3;i++){const s=(P[i*3]-c.x)*c.dx+(P[i*3+2]-c.z)*c.dz;
+if(s<9&&P[i*3+1]<c.floor+5){const k=(1-s/9)*.5; // boca com musgo
+C[i*3]=C[i*3]*(1-k)+.16*k;C[i*3+1]=C[i*3+1]*(1-k)+.34*k;C[i*3+2]*=1-k}}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
 const m=new T.Mesh(g,rockMat);m.castShadow=true;m.receiveShadow=true;root.add(m)}
+
+// ---------- vulcão (2.0): fendas de lava, fumaça e brasas ----------
+// Visual sobre a mesma geografia: fitas emissivas conformadas ao relevo
+// descendo o cone a partir da cratera (-370,300), pulso lento no shader;
+// fumaça/brasas em Points animados no vertex (0 custo de CPU por quadro).
+const lavaMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+polygonOffset:true,polygonOffsetFactor:-2,
+uniforms:{uTime:uni.time,uLight:uni.light,uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar},
+vertexShader:`attribute float aHeat;varying float vHeat;varying vec3 vW;
+void main(){vHeat=aHeat;vW=position;
+gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+fragmentShader:`uniform float uTime,uLight,uNear,uFar;uniform vec3 uFog;
+varying float vHeat;varying vec3 vW;
+void main(){float pulse=.72+.28*sin(uTime*1.4+vW.x*.35+vW.z*.3);
+float crust=smoothstep(.25,.75,.5+.5*sin(vW.x*2.1+sin(vW.z*1.8)*3.));
+vec3 col=mix(vec3(.16,.05,.02),vec3(1.,.32,.06),vHeat*pulse);
+col=mix(col,vec3(1.,.72,.2),pow(vHeat,3.)*pulse*(1.-crust*.6));
+col*=1.15-.45*uLight; // brilha mais no escuro, sem virar farol de dia
+float f=smoothstep(uNear,uFar,distance(cameraPosition,vW));
+gl_FragColor=vec4(mix(col,uFog,f),.96*(1.-f*.5));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+{const P=[],Ht=[],I=[];
+const crack=(a,r0,r1,w0,seed)=>{let prev=null;
+for(let i=0;i<=7;i++){const t=i/7,r=r0+(r1-r0)*t,
+ang=a+Math.sin(t*5+seed)*.14,x=VOLCANO.x+Math.cos(ang)*r,z=VOLCANO.z+Math.sin(ang)*r,
+w=w0*(1-t*.75)*(.7+hash(seed,i,3)*.6),px=-Math.sin(ang),pz=Math.cos(ang),
+heat=Math.max(.12,(1-t)*(.75+hash(seed,i,4)*.45));
+const base=P.length/3;
+for(const s of[-1,1]){const vx=x+px*w*s,vz=z+pz*w*s;
+P.push(vx,H(vx,vz)+.22,vz);Ht.push(heat*(s<0?.82:1))}
+if(prev!==null)I.push(prev,base,prev+1,prev+1,base,base+1);prev=base}};
+for(let i=0;i<15;i++){const a=i/15*6.283+hash(i,1,9)*.3;
+crack(a,17+hash(i,2,9)*8,58+hash(i,3,9)*58,.85+hash(i,4,9)*.8,i+31)}
+for(let i=0;i<8;i++)crack(i/8*6.283+.4,15,26+hash(i,5,9)*10,1.15,i+71); // anel da cratera
+const g=new T.BufferGeometry();
+g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+g.setAttribute('aHeat',new T.Float32BufferAttribute(Ht,1));g.setIndex(I);
+g.computeBoundingSphere();
+const m=new T.Mesh(g,lavaMat);m.renderOrder=1;root.add(m)}
+const puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;
+const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);
+r.addColorStop(0,'rgba(255,255,255,.85)');r.addColorStop(.55,'rgba(255,255,255,.32)');
+r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);
+return new T.CanvasTexture(c)})();
+function volcanoPoints(n,{rise,spread,size,col,alpha,additive,drift}){
+const seed=new Float32Array(n*4);
+for(let i=0;i<n;i++){seed[i*4]=hash(i,1,51);seed[i*4+1]=hash(i,2,51);
+seed[i*4+2]=hash(i,3,51);seed[i*4+3]=hash(i,4,51)}
+const g=new T.BufferGeometry();
+g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));
+g.setAttribute('aSeed',new T.BufferAttribute(seed,4));
+const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+blending:additive?T.AdditiveBlending:T.NormalBlending,
+uniforms:{uTime:uni.time,uWind:uni.wind,uGust:uni.gust,uLight:uni.light,
+uFog:uni.fogColor,uNear:uni.fogNear,uFar:uni.fogFar,map:{value:puffTex},
+uBase:{value:new T.Vector3(VOLCANO.x,50,VOLCANO.z)},
+uCol:{value:new T.Color(col)},uAlpha:{value:alpha}},
+vertexShader:`attribute vec4 aSeed;uniform float uTime,uWind,uGust;
+uniform vec3 uBase;varying float vT;varying float vDist;
+void main(){float speed=${additive?'.055':'.028'}*(0.7+aSeed.w*.7);
+float t=fract(uTime*speed+aSeed.x);vT=t;
+float ang=aSeed.y*6.283,rr=${spread}*(0.25+t*1.5)*(0.4+aSeed.z);
+vec3 p=uBase+vec3(cos(ang)*rr+(uWind*.6+uGust*.9)*t*t*${drift},
+t*${rise},sin(ang)*rr+t*t*${drift}*.35);
+vec4 mv=viewMatrix*vec4(p,1.);vDist=-mv.z;
+gl_PointSize=${size}*(0.5+t*1.9)*(160./max(1.,-mv.z));
+gl_Position=projectionMatrix*mv;}`,
+fragmentShader:`uniform sampler2D map;uniform vec3 uCol,uFog;
+uniform float uAlpha,uLight,uNear,uFar;varying float vT;varying float vDist;
+void main(){float a=texture2D(map,gl_PointCoord).a*uAlpha
+*smoothstep(0.,.14,vT)*(1.-smoothstep(.55,1.,vT));
+${additive?'a*=.55+.45*sin(vT*40.+vDist);':''}
+if(a<.004)discard;
+float f=smoothstep(uNear,uFar,vDist);
+vec3 col=mix(uCol*(.3+.85*uLight),uFog,f);
+gl_FragColor=vec4(col,a*(1.-f*.65));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+const pts=new T.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=3;
+root.add(pts);return pts}
+const smokePts=volcanoPoints(90,{rise:'78.',spread:'7.',size:'46.',col:VOLCANO.smoke,alpha:.34,additive:false,drift:'46.'});
+const emberPts=volcanoPoints(70,{rise:'30.',spread:'5.',size:'5.5',col:0xff8a2a,alpha:.95,additive:true,drift:'16.'});
+const VOLCANO_Q={low:{smoke:34,embers:26},med:{smoke:62,embers:48},high:{smoke:90,embers:70}};
 
 // ---------- pegadas na lama/areia molhada (cinema item 2) ----------
 // Pool instanciado barato (1 draw call): decalque escuro temporário com
@@ -528,6 +664,10 @@ const setNormal=(mat,tex,base,k)=>{const want=k>0?tex:null;
 if(mat.normalMap!==want){mat.normalMap=want;mat.needsUpdate=true}
 mat.normalScale.setScalar(base*k)};
 function setQuality(name){q=QUALITY[name];patches.clear();last.x=1e9;
+windAmpU.value=name=='low'?.55:name=='med'?.85:1; // balanço reduz, não some
+const vq=VOLCANO_Q[name]||VOLCANO_Q.med;
+smokePts.geometry.setDrawRange(0,vq.smoke);
+emberPts.geometry.setDrawRange(0,vq.embers);
 const k=NORMAL_SCALE[name]??1;
 setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
 setNormal(rockMat,groundNormal,.85,k);
@@ -596,4 +736,5 @@ const moved=Math.hypot(px-last.x,pz-last.z)>5||Math.abs(Math.atan2(Math.sin(yaw-
 if(pending.length){const first=last.x>1e8;for(let n=first?99:1;n&&pending.length;n--){const[i,j]=pending.shift();patch(i,j,q.step)}if(!pending.length)last.x=1e9}
 if(moved||last.x>1e8){last={x:px,z:pz,yaw};refill(px,pz,yaw)}
 food.count=0;world.bushes.forEach(([x,z],i)=>{const n=bushState[i]??100;if(n>0&&Math.hypot(x-px,z-pz)<q.far){const s=.35+n/150;put(food,x,H(x,z),z,i,s,s,(i*.37)%1)}});flush(food)}
-return{update,setQuality,stamp,prints:()=>({cap:printCap,alive:prints.filter(p=>p&&p.age<=p.life).length}),stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0),ao:aoMesh.count,streaks:streakMesh.count})}}
+return{update,setQuality,stamp,prints:()=>({cap:printCap,alive:prints.filter(p=>p&&p.age<=p.life).length}),stats:()=>({near:Object.values(near).flat().reduce((s,m)=>s+m.count,0),far:Object.values(farM).flat().reduce((s,m)=>s+m.count,0),plants:Object.values(plantM).reduce((s,m)=>s+m.count,0),ao:aoMesh.count,streaks:streakMesh.count,
+pools:[...Object.values(near).flat(),...Object.values(farM).flat(),...Object.values(plantM)].filter(m=>m.count>0).length})}}

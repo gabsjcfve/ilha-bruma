@@ -9,7 +9,7 @@ const w=createWorld(),w2=createWorld();
 for(const k of['tall','tall2','small','rock'])assert.ok(SOLID_VARIANTS[k]>=3,k+' com 3 variantes');
 for(const k of['palm','araucaria','swamp','dead','fallen','cycad','rock2','spire','bones','nest'])
  assert.ok(SOLID_VARIANTS[k]>=2,k+' com 2 variantes');
-assert.equal(SOLID_VARIANTS.ancient,1);
+assert.equal(SOLID_VARIANTS.ancient,2); // 2.0: ancia normal + ancia oca
 for(const k of[...SOLID_KINDS,...PROP_KINDS])for(let t=0;t<1;t+=.037){
  const v=variantOf(k,t);assert.ok(v>=0&&v<SOLID_VARIANTS[k],k+' variante no intervalo');
  assert.equal(v,variantOf(k,t),'variante determinística')}
