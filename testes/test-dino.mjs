@@ -20,8 +20,8 @@ assert.equal(materialRole(SPECIES_STYLE[1],'Red'),'accent');       // crista do 
 assert.equal(speciesPaint(0,'Black').role,'black');                // olho/garra
 assert.equal(speciesPaint(5,'Material').role,'light');
 ok('papéis: placas/gola/crista no destaque, preto é olho/garra');
-assert.equal(new Set(SPECIES_STYLE.map(s=>s.body)).size,6);
-assert.equal(new Set(SPECIES_STYLE.map(s=>s.rim)).size,6);
+assert.equal(new Set(SPECIES_STYLE.map(s=>s.body)).size,9);
+assert.equal(new Set(SPECIES_STYLE.map(s=>s.rim)).size,9);
 for(const s of SPECIES_STYLE){assert.ok(s.rimStrength>=.6&&s.rimStrength<=.85,'rim presente sem virar neon');
  assert.ok(s.markStrength>=.25&&s.markStrength<=.45,'marca visível sem apagar o corpo');
  assert.ok(s.markFreq>=10,'frequência de marca sã')}

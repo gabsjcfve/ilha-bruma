@@ -5,13 +5,13 @@
 // Nos FBX Quaternius os pés são ossos soltos (filhos de root) e o tronco
 // inteiro pende de Body, então baixar Body não arrasta os pés.
 import * as T from 'three';
-const BIPED=[true,true,false,true,false,false];
+const BIPED=[true,true,false,true,false,false,true,true,false];
 // quanto o quadril desce ao deitar (fração da altura do quadril): trás, frente
-const LIE=[[.66,.66],[.66,.66],[.56,.56],[.66,.66],[.56,.50],[.58,.55]];
+const LIE=[[.66,.66],[.66,.66],[.56,.56],[.66,.66],[.56,.50],[.58,.55],[.66,.66],[.5,.5],[.4,.4]];
 // curvatura máxima de cada junta ao baixar a cabeça (rad)
 const REACH={biped:{body:.42,crouch:.22,Torso:.22,Shoulders:.35,Neck:.55},quad:{body:.10,crouch:.14,Torso:.14,Shoulders:.30,Neck:.55}};
 // altura final do focinho (fração da altura do tronco); cabeça grande pede mais
-const SNOUT=[.07,.07,.11,.12,.07,.06];
+const SNOUT=[.07,.07,.11,.12,.07,.06,.1,.08,.07];
 const amount={}; // por espécie: quanto da curvatura leva o focinho ao chão
 const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
 const q1=Q(),q2=Q(),q3=Q(),a=V(),b=V(),c=V(),t=V(),pole=V(),dir=V(),n=V(),v1=V(),v2=V();

@@ -61,4 +61,7 @@ export const SPECIES_INFO=[
 {n:'Tricerátopo',dieta:'Herbívoro',tag:'Tanque de chifres',desc:'Lento, mas a cabeçada dói. Difícil de derrubar quando adulto.',vel:3,forca:4,vida:4},
 {n:'T-Rex',dieta:'Carnívoro',tag:'O rei da ilha',desc:'Mordida devastadora e presença que espanta todo mundo. Fome de gigante.',vel:3,forca:5,vida:5},
 {n:'Estegossauro',dieta:'Herbívoro',tag:'Placas e espinhos',desc:'Devagar e tranquilo, com cauda perigosa para quem chega perto demais.',vel:2,forca:4,vida:4},
-{n:'Apatossauro',dieta:'Herbívoro',tag:'Gigante gentil',desc:'O maior da ilha: quase nada te ameaça, mas encher essa barriga leva tempo.',vel:2,forca:3,vida:5}];
+{n:'Apatossauro',dieta:'Herbívoro',tag:'Gigante gentil',desc:'O maior da ilha: quase nada te ameaça, mas encher essa barriga leva tempo.',vel:2,forca:3,vida:5},
+{n:'Espinossauro',dieta:'Carnívoro',tag:'O pescador de vela',desc:'Maior que o T-Rex, com vela nas costas e focinho de crocodilo. Dono dos rios e do pântano.',vel:3,forca:5,vida:5},
+{n:'Pterodáctilo',dieta:'Carnívoro',tag:'Asas da ilha',desc:'Voa sobre praias, rios e penhascos. Rápido e frágil: caça pelo alto e foge pelo céu.',vel:5,forca:2,vida:2},
+{n:'Plesiossauro',dieta:'Carnívoro',tag:'O pescoço do lago',desc:'Nada nos lagos e rios fundos com quatro nadadeiras. Na terra é lento; na água, manda.',vel:4,forca:3,vida:4}];

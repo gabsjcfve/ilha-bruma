@@ -20,7 +20,10 @@ export const SPECIES_STYLE=[
 {body:0x9350b8,light:0xf2dfae,dark:0x5b3578,accent:0xc98a2d,rim:0xe6c8ff,mark:0x4a2a66,emissive:0x12081e,rimStrength:.82,markStrength:.3,markFreq:15,markKind:1,roles:{purple:'body',brown:'accent'}}, // trike roxo (Purple é o corpo), chifres ocre, manchas
 {body:0xb34a2e,light:0xe8b07a,dark:0x6e2a18,accent:0xd92b2b,rim:0xffdcc0,mark:0x571f10,emissive:0x1c0703,rimStrength:.84,markStrength:.38,markFreq:17,markKind:0}, // trex ferrugem, faixas
 {body:0x4da653,light:0xd8e6a3,dark:0x2c6e3e,accent:0xe07b2a,rim:0xd8ffb0,mark:0x245c31,emissive:0x061806,rimStrength:.82,markStrength:.3,markFreq:13,markKind:1,roles:{darkbrown:'body',brown:'accent'}}, // stego verde (DarkBrown é o corpo), placas laranja (Brown)
-{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.8,markStrength:.28,markFreq:11,markKind:1}]; // apato azul-ardósia, manchas
+{body:0x5b84b8,light:0xc9d9ea,dark:0x33506e,accent:0x4fae4a,rim:0xcfe4ff,mark:0x2a4258,emissive:0x050d18,rimStrength:.8,markStrength:.28,markFreq:11,markKind:1}, // apato azul-ardósia, manchas
+{body:0x8c8a2c,light:0xf0d58a,dark:0x55501a,accent:0xd9531e,rim:0xffe9b0,mark:0x4a4712,emissive:0x141203,rimStrength:.84,markStrength:.34,markFreq:14,markKind:0}, // espinossauro oliva, vela laranja
+{body:0xc99a2e,light:0xf6e3b0,dark:0x7a5618,accent:0xd0342c,rim:0xfff0c0,mark:0x6e4a10,emissive:0x1a1002,rimStrength:.85,markStrength:.3,markFreq:18,markKind:0}, // pterodáctilo dourado, crista vermelha
+{body:0x1f9a92,light:0xc4ece2,dark:0x125a58,accent:0xc9464f,rim:0xc8fff4,mark:0x0d4442,emissive:0x02140f,rimStrength:.84,markStrength:.3,markFreq:13,markKind:1}]; // plesiossauro turquesa
 // papel do material do FBX pelo nome (puro, testável): olhos/garras pretos,
 // boca/crista/gola no destaque, barriga clara, resto corpo.
 export function materialRole(style,name=''){

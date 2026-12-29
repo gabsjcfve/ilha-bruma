@@ -5,6 +5,13 @@
   **LowPoly Models by @Quaternius — CC0 1.0 Universal (domínio público)**.
   Arquivo de licença original em `models/License.txt`. Redistribuição permitida.
 
+- Spinosaurus, Pterodactyl, Plesiosaur: modelos low-poly fornecidos pelo
+  Gabriel em 29/12/2026 (zip NOVOS-DINOSSAUROS-ILHA-BRUMA), criados no
+  Blender no estilo do pacote Quaternius; o zip não trazia arquivo de
+  licença de terceiros. Rig, animações e remoção dos olhos modelados
+  feitos para o projeto (Blender, script de rigging). Olhos no padrão do
+  jogo, gerados por código como nas outras espécies.
+
 ## Áudio
 - **100% sintetizado em tempo de execução** (`js/audio.js`, WebAudio): ambiente,
   vocalizações por espécie, passos, combate, interface e reverberação de caverna

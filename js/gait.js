@@ -7,7 +7,7 @@
 //    separacao de ate 4,4 m no adulto). O IK mira no pe e o pe assenta no
 //    tornozelo alcancado, entao nao ha esticamento em nenhuma especie.
 import * as T from 'three';
-const QUAD=[false,false,true,false,true,true],MAX_GAIN=1.9,N=32;
+const QUAD=[false,false,true,false,true,true,false,false,true],MAX_GAIN=1.9,N=32;
 export function createGait(d,k){
 const bone={};for(const x of d.bones)bone[x.name]??=x;
 const piv=d.pivot,fwd=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),-d.yaw);

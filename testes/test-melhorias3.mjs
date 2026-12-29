@@ -45,13 +45,13 @@ a.deepEqual([p.k,p.g,p.gen,p.anc,p.qch,p.rec.eat,p.tp,p.qc],[3,0,1,[0],0,12,tp+1
 a.deepEqual([p.gen,p.anc,p.rec.kill],[2,[0,2],7]);ok('morrer e renascer não perde a linhagem')}
 {a.equal(damageBonus({gen:99}),1.25);a.equal(growthBonus({}),1);const p={...P(0),h:100,g:10},q={...copy(p),gen:5},ctx={time:.5};needs(p,10,ctx);needs(q,10,ctx);
 a.ok(q.g-10>(p.g-10)*1.45);ok('bônus de geração tem teto e acelera o crescimento')}
-{const p={...P(5),g:80,anc:[0,1,2,3,4]};a.equal(raised(p).length,6);a.ok(isLegend(p));
+{const p={...P(5),g:80,anc:[0,1,2,3,4,6,7,8]};a.equal(raised(p).length,9);a.ok(isLegend(p));
 const q=fillLegacy(P(0));q.rec.places=PLACES.map(l=>l.n);a.equal(featList(q).find(f=>f.id=='places').level,3);ok('feitos e Lenda da Ilha')}
 {const W=fresh(0),p=W.p[0],l=PLACES[0];Object.assign(p,{x:l.x,z:l.z});W.time=.9;sim(W,world,.05,true,()=>.5);a.ok(p.rec.places.includes(l.n));
 W.time=.3;sim(W,world,.05,true,()=>.5);a.equal(p.rec.night,1);ok('lugares e noites contam sozinhos')}
 {let W=fresh(0),now=1000;const h=Host({getW:()=>W,join:m=>P(m.k),action:(p,a)=>action(W,p,a,e),maxSpeed:()=>10,now:()=>now}),g=Guest({now:()=>now});
 h.receive({t:'oi',k:0},()=>{});const q=W.p[1],nest=nestsOf(world)[0];Object.assign(q,{x:nest.x,z:nest.z,g:80,qch:1,h:100});
-g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,9);ok('convidado põe o ovo pelo protocolo')}
+g.act('egg4');h.receive(g.pending(),()=>{});a.equal(q.k,4);a.equal(q.gen,1);a.equal(h.snapshot().w.p[1].gen,1);a.equal(VERSION,10);ok('convidado põe o ovo pelo protocolo')}
 
 {const s=createStats();for(let i=0;i<60*120;i++)s.add(1000/60,1);for(let i=0;i<30*120;i++)s.add(1000/30,.8);
 const r=s.summary();a.ok(r.drop>30&&r.prDrop>15&&r.low1<31);a.match(report(r,{}),/queda forte/);

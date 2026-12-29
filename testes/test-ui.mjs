@@ -9,7 +9,7 @@ ok(need.every(k=>ICON_NAMES.includes(k)),'todos os ícones de ação/HUD/menu ex
 ok(need.every(k=>icon(k).startsWith('<svg')&&icon(k).includes('viewBox="0 0 24 24"')),'ícone é SVG inline 24x24');
 ok(need.every(k=>!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(icon(k))),'nenhum emoji nos ícones');
 ok(icon('inexistente').includes('<svg'),'ícone desconhecido não quebra');
-ok(SPECIES_INFO.length==6&&SP.length==6,'seis espécies no menu e nas regras');
+ok(SPECIES_INFO.length==9&&SP.length==9,'nove espécies no menu e nas regras');
 ok(SPECIES_INFO.every(s=>s.n&&s.dieta&&s.desc&&s.tag),'nome, dieta, descrição e apelido de cada espécie');
 ok(SPECIES_INFO.every(s=>[s.vel,s.forca,s.vida].every(v=>v>=1&&v<=5)),'atributos do menu entre 1 e 5');
 ok(SPECIES_INFO.filter(s=>s.dieta=='Carnívoro').length==SP.filter(s=>s.meat).length,'dieta do menu bate com as regras');

@@ -739,3 +739,35 @@ Testes novos: `node testes/test-melhorias3.mjs`.
   da cena +≈7–9 mil (≈+7%). Baixo/Médio/Alto sem mudança de perfil.
 - Protocolo 9 (o mesmo) e cache bruma-1.8.5: fechem e reabram o app nos
   **dois aparelhos** para a mesma versão.
+
+## 1.9.0 — Três dinossauros novos, rede de água e peixes
+- **9 espécies jogáveis**: entram Espinossauro (rios/pântano), Pterodáctilo
+  (voa; praia/penhasco) e Plesiossauro (só nada; água funda), carnívoros,
+  filhote→adulto, com rig e os 6 clipes criados no Blender a partir dos
+  modelos fornecidos pelo Gabriel (sem esqueleto/animação no zip; origem
+  registrada em ASSET_LICENSES.md). Menu com prévia 3D das 9, tutorial,
+  missões, legado agora com 9 espécies, ovo, companheiro bot e voz
+  própria de cada um. Animais no mundo: 20 → 25.
+- **Sem olhos-bola em nenhuma espécie**: removido o olho por código
+  (esferinhas pretas na cabeça das 9 espécies, pedido do Gabriel) e, nos
+  três novos, os olhos/sobrancelhas modelados. Cabeça lisa, como no
+  modelo. FBX originais das 6 espécies intactos.
+- **Animações próprias**: espinossauro pesado (vela com atraso, mandíbula
+  que estala), pterodáctilo pousado de asas dobradas + voo com batida e
+  glide + mergulho, plesiossauro remando com as quatro nadadeiras,
+  pescoço em S e salto fora da água. Sem balanço de rabo por código e
+  pé conectado, como aprovado na 1.8.4.
+- **Rede de água conectada**: fozes abertas, Rio das Garças e Córrego do
+  Vulcão novos ligando os lagos — mar, 5 lagos e 6 rios numa rede só
+  (98,9–99,1% da água navegável); dá para nadar de um lago a outro e
+  explorar a ilha inteira pela água. Plesiossauro só nada (não arrasta
+  em terra; se encalhar, volta para a água).
+- **Peixes**: 16 cardumes (~135 peixes) em rios e lagos; plesiossauro e
+  espinossauro pescam atacando perto do cardume (fome +12 a +15, splash
+  e som); o selvagem faminto caça sozinho; cardume se repõe em 50–80 s.
+- **ATENÇÃO — o mapa da mesma seed MUDA** em relação à 1.8.5 (rios novos
+  da rede de água): a mesma seed continua gerando sempre o mesmo mapa,
+  mas é um mapa diferente. **Protocolo 10**: os dois aparelhos precisam
+  da mesma versão; save antigo abre normalmente. Cache bruma-1.9.0:
+  fechem e reabram o app nos **dois aparelhos** antes de jogar juntos.
+  Relatório completo em docs/NOVOS-DINOSSAUROS.md.

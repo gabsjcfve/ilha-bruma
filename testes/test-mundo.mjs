@@ -16,7 +16,7 @@ for(const k of[...SOLID_KINDS,...PROP_KINDS])for(let t=0;t<1;t+=.037){
 ok('variantes de silhueta por tipo, escolhidas pelo tint da seed');
 // a distribuição existente usa de fato as variantes (sem mudar posições)
 // world overhaul: praia estreita devolveu floresta costeira (+solidos)
-assert.equal(w.solids.length,13209,"quantidade de sólidos estável");
+assert.equal(w.solids.length,13080,"quantidade de sólidos estável");
 for(const k of['tall','tall2','small','rock','palm','fallen','swamp','araucaria']){
  const vs=new Set(w.solids.filter(o=>o.kind==k).map(o=>variantOf(k,o.tint)));
  assert.ok(vs.size>=2,k+' aparece em mais de uma forma na ilha')}

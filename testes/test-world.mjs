@@ -29,14 +29,14 @@ for(const len of[4.5,7.5]){const S=4,vis=new Set(['4,-20']),q=[[4,-20]],todo=new
 while(q.length&&todo.size){const[x,z]=q.shift();for(const l of todo)if(Math.hypot(x-l.x,z-l.z)<25)todo.delete(l);for(const[dx,dz]of[[S,0],[-S,0],[0,S],[0,-S]]){const nx=x+dx,nz=z+dz,k=nx+','+nz;if(vis.has(k))continue;const p={x,z};for(let i=1;i<=8;i++)w.move(p,p.x+dx/8,p.z+dz/8,len);if(Math.abs(p.x-nx)+Math.abs(p.z-nz)<2.5){vis.add(k);q.push([nx,nz])}}}
 a.equal(todo.size,0,'inalcançável para '+len+' m: '+[...todo].map(l=>l.n))}ok('todos os marcos são alcançáveis a pé');
 // fauna
-{const W=newW(w,0,rng(11));a.equal(W.a.length,FAUNA.length);for(const d of W.a){a(w.passable(d.x,d.z,SP[d.k].len),'nasceu preso');a(w.depth(d.x,d.z)<.3)}
-W.p[0].h=1e9;for(let i=0;i<3000;i++){W.p[0].x=W.a[i%W.a.length].x+40;W.p[0].z=W.a[i%W.a.length].z;sim(W,w,.1,true,rng(i+1))}for(const d of W.a){a(Math.abs(d.x)<HALF&&Math.abs(d.z)<HALF);a(w.depth(d.x,d.z)<=1.5,'bicho afundou')}ok(W.a.length+' animais nascem e andam em chão válido')}
+{const W=newW(w,0,rng(11));a.equal(W.a.length,FAUNA.length);for(const d of W.a){a(w.passable(d.x,d.z,SP[d.k].len,SP[d.k].fly?'fly':SP[d.k].swim?'swim':undefined),'nasceu preso');a(SP[d.k].swim?w.depth(d.x,d.z)>.5:w.depth(d.x,d.z)<.3,'habitat do nascimento')}
+W.p[0].h=1e9;for(let i=0;i<3000;i++){W.p[0].x=W.a[i%W.a.length].x+40;W.p[0].z=W.a[i%W.a.length].z;sim(W,w,.1,true,rng(i+1))}for(const d of W.a){a(Math.abs(d.x)<HALF&&Math.abs(d.z)<HALF);a(SP[d.k].swim||SP[d.k].fly||w.depth(d.x,d.z)<=1.5,'bicho afundou')}ok(W.a.length+' animais nascem e andam em chão válido')}
 // clima e horário
 {const W={...newWeather()},r=rng(9),kinds=new Set();let maxStep=0;for(let i=0;i<40000;i++){const before=W.rain;stepWeather(W,.5,r);kinds.add(W.wx);maxStep=Math.max(maxStep,Math.abs(W.rain-before));a(W.rain>=0&&W.rain<=1&&W.wet>=0&&W.wet<=1)}
 a.equal(kinds.size,Object.keys(WEATHER).length);a(maxStep<.02);ok('7 climas, com mudança gradual')}
 // anfitrião -> convidado
 {let now=1000;const W=newW(w,0,rng(2)),h=Host({getW:()=>W,now:()=>now,join:m=>P(m.k),action:(p,x)=>action(W,p,x,env(w)),maxSpeed,limit:LIMIT,valid:(x,z,p)=>w.passable(x,z,SP[p.k].len)}),g=Guest({now:()=>now});
-let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,9);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
+let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,10);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
 for(let i=0;i<300;i++)sim(W,w,.5,true,rng(i+7));W.wx='forte';const view=g.receive(copy(h.snapshot())).w;for(const k of['time','wx','rain','cloud','fog','wind','wet','bolt'])a.equal(view[k],W[k]);a.deepEqual(view.b,W.b);ok('horário, clima e recursos chegam iguais');
 const size=JSON.stringify(h.snapshot()).length;a(size<9000,size);ok('estado enviado sem geometria ('+size+' bytes)');
 const p=W.p[1];Object.assign(p,{x:400,z:100});now+=100;const m={...g.move(p),x:400.5};h.receive(m);a.equal(p.x,400.5);ok('posição além de 300 m é aceita no mapa novo');
