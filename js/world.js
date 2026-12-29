@@ -69,7 +69,9 @@ const sw=region(wx,wz,235,235,170);h=mix(h,1.25+(fbm(seed+7,x/15,z/15)-.5)*2.6,s
 // costa: praias em quase toda a ilha, penhascos ao nordeste
 const r=len(x,z*.98)/690+(fbm(seed+8,x/120,z/120,4)-.5)*.36;
 const cliff=smooth((x+40)/120)*smooth((-z-230)/100);
-const beach=smooth((r-.73)/.11)*(1-cliff);h=mix(h,.9+(r<.85?(.85-r)*16:(.9-r)*4),beach);
+// faixa de areia estreita (overhaul): a mistura antiga achatava um anel
+// de ~120 m em volta da ilha inteira e a praia comia a floresta costeira
+const beach=smooth((r-.79)/.07)*(1-cliff);h=mix(h,.9+(r<.88?(.88-r)*14:(.92-r)*4),beach);
 h+=cliff*smooth((r-.62)/.2)*20;
 return mix(h,-13,smooth((r-mix(.9,.93,cliff))/mix(.16,.025,cliff)))}
 
@@ -78,19 +80,38 @@ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
 const x=i*CELL-HALF,z=j*CELL-HALF,k=j*N+i;let h=relief(x,z),level=-99;
 const qx=x+(fbm(seed+9,x/38,z/38)-.5)*18,qz=z+(fbm(seed+10,x/38,z/38)-.5)*18;
 let trail=1e9;for(const t of TRAILS)trail=Math.min(trail,lineDist(qx,qz,t));
-// rios
+// rios: meandro menor que o das trilhas (overhaul) — com +-9 m o canal
+// subia a encosta e o leito saia do nivel; +-4 m mantem a curva natural
+// sem descolar leito, margem e linha central.
+const rx=x+(fbm(seed+9,x/38,z/38)-.5)*8,rz=z+(fbm(seed+10,x/38,z/38)-.5)*8;
 let best=1e9,bl=0,bw=0;
 for(const r of RIVERS)for(let s=1;s<r.length;s++){const a=r[s-1],b=r[s],m=40;
-if(qx<Math.min(a[0],b[0])-m||qx>Math.max(a[0],b[0])+m||qz<Math.min(a[1],b[1])-m||qz>Math.max(a[1],b[1])+m)continue;
-const[d,t]=segDist(qx,qz,a,b),w=mix(a[3],b[3],t);if(d-w<best){best=d-w;bl=mix(a[2],b[2],t);bw=w}}
+if(rx<Math.min(a[0],b[0])-m||rx>Math.max(a[0],b[0])+m||rz<Math.min(a[1],b[1])-m||rz>Math.max(a[1],b[1])+m)continue;
+const[d,t]=segDist(rx,rz,a,b),w=mix(a[3],b[3],t);if(d-w<best){best=d-w;bl=mix(a[2],b[2],t);bw=w}}
 if(best<16){const d=best+bw;
-if(best<0){const q=d/bw;h=Math.min(h,bl-.25-(.6+bw*.14)*(1-q*q));if(trail<5)h=Math.max(h,bl-.45)}
-else h=mix(bl-.25+Math.min(best/3,1)*.85,h,smooth(best/16));
-if(best<3&&bl>0)level=bl}
+if(best<0){const q=d/bw;h=Math.min(h,bl-.3-(.65+bw*.14)*(1-q*q));if(trail<5)h=Math.max(h,bl-.45)}
+else{ // margem com perfil proprio (overhaul): a mistura antiga mal
+// levantava terreno abaixo do nivel e a agua vazava pela margem.
+// Agora o piso da margem sobe do leito ate bl+.9 em ~5 m e a imposicao
+// some ate 16 m; perto da foz/pantano (bl baixo) o dique some junto,
+// e na trilha o vau continua raso e atravessavel.
+const top=bl+.9*smooth((bl-.3)/1.7);
+let bank=mix(bl-.3,top,smooth(best/6));
+if(trail<5)bank=Math.min(bank,bl+.15);
+// face externa do dique desce em rampa (0,5/m): sem isso o piso imposto
+// terminava em parede cinza de pedra onde o vale e bem mais baixo
+const floor=bank-Math.max(0,best-5)*.5;
+h=Math.max(h,mix(h,floor,1-smooth((best-8)/8)))}
+if(best<2.5&&bl>0)level=bl}
 // lagos
 for(const l of LAKES){const d0=len(x-l.x,z-l.z);if(d0>l.r*2.2)continue;const d=d0/(l.r*(.82+fbm(seed+11,x/22,z/22)*.36));
 if(d<1){h=Math.min(h,l.level-.35-l.depth*(1-d*d));level=l.level}
-else if(d<1.7){if(best>2)h=mix(l.level-.35+Math.min((d-1)*5,1)*1.1,h,smooth((d-1)/.7));if(d<1.12)level=l.level}}
+else if(d<1.7){if(best>2)h=mix(l.level-.35+Math.min((d-1)*5,1)*1.1,h,smooth((d-1)/.7));if(d<1.12)level=l.level;
+// borda do lago com perfil proprio (overhaul): sem isso trechos da
+// margem ficavam abaixo do nivel e a lamina d'agua terminava suspensa.
+// Perto de rio (entrada/saida) nao impoe, para nao represar o canal.
+if(best>4&&d<1.6){const rim=l.level-.1+.8*smooth((d-1)/.25);
+h=Math.max(h,mix(h,rim,1-smooth((d-1.3)/.3)))}}}
 // pântano alagado
 if(region(x,z,235,235,170)>.28&&h<1.5){if(level<1.5){level=1.5;TURB[k]=1}}
 if(region(x,z,235,235,170)>.2&&level>-99&&level<3)TURB[k]=1;
@@ -104,8 +125,9 @@ if(level<0&&h<0)level=0;
 H0[k]=h;WL[k]=level;TRAIL[k]=trail<2.6&&level<-50?1:0}
 
 // margens: terreno seco colado na água e pouco abaixo dela sobe até o nível
-for(let pass=0;pass<3;pass++)for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i;if(WL[k]>-50)continue;
-for(const q of[k-1,k+1,k-N,k+N]){const l=WL[q];if(l>0&&H0[q]<l&&H0[k]<l-.1&&l-H0[k]<1.6)H0[k]=l-.05}}
+// (overhaul: mais passadas e alcance, fecha a borda suspensa da queda)
+for(let pass=0;pass<5;pass++)for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i;if(WL[k]>-50)continue;
+for(const q of[k-1,k+1,k-N,k+N]){const l=WL[q];if(l>0&&H0[q]<l&&H0[k]<l-.1&&l-H0[k]<2.4)H0[k]=l-.05}}
 
 const idx=(x,z)=>{const i=clamp(Math.floor((x+HALF)/CELL+.5),0,N-1),j=clamp(Math.floor((z+HALF)/CELL+.5),0,N-1);return j*N+i};
 // altura pelos mesmos triângulos da malha mais detalhada
@@ -123,7 +145,9 @@ if(wl===0&&h<0)return'sea';
 if(region(x,z,235,235,170)>.25&&h<9)return'swamp';
 if(wl>h-.6&&wl>0)return'river';
 for(const d of[[9,0],[-9,0],[0,9],[0,-9]]){const l=level(x+d[0],z+d[1]);if(l>0&&h<l+4)return'river'}
-if(h<3&&len(x,z)>450)return'beach';
+// praia e faixa costeira baixa (overhaul): h<3 longe do centro pintava
+// areia e palmeira em baixada interior sem mar por perto
+if(h<1.9&&len(x,z)>520)return'beach';
 if(h>34||region(x,z,-250,-220,300)>.42)return'mountain';
 if(region(x,z,275,-130,190)>.22)return'rocky';
 if(clearing(x,z))return'clearing';
@@ -153,6 +177,10 @@ const wet=wl-h;if(wet>(b=='swamp'?.8:-.2))continue;
 // manchas: densidade varia para não parecer uma grade
 if(hash(i,j,seed+22)>t[0]*(.45+noise(seed+23,x/28,z/28)*1.1))continue;
 let pick=hash(i,j,seed+24)*t[1].reduce((s,e)=>s+e[1],0),kind=t[1][0][0];for(const[n,w]of t[1]){if((pick-=w)<=0){kind=n;break}}
+// assentamento na agua por tipo (overhaul): arvore de pantano nasce na
+// agua rasa, mas arbusto pequeno e tronco caido nao ficam afogados
+const wetMax=kind=='swamp'||kind=='dead'?.55:kind=='fallen'?.35:kind=='small'?.15:-.2;
+if(wet>wetMax)continue;
 if(slope(x,z)>.9&&!kind.startsWith('rock')&&kind!='spire')continue;
 const s=.7+hash(i,j,seed+25)*.65;
 add({x,z,kind,s,rot:hash(i,j,seed+26)*6.283,tint:hash(i,j,seed+27),r:BASE[kind]*s,b})}
@@ -221,7 +249,7 @@ if(Math.abs(x)>560||Math.abs(z)>560||TRAIL[idx(x,z)])continue;
 const h=H(x,z),wl=level(x,z),wet=wl-h,q=hash(a,b,seed+42),p=noise(seed+43,x/13,z/13),biom=biome(x,z);let kind=null;
 if(biom=='cave')continue;
 if(wet>0){if(wl>0&&wet<.7&&q<.34)kind='reeds';else if(wl>0&&wet<2.5&&q>.86&&p>.45)kind='lily';else if(q>.97)kind='pebbles'}
-else if(wet>-.7&&wl>0)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
+else if(wet>-.7&&wl>0&&slope(x,z)<=1)kind=q<.4?'reeds':q<.6?'shore':q<.75?'broad':null;
 else if(slope(x,z)>.85)kind=q<.1?'pebbles':null;
 else if(biom=='jungle')kind=q<.26*(.4+p)?'fern':q<.4?'broad':q<.5?'bush':q<.68?'grass':q<.75?'litter':q<.78?'roots':q<.81?'twigs':null;
 else if(biom=='forest')kind=q<.2*(.3+p*1.4)?'fern':q<.3?'bush':q<.36?'flower':q<.6?'grass':q<.67?'litter':q<.7?'twigs':q<.72?'roots':null;

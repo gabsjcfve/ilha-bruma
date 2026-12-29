@@ -163,7 +163,10 @@ if(ny<.8&&b!='cave'){c.lerp(d.set(b=='beach'?0xd8ba84:0x8d8474),smooth((.8-ny)/.
 // musgo e vegetação rala nas encostas da serra
 if(b=='mountain'&&ny>.55&&hash(i>>2,j>>2,11)>.55)c.lerp(d.set(0x5da244),.55);
 if(h>78)c.lerp(d.set(0xc9ccd6),smooth((h-78)/30));
-const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl-h)/1.2));else if(wl>-50&&h<wl+.7)c.multiplyScalar(.72);
+const wl=WL[k];if(wl>-50&&h<wl)c.lerp(d.set(TURB[k]?0x44502e:0x3e7a6a),clamp((wl-h)/1.2));
+else if(wl>-50&&h<wl+1){ // margem umida legivel (overhaul): faixa de
+// lama/areia molhada entre a agua e a terra seca, some em 1 m de altura
+const t=1-(h-wl);c.lerp(d.set(b=='beach'?0xa89478:0x5c4a3a),t*.62);c.multiplyScalar(1-t*.24)}
 if(TRAIL[k])c.set(PAL.trail);
 return c.offsetHSL(0,0,(n2-.5)*.035)}})();
 function chunkGeometry(ci,cj,step){const n=CH/step,P=[],Nn=[],C=[],Sf=[],U=[],I=[];
@@ -193,9 +196,11 @@ vec2 g=wave(vW.xz,uTime)*.055*(1.+uRain);g+=wave(vW.xz*3.7,uTime*(1.6+uRain*2.))
 vec3 n=normalize(vec3(-g.x,1.,-g.y)),v=normalize(cameraPosition-vW);
 float fres=.03+.97*pow(1.-max(dot(n,v),0.),4.);
 float d=clamp(vD/4.5,0.,1.),shallow=1.-smoothstep(.15,1.6,vD);
-vec3 body=mix(vec3(0.184,0.831,0.769),vec3(0.082,0.584,0.722),smoothstep(0.,.45,d));
-body=mix(body,vec3(0.043,0.310,0.525),smoothstep(.4,1.,d));
-body=mix(body,vec3(0.290,0.392,0.157),vT);body*=.14+uLight;
+// cores em linear (o fragmento converte p/ sRGB): os valores antigos
+// saiam lavados, quase brancos no raso e no pantano
+vec3 body=mix(vec3(0.020,0.380,0.340),vec3(0.010,0.200,0.320),smoothstep(0.,.45,d));
+body=mix(body,vec3(0.005,0.070,0.200),smoothstep(.4,1.,d));
+body=mix(body,vec3(0.030,0.070,0.015),vT);body*=.14+uLight;
 float caust=pow(.5+.5*sin(vW.x*2.6+uTime*1.7+sin(vW.z*2.1-uTime*1.3))*sin(vW.z*2.9-uTime*1.5+sin(vW.x*1.8+uTime)),3.);
 body+=vec3(.35,.5,.45)*caust*shallow*(1.-vT)*uLight;
 // cinema item 7: reflexo real do ceu procedural (envMap do item 5)
@@ -205,13 +210,13 @@ body+=vec3(.35,.5,.45)*caust*shallow*(1.-vT)*uLight;
 vec3 rDir=reflect(-v,n);rDir.y=abs(rDir.y)+.02;
 vec2 eUv=vec2(atan(rDir.z,rDir.x)/6.2832+.5,.5+asin(clamp(normalize(rDir).y,-1.,1.))/3.1416);
 vec3 envCol=texture2D(uEnv,eUv).rgb;
-float reflK=clamp(fres*uRefl*(.3+.7*smoothstep(.05,.85,vD))*(1.-vT*.72),0.,.72);
+float reflK=clamp(fres*uRefl*(.3+.7*smoothstep(.05,.85,vD))*(1.-vT*.88),0.,.58);
 vec3 col=mix(body,mix(uSky,envCol,.82)*(.35+.65*uLight),reflK);
 float sunDot=max(dot(rDir,uSun),0.);
 col+=uSunCol*(pow(sunDot,240.)*1.4+pow(sunDot,36.)*.16)*(1.-vT*.7)*(0.35+uRefl*.65);
 vec2 cell=floor(vW.xz*2.6);float tw=h21(cell);
 float spark=pow(max(sin(uTime*(2.+tw*3.)+tw*40.),0.),18.)*step(.72,tw);
-col+=uSunCol*spark*.35*(1.-vT)*uLight;
+col+=uSunCol*spark*.2*(1.-vT)*uLight;
 float ring=uRain*smoothstep(.92,1.,sin(length(fract(vW.xz*.55)-.5)*22.-uTime*7.))*.35;
 float lace=.5+.5*sin(vW.x*3.1+vW.z*2.7+uTime*2.2+sin(vW.x*1.3-uTime)*2.);
 float foam=(smoothstep(.85,0.,vD)*.45+smoothstep(.34,0.,vD)*(.35+.65*lace))*(1.-vT*.75);
@@ -573,7 +578,10 @@ if(uni.env?.value&&water.uniforms.uEnv.value!==uni.env.value)water.uniforms.uEnv
 // carregamento progressivo: poucos blocos novos por quadro
 let budget=last.x>1e8?400:2;
 const sorted=chunks.map(c=>[Math.hypot(c.x-px,c.z-pz),c]).sort((a,b)=>a[0]-b[0]);
-for(const[d,c]of sorted){const lod=d<q.terrain[0]?0:d<q.terrain[1]?1:2,visible=d<q.view+CS;
+for(const[d,c]of sorted){const lod=d<q.terrain[0]?0:d<q.terrain[1]?1:2,
+// overhaul: bloco cujo ponto mais perto ja passou do fim da nevoa nao
+// desenha (antes ia ate view+CS, ~15% de draw calls so de nevoa)
+visible=d<q.view+CS*.72;
 if(c.mesh)c.mesh.visible=visible;if(c.wm)c.wm.visible=visible;if(!visible)continue;
 if(c.water===undefined){c.water=waterChunk(c.ci,c.cj);if(c.water){c.wm=new T.Mesh(c.water,water);c.wm.renderOrder=1;root.add(c.wm)}}
 if(c.lod!==lod){if(!c.geo[lod]){if(budget<=0&&c.mesh)continue;if(budget<=-3)continue;c.geo[lod]=chunkGeometry(c.ci,c.cj,STEPS[lod]);budget--}
