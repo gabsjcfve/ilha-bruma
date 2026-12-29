@@ -5,6 +5,8 @@ import {SPECIES,CLIPS,clipFor,pose,fadeTime,strideScale,strideFactor,gaitFor,ban
 import {SPECIES_STYLE,speciesPaint,NORMAL_SCALE,roughnessFor,shininessFor,specFor,contactAO,SSS,sssFor} from './palette.js';
 import {heightNormal} from './flora.js';
 import {createPosture} from './posture.js';
+import {createGait} from './gait.js';
+import {trackSpeed,syncPhase} from './pose.js';
 import {hash} from './world.js';
 const cache={},lifts={},loader=new FBXLoader(),problems=new Map();
 // Cinema item 2: pele com escamas/rugas — mapa de normais procedural em
@@ -163,7 +165,7 @@ return{f,pivot,yaw,scale,size,bones,clips,lift,warn,mats,eyes,all:base.animation
 export function controller(d){const A={},w={},L={},ts={};
 for(const n of[...CLIPS,'Attack2']){const key=n=='Attack2'?'Attack':n;let clip=d.clips[key];if(!clip)continue;if(n=='Attack2')clip=clip.clone();
 const a=A[n]=d.mixer.clipAction(clip);if(n.startsWith('Attack')||n=='Death'||n=='Jump'){a.setLoop(T.LoopOnce);a.clampWhenFinished=true}a.play();a.enabled=false;w[n]=0;L[n]=d.lift[key];ts[n]=1}
-const c={cur:null,A,w,fade:.3,over:null,overW:0,
+const c={cur:null,A,w,fade:.3,over:null,overW:0,gait:null,
 play(n,{end,instant,restart}={}){const a=A[n];if(!a||(c.cur==n&&!instant&&!restart))return;const prev=A[c.cur],loco=x=>x=='Walk'||x=='Run';
 c.fade=Math.max(.05,fadeTime(c.cur,n));
 if(w[n]<.01||instant||restart){a.reset().play();if(loco(n)&&loco(c.cur)&&prev)a.time=prev.time/prev.getClip().duration*a.getClip().duration}
@@ -177,7 +179,12 @@ update(dt){const step=dt/c.fade;c.overW+=( (c.overTarget||0)-c.overW)*Math.min(1
 let sum=0,up=0;const eff={};
 for(const n in w){const target=n==c.cur?1-c.overW:n==c.over?c.overW:0;
 w[n]+=Math.max(-step,Math.min(step,target-w[n]));eff[n]=w[n]*w[n]*(3-2*w[n]);sum+=eff[n]}
-for(const n in w){const a=A[n];a.enabled=w[n]>0;a.setEffectiveWeight(sum?eff[n]/sum:0)}d.mixer.update(dt);
+for(const n in w){const a=A[n];a.enabled=w[n]>0;a.setEffectiveWeight(sum?eff[n]/sum:0)}
+// Walk e Run misturados andam em fase
+const g=c.gait?.info;if(g?.Walk&&g.Run&&w.Walk>0&&w.Run>0){
+const lead=c.cur=='Walk'||c.cur=='Run'?c.cur:w.Run>w.Walk?'Run':'Walk',f=lead=='Run'?'Walk':'Run';
+A[f].time=syncPhase(A[lead].time/A[lead].getClip().duration,g[lead].phase,g[f].phase)*A[f].getClip().duration}
+d.mixer.update(dt);
 for(const n in w)if(eff[n]){const x=A[n].time/A[n].getClip().duration*12,i=Math.min(11,x|0);up+=(L[n][i]+(L[n][i+1]-L[n][i])*(x-i))*eff[n]/sum}
 return up*d.scale}};return c}
 let _reflTex=null,_reflGeo=null;
@@ -203,7 +210,7 @@ const blob=contactShadow(len);u.blob=blob;o.add(blob);
 const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
 color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
 refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
-const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.posture=createPosture(d,k);
+const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.posture=createPosture(d,k);u.gaitFix=createGait(d,k);u.c.gait=u.gaitFix;
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
@@ -219,7 +226,8 @@ if(u.wasJump>0&&!(e.jump>0)&&!jump){u.fx?.('land',o,e,u);u.landT=.16}
 u.wasJump=e.jump||0;u.landT=Math.max(0,u.landT-dt);
 // velocidade e giro reais (passo, curva, partículas); aceleração p/ o tronco
 const moved=jump?0:Math.hypot(dx,dz)*k,prevV=u.v;
-u.v=jump?0:u.v+(moved/Math.max(dt,.001)-u.v)*damp(8);u.t+=dt;
+const target=trackSpeed(u.track??={},e.x,e.z,dt);
+u.v=jump?0:u.v+(target-u.v)*damp(8);u.t+=dt;
 u.acc=jump?0:u.acc+((u.v-prevV)/Math.max(dt,.001)-u.acc)*damp(5);
 const dYaw=Math.atan2(Math.sin(e.r-o.rotation.y),Math.cos(e.r-o.rotation.y));
 o.rotation.y+=dYaw*k;
@@ -257,7 +265,7 @@ u.wasDead=dead;
 // pernas por baixo da mordida quando ela vem correndo (investida)
 c.overlay(c.cur?.startsWith('Attack')&&u.moving?gait:null,.38);
 // pés sem deslizar: timeScale pela velocidade real, espécie, escala e clipe
-for(const n of['Walk','Run']){const a=c.A[n];if(a)c.speed(n,strideScale(turning?Math.abs(u.ang)*visual*.35:u.v,visual,n,a.getClip().duration,u.k),dt)}
+for(const n of['Walk','Run']){const a=c.A[n];if(a)c.speed(n,strideScale(turning?Math.abs(u.ang)*visual*.35:u.v,visual*(u.gaitFix?.info[n]?.stride??1),n,a.getClip().duration,u.k),dt)}
 for(const n of['Attack','Attack2']){const a=c.A[n];if(a){const t=a.getClip().duration;a.setEffectiveTimeScale(t/clampN(t,.7,1.05))}}
 if(c.A.Jump)c.A.Jump.setEffectiveTimeScale(c.A.Jump.getClip().duration/jumpDuration(u.len));
 // impacto da mordida: no instante em que a boca fecha (~38% do clipe),
@@ -276,7 +284,7 @@ u.fxT-=dt;
 if((p.fx=='eat'||p.fx=='drink')&&u.fxT<=0){u.fxT=p.fx=='eat'?.55:1.1;u.fx?.(p.fx,o,e,u)}
 // hitstop: só o mixer deste bicho desacelera por milissegundos
 const mdt=u.hitstop>0?dt*.12:dt;u.hitstop=Math.max(0,u.hitstop-dt);
-u.posture?.restore();const up=c.update(mdt),s=damp(8);
+u.posture?.restore();u.gaitFix?.restore();const up=c.update(mdt),s=damp(8);
 // reações por código: comer, beber e deitar mexem no esqueleto (posture.js);
 // dano (recuo+flash), parado (respira leve)
 u.feed+=((p.fx=='eat'?1:0)-u.feed)*damp(6);u.sip+=((p.fx=='drink'?1:0)-u.sip)*damp(4.5);
@@ -298,6 +306,13 @@ const squash=(e.jump>0?jumpSquash(jumpPhase(e.jump,u.len)):1)*(u.landT>0?1-Math.
 d.pivot.scale.set(d.scale*(2-squash)*.5+d.scale*.5,d.scale*squash,d.scale*(2-squash)*.5+d.scale*.5);
 d.pivot.rotation.set(-u.recoil*.12,d.yaw+(c.cur=='Idle'?Math.sin(u.t*.7)*.02*(1-u.lie):0),Math.sin(u.t*40)*u.sh);
 d.pivot.position.set(0,up+breathe,-u.sh*u.len*.5-u.recoil*recoilFor(visual)*u.len);
+const wr=c.A.Run?.getEffectiveWeight()||0;
+// corrida com personalidade: balanço do tronco no ritmo da passada, por espécie
+if(wr>0&&!dead)d.pivot.rotation.x+=Math.sin(c.A.Run.time/c.A.Run.getClip().duration*4*Math.PI)*RUN_BOB[u.k]*wr;
+o.updateMatrixWorld(true);
+u.gaitFix?.apply({Walk:c.A.Walk?.getEffectiveWeight()||0,Run:wr},!dead&&!air&&u.lie<.05?H:null,dt,visual);
 u.posture?.apply({feed:u.feed,drink:u.sip,lie:u.lie,time:u.t,meat:u.k==0||u.k==3})}
+// radianos: ágil balança mais, gigante quase nada
+const RUN_BOB=[.045,.028,.016,.022,.012,.006];
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 const w2=(c,n)=>c.w[n]??1;

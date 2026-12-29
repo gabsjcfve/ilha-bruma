@@ -6,10 +6,11 @@ import {spot} from './world.js';
 import {NEST_RANGE} from './legacy.js';
 import {newWeather,stepWeather,WEATHER} from './weather.js';
 import {stepQuests,fillEvent} from './quests.js';
-export const VERSION=8,LIMIT=600,DAY_SECONDS=600;
+export const VERSION=9,LIMIT=800,DAY_SECONDS=600;
 // espécie, região de origem
 export const FAUNA=[[3,['jungle','forest'],220],[4,['plain','clearing','forest']],[4,['forest','river']],[5,['plain']],[5,['plain','river']],[1,['river','forest']],[1,['river','swamp']],
-[3,['rocky','forest'],280],[0,['jungle'],120],[0,['rocky','forest'],120],[0,['swamp','jungle'],120],[2,['plain','clearing'],80],[2,['forest','plain'],80],[1,['river','clearing'],60],[1,['beach','forest'],60]];
+[3,['rocky','forest'],280],[0,['jungle'],120],[0,['rocky','forest'],120],[0,['swamp','jungle'],120],[2,['plain','clearing'],80],[2,['forest','plain'],80],[1,['river','clearing'],60],[1,['beach','forest'],60],
+[1,['clearing','forest','river'],430],[5,['plain','clearing','forest'],420],[2,['clearing','forest'],430],[4,['forest','jungle'],420],[0,['jungle','mountain','forest'],450]];
 export const newW=(world,k,rnd=Math.random)=>({v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},p:[P(k),null],
 a:FAUNA.map(([k,b,away])=>{const[x,z]=spot(world,rnd,b,away);return{k,b,away,x,z,r:rnd()*6.28,h:SP[k].hp,m:meatOf(SP[k].hp),age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0}}),
 b:world.bushes.map(()=>100)});

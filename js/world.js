@@ -1,7 +1,7 @@
 // Mundo determinístico, sem DOM (testável no Node).
 // Só usa + - * / , Math.sqrt, Math.floor e Math.imul: o resultado é idêntico no Android e no iPhone.
 // Não usar Math.sin/cos/pow/hypot/random aqui.
-export const SEED=20261,HALF=600,CELL=2,N=HALF*2/CELL+1;
+export const SEED=20261,HALF=800,CELL=2,N=HALF*2/CELL+1;
 export const BIOMES={sea:'Mar',beach:'Praia',swamp:'Pântano Afogado',river:'Margens e águas',mountain:'Serra da Bruma',rocky:'Pedreiras do Leste',plain:'Planície dos Gigantes',jungle:'Mata Fechada',forest:'Floresta',clearing:'Clareira',cave:'Caverna'};
 export const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 export const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
@@ -12,25 +12,30 @@ return mix(mix(hash(ix,iz,s),hash(ix+1,iz,s),fx),mix(hash(ix,iz+1,s),hash(ix+1,i
 const fbm=(s,x,z,o=3)=>{let v=0,a=.5,t=0;for(let i=0;i<o;i++){v+=noise(s+i,x,z)*a;t+=a;a*=.5;x*=2.03;z*=2.03}return v/t};
 const region=(x,z,cx,cz,r)=>smooth(1-len(x-cx,z-cz)/r);
 
-export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3}];
+export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3},{n:'Lagoa das Garças',x:470,z:60,r:38,level:7,depth:4},{n:'Lagoa do Vulcão',x:-370,z:300,r:14,level:48,depth:4}];
 // pontos: x, z, nível da água, meia largura
 export const RIVERS=[
 [[-180,-150,38,4],[-152,-130,37,4],[-140,-120,17,5],[-96,-98,12,5],[-36,-76,8,6],[24,-34,5,6],[58,30,4,7]],
-[[105,95,4,7],[150,140,2.6,8],[200,200,1.4,9],[252,288,1.2,10],[310,362,.3,11],[380,460,0,15]],
-[[-236,-160,46,2.5],[-292,-66,15,3],[-304,40,8,4],[-366,92,4,5],[-440,122,1,6],[-540,150,0,9]],
+[[105,95,4,7],[150,140,2.6,8],[200,200,1.4,9],[252,288,1.2,10],[310,362,.3,11],[380,460,0,15],[470,570,0,18]],
+[[-236,-160,46,2.5],[-292,-66,15,3],[-304,40,8,4],[-366,92,4,5],[-440,122,1,6],[-540,150,0,9],[-700,190,0,12]],
 [[-60,235,9,2],[14,240,7,2],[84,198,4.5,2.5],[152,142,2.6,3]]];
 export const TRAILS=[
 [[4,-20],[-10,-45],[-32,-76],[-70,-130],[-110,-175],[-150,-190]],
 [[4,-20],[60,-40],[140,-70],[215,-130],[246,-146]],
 [[4,-20],[-40,30],[-90,90],[-170,120],[-304,45],[-370,30]],
-[[4,-20],[10,60],[30,150],[84,198],[170,215],[230,230]]];
+[[4,-20],[10,60],[30,150],[84,198],[170,215],[230,230]],
+[[140,-70],[260,10],[360,50],[428,62]],
+[[-170,120],[-260,220],[-290,270],[-332,296]],
+[[30,150],[60,300],[100,420],[120,520]]];
 // boca (x,z), direção unitária para dentro, comprimento e meia largura
 export const CAVES=[{n:'Gruta das Pedreiras',x:250,z:-148,dx:.8,dz:-.6,len:42,w:7},{n:'Fenda da Serra',x:-150,z:-196,dx:-.8,dz:-.6,len:36,w:6.5}];
-export const CLEARINGS=[[4,-20,30],[-200,60,24],[-90,190,28],[-60,-190,22],[150,-20,30],[-330,-80,20]];
+export const CLEARINGS=[[4,-20,30],[-200,60,24],[-90,190,28],[-60,-190,22],[150,-20,30],[-330,-80,20],[430,150,46],[90,450,34],[-480,-60,30]];
 export const LANDMARKS=[
 {n:'Clareira do Ninho',x:4,z:-20},{n:'Lago Espelho',x:78,z:68},{n:'Queda da Bruma',x:-140,z:-120},{n:'Pico da Serra',x:-250,z:-220},
 {n:'Gruta das Pedreiras',x:250,z:-148},{n:'Fenda da Serra',x:-150,z:-196},{n:'Árvore Anciã',x:-200,z:60},{n:'Coração do Pântano',x:232,z:232},
-{n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448}];
+{n:'Penhascos do Norte',x:200,z:-400},{n:'Praia Longa',x:-60,z:448},
+{n:'Lagoa das Garças',x:424,z:62},{n:'Campo das Flores',x:430,z:150},{n:'Vulcão Adormecido',x:-336,z:292},
+{n:'Terras do Sul',x:90,z:450},{n:'Costa do Poente',x:-480,z:-60}];
 export const SOLID_KINDS=['tall','tall2','ancient','small','palm','araucaria','swamp','dead','fallen','cycad','rock','rock2','spire'];
 export const PROP_KINDS=['bones','nest'];
 export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','litter','twigs','pebbles','shore','flower'];
@@ -40,6 +45,10 @@ export const PLANT_KINDS=['fern','grass','bush','broad','reeds','lily','roots','
 export function waterY(WL,n,i,j,s){if(WL[j*n+i]>-50)return WL[j*n+i];let y=1e9;
 for(let b=-s;b<=s;b+=s)for(let a=-s;a<=s;a+=s){const x=i+a,z=j+b;if(x>=0&&z>=0&&x<n&&z<n&&WL[z*n+x]>-50)y=Math.min(y,WL[z*n+x])}
 return y<1e9?y:-99}
+// base de um sólido em encosta: afunda até o lado mais baixo (com limite, para
+// pedra pequena não sumir e virar colisão invisível)
+export function groundY(H,o){const r=Math.max(o.r,.5),c=H(o.x,o.z),max=o.kind=='spire'||o.kind=='ancient'?4:1.4;
+return Math.max(c-max,Math.min(c,H(o.x+r,o.z),H(o.x-r,o.z),H(o.x,o.z+r),H(o.x,o.z-r)))}
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz));return[len(px-a[0]-vx*t,pz-a[1]-vz*t),t]}
 function lineDist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const d=segDist(x,z,line[i-1],line[i])[0];if(d<best)best=d}return best}
 
@@ -53,10 +62,12 @@ const ridge=1-Math.abs(fbm(seed+5,wx/80,wz/80,4)*2-1);
 const m=region(wx,wz,-250,-220,300);h+=m*m*(62+ridge*ridge*62);
 const e=region(wx,wz,275,-130,190);if(e>0){const t=e*(12+ridge*24);h+=mix(t,Math.floor(t/6)*6+smooth((t%6)/6*2.2-1.2)*6,.8)}
 const hills=region(wx,wz,-30,-280,210)+region(wx,wz,-300,240,180);h+=hills*ridge*ridge*22;
+const vd=len(wx+370,wz-300);h+=smooth(1-vd/170)*58-smooth(1-vd/42)*24;
+const south=region(wx,wz,120,540,170);h+=south*ridge*ridge*26;
 const pl=region(x,z,30,170,210);h=mix(h,6+fbm(seed+6,x/60,z/60)*3,smooth(pl*1.8));
 const sw=region(wx,wz,235,235,170);h=mix(h,1.25+(fbm(seed+7,x/15,z/15)-.5)*2.6,smooth(sw*2.2));
 // costa: praias em quase toda a ilha, penhascos ao nordeste
-const r=len(x,z*.98)/515+(fbm(seed+8,x/120,z/120,4)-.5)*.36;
+const r=len(x,z*.98)/690+(fbm(seed+8,x/120,z/120,4)-.5)*.36;
 const cliff=smooth((x+40)/120)*smooth((-z-230)/100);
 const beach=smooth((r-.73)/.11)*(1-cliff);h=mix(h,.9+(r<.85?(.85-r)*16:(.9-r)*4),beach);
 h+=cliff*smooth((r-.62)/.2)*20;
@@ -92,6 +103,10 @@ else if(s>0){const wall=c.floor+13*smooth(out/4);h=mix(Math.max(h,wall),h,smooth
 if(level<0&&h<0)level=0;
 H0[k]=h;WL[k]=level;TRAIL[k]=trail<2.6&&level<-50?1:0}
 
+// margens: terreno seco colado na água e pouco abaixo dela sobe até o nível
+for(let pass=0;pass<3;pass++)for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i;if(WL[k]>-50)continue;
+for(const q of[k-1,k+1,k-N,k+N]){const l=WL[q];if(l>0&&H0[q]<l&&H0[k]<l-.1&&l-H0[k]<1.6)H0[k]=l-.05}}
+
 const idx=(x,z)=>{const i=clamp(Math.floor((x+HALF)/CELL+.5),0,N-1),j=clamp(Math.floor((z+HALF)/CELL+.5),0,N-1);return j*N+i};
 // altura pelos mesmos triângulos da malha mais detalhada
 function H(x,z){const gx=clamp((x+HALF)/CELL,0,N-1.001),gz=clamp((z+HALF)/CELL,0,N-1.001),i=gx|0,j=gz|0,u=gx-i,v=gz-j,k=j*N+i;
@@ -108,7 +123,7 @@ if(wl===0&&h<0)return'sea';
 if(region(x,z,235,235,170)>.25&&h<9)return'swamp';
 if(wl>h-.6&&wl>0)return'river';
 for(const d of[[9,0],[-9,0],[0,9],[0,-9]]){const l=level(x+d[0],z+d[1]);if(l>0&&h<l+4)return'river'}
-if(h<3&&len(x,z)>300)return'beach';
+if(h<3&&len(x,z)>450)return'beach';
 if(h>34||region(x,z,-250,-220,300)>.42)return'mountain';
 if(region(x,z,275,-130,190)>.22)return'rocky';
 if(clearing(x,z))return'clearing';
@@ -130,7 +145,7 @@ plain:[.05,[['small',30],['cycad',30],['rock',18],['dead',10],['araucaria',12]]]
 beach:[.14,[['palm',62],['rock',18],['rock2',20]]],
 clearing:[.03,[['rock2',50],['fallen',50]]]};
 const nearTrail=(x,z)=>TRAIL[idx(x,z)]||TRAIL[idx(x+3,z)]||TRAIL[idx(x-3,z)]||TRAIL[idx(x,z+3)]||TRAIL[idx(x,z-3)];
-const G=7,G2=Math.floor(560/G);
+const G=7,G2=Math.floor(750/G);
 for(let j=-G2;j<G2;j++)for(let i=-G2;i<G2;i++){
 const x=(i+.1+hash(i,j,seed+20)*.8)*G,z=(j+.1+hash(i,j,seed+21)*.8)*G,h=H(x,z),wl=level(x,z),b=biome(x,z),t=TABLE[b];
 if(!t||nearTrail(x,z)||len(x+200,z-60)<14)continue;
@@ -221,5 +236,5 @@ return out}
 return{seed,H0,WL,TURB,TRAIL,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body}}
 
 // ponto livre determinado pelo gerador de aleatórios informado
-export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*900-450,z=rnd()*900-450;
+export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*1300-650,z=rnd()*1300-650;
 if((!biomes||biomes.includes(world.biome(x,z)))&&world.depth(x,z)<.2&&world.slope(x,z)<.6&&world.passable(x,z,8)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[4,-20]}
