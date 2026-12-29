@@ -2,6 +2,7 @@
 // Tarefa 7: zoom na área explorada + contorno apagado da ilha (só a forma da
 // costa, sem bioma nem marco não descoberto) p/ o mapa servir desde o começo.
 import {HALF,LANDMARKS,BIOMES,clamp} from './world.js';
+import {MYSTERIES,MYS_TOTAL} from './mysteries.js';
 // cores do mapa na paleta da Fase 2 (js/palette.js)
 const COL={sea:'#2f7fd0',beach:'#f2d492',swamp:'#5d7a3a',river:'#5da24a',mountain:'#8d8fa3',rocky:'#b08968',plain:'#74b843',jungle:'#3f7a34',forest:'#4f9438',clearing:'#63b03c',cave:'#5a5148',canyon:'#b45a38',fernwood:'#2e7a3e',reef:'#e8d9a0'};
 const G=36,CELLM=HALF*2/G,R=340;
@@ -34,7 +35,7 @@ const cx=clamp((x0+x1)/2,-HALF+span/2,HALF-span/2),cz=clamp((z0+z1)/2,-HALF+span
 return{cx,cz,span}}
 function arrow(g,x,y,dir,color,r){g.save();g.translate(x,y);g.rotate(dir);g.fillStyle=color;g.strokeStyle='#000';g.beginPath();g.moveTo(0,-r);g.lineTo(r*.7,r*.8);g.lineTo(0,r*.4);g.lineTo(-r*.7,r*.8);g.closePath();g.fill();g.stroke();g.restore()}
 // r = ângulo do personagem (0 = +z = sul); no mapa o norte fica em cima
-function draw(me,other,otherName){const s=Math.floor(Math.min(innerWidth,innerHeight)*.9),d=Math.min(2,devicePixelRatio);if(canvas.width!==s*d){canvas.width=canvas.height=s*d;canvas.style.width=canvas.style.height=s+'px'}
+function draw(me,other,otherName,mysFound=[]){const s=Math.floor(Math.min(innerWidth,innerHeight)*.9),d=Math.min(2,devicePixelRatio);if(canvas.width!==s*d){canvas.width=canvas.height=s*d;canvas.style.width=canvas.style.height=s+'px'}
 const g=canvas.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#10201d';g.fillRect(0,0,s,s);
 const tv=targetView(me,other);
 if(!view||Math.abs(view.span-tv.span)>HALF)view=tv;
@@ -69,6 +70,14 @@ for(const l of LANDMARKS)if(found.has(l.n)){const[x,y]=toMap(l.x,l.z);
   g.lineWidth=3;g.strokeStyle='#000b';
   const tx=clamp(x,44,s-44),ty=clamp(y-6,12,s-20);
   g.strokeText(l.n,tx,ty);g.fillText(l.n,tx,ty)}
+// mistérios: só aparecem no mapa depois de descobertos (✦ dourado)
+for(const m of MYSTERIES)if(mysFound.includes(m.id)){const[x,y]=toMap(m.x,m.z);
+  if(x<-20||y<-20||x>s+20||y>s+20)continue;
+  g.fillStyle='#ffd23a';g.font='bold 15px system-ui,sans-serif';
+  g.lineWidth=3;g.strokeStyle='#000b';g.strokeText('✦',x,y+5);g.fillText('✦',x,y+5);
+  g.font='11px system-ui,sans-serif';g.fillStyle='#ffe9a8';
+  const tx=clamp(x,44,s-44),ty=clamp(y+18,12,s-20);
+  g.strokeText(m.n,tx,ty);g.fillText(m.n,tx,ty)}
 g.lineWidth=1.5;
 const marker=(p,dir,color,r,name)=>{let[x,y]=toMap(p.x,p.z);
   const fora=x<14||y<14||x>s-14||y>s-14;
@@ -85,8 +94,8 @@ g.beginPath();g.moveTo(s/2,20);g.lineTo(s/2-4,28);g.lineTo(s/2+4,28);g.closePath
 const esc=span>900?200:span>550?100:50,bw=esc*ppm;
 g.fillStyle='rgba(255,255,255,.85)';g.fillRect(8,s-26,bw,3);
 g.font='11px system-ui,sans-serif';g.textAlign='left';g.fillText(esc+' m',8,s-30);
-g.font='12px system-ui,sans-serif';g.fillText(`X ${Math.round(me.x)}  Z ${Math.round(me.z)}`,8,s-8);
-g.textAlign='right';g.fillText(`explorado ${Math.round(seen.reduce((a,b)=>a+b,0)/(G*G)*100)}% · toque para fechar`,s-8,s-8)}
+g.font='12px system-ui,sans-serif';g.fillText(`X ${Math.round(me.x)}  Z ${Math.round(me.z)} · explorado ${Math.round(seen.reduce((a,b)=>a+b,0)/(G*G)*100)}%`,8,s-8);
+g.textAlign='right';g.fillText(`✦ mistérios ${mysFound.length}/${MYS_TOTAL} · toque p/ fechar`,s-8,s-8)}
 // bússola: azimute da câmera (0 = norte = -z)
 function drawCompass(yaw,me,other){const w=Math.max(120,Math.round(compass.clientWidth||260)),h=28;if(compass.width!==w*2){compass.width=w*2;compass.height=h*2}const g=compass.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);g.fillStyle='rgba(11,26,23,.72)';g.beginPath();g.roundRect?.(0,0,w,h,14);g.fill();
 const head=((Math.atan2(Math.sin(yaw),-Math.cos(yaw))*180/Math.PI)+360)%360,px=a=>w/2+((a-head+540)%360-180)*1.6;

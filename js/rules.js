@@ -12,7 +12,7 @@ export const carcass=(W,p)=>W.a.find(t=>t.h<=0&&t.m>0&&Math.hypot(t.x-p.x,t.z-p.
 // navegavel): nunca em terra, onde nao anda mais
 export const P=k=>({k,x:SP[k]?.swim?78:k*4,z:SP[k]?.swim?68:-20,r:0,h:100,f:80,w:80,e:100,g:0,act:0,rest:0,call:0,tp:0,cd:0,off:false,en:100,tc:37,inj:{leg:0,body:0,head:0},bl:0,ec:0,dc:0,kind:'',ac:0,hurt:0,jump:0,jc:0,q:null,qn:0,qc:0,vy:0,air:0,br:100,vert:0});
 // põe o ovo: recomeça como filhote da espécie escolhida, levando a linhagem
-function layEgg(p,k){const keep={gen:(p.gen||0)+1,anc:raised(p),rec:p.rec,ach:p.ach||[],qc:(p.qc||0)+1,evo:p.evo||0,qn:p.qn||0,call:p.call,tp:p.tp+1,x:p.x,z:p.z,r:p.r,off:p.off,hn:p.hn||0,ac:p.ac||0,jc:p.jc||0};
+function layEgg(p,k){const keep={gen:(p.gen||0)+1,anc:raised(p),rec:p.rec,ach:p.ach||[],mys:p.mys,qc:(p.qc||0)+1,evo:p.evo||0,qn:p.qn||0,call:p.call,tp:p.tp+1,x:p.x,z:p.z,r:p.r,off:p.off,hn:p.hn||0,ac:p.ac||0,jc:p.jc||0};
 Object.assign(p,P(k),keep,{qs:0,qch:0,visited:[],qseen:0,layTold:0,q:null,nsaw:0,mk:0,ht:[],
 qmsg:'Geração '+keep.gen+': um novo filhote nasceu. A linhagem continua!',qm:8})}
 // carcaça do tutorial: traz um bicho distante (sem evento) para perto, uma vez
@@ -22,7 +22,7 @@ const a=W.a.filter(a=>a.h>0&&!a.alfa&&!a.trexEv&&!a.nestEv&&SP[a.k].len<=7.5&&fa
 if(!a)return;for(const r of[9,13,7,17])for(let i=0;i<12;i++){const t=p.r+i*.524,x=p.x+Math.sin(t)*r,z=p.z+Math.cos(t)*r;
 // nadador so alcanca carcaca na agua; terrestre, em terra firme
 const spot=SP[p.k].swim?swimOk:ok;if(spot&&!spot(x,z))continue;Object.assign(a,{x,z,h:0,m:40,age:0,s:'Dead',tg:null,run:0,rest:0,bl:0,hunt:0});p.tutc=1;return}}
-export function action(W,p,a,{drink,bush,clear,nest,ok,swimOk}){const s=SP[p.k];if(p.h<=0){if(a=='use')Object.assign(p,P(p.k),{g:Math.min(3,p.g/25|0)*25,call:p.call,tp:p.tp+1,qn:p.qn||0,qc:p.qc||0,qs:p.qs||0,qch:p.qch||0,evo:p.evo||0,ach:p.ach||[],visited:p.visited||[],gen:p.gen||0,anc:p.anc||[],rec:p.rec,layTold:p.layTold||0,hn:p.hn||0,tutc:p.tutc||0});return}
+export function action(W,p,a,{drink,bush,clear,nest,ok,swimOk}){const s=SP[p.k];if(p.h<=0){if(a=='use')Object.assign(p,P(p.k),{g:Math.min(3,p.g/25|0)*25,call:p.call,tp:p.tp+1,qn:p.qn||0,qc:p.qc||0,qs:p.qs||0,qch:p.qch||0,evo:p.evo||0,ach:p.ach||[],mys:p.mys,visited:p.visited||[],gen:p.gen||0,anc:p.anc||[],rec:p.rec,layTold:p.layTold||0,hn:p.hn||0,tutc:p.tutc||0});return}
 if(/^egg[0-8]$/.test(a)){if(canLay(p)&&nest?.(p))layEgg(fillLegacy(p),+a[3]);return}
 if(a=='tut')return tutorialCarcass(W,p,ok,swimOk);
 if(a=='rest')p.rest^=1;if(a=='call'){p.call++;p.loud=2}

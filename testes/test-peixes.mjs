@@ -3,8 +3,9 @@
 // save antigo sem W.fish e sincronização só pelo estado pequeno W.fish.
 import a from 'node:assert/strict';
 import {createWorld,SEED} from '../js/world.js';
-import {fishField,fishPos,fishAlive,catchFish,playerCatch,nearestFish,
+import {fishField,fishPos,fishAlive,catchFish,playerCatch,nearestFish,fishHint,fishInRange,
   fillFish,stepFish,wildFishing,fishGain,respawnDelay,FISH_CAP,FISH_EATERS} from '../js/fish.js';
+import {LAKES} from '../js/world.js';
 import {newW,sim,env,VERSION} from '../js/sim.js';
 import {P,action} from '../js/rules.js';
 import {Host} from '../js/net.js';
@@ -65,10 +66,13 @@ ok('plesio e espino pescam no ataque, fome sobe, cardume repõe');
 // quem não pesca não captura; longe/de costas também não
 {const{W,p}=pescador(3);a.equal(playerCatch(W,world,p),null,'T-Rex não pesca');
  const q=pescador(8);q.p.x+=80;a.equal(playerCatch(q.W,world,q.p),null,'longe não captura');
- const r=pescador(8);r.p.r+=Math.PI; // de costas a 3 m: fora do cone e >2,4 m
+ const r=pescador(8);r.p.r+=Math.PI; // 1.11.0: colado (<5 m) morde em qualquer direcao
  for(const f of field.fish)if(f.id!==r.f.id)r.W.fish.eaten[f.id]=1e9; // só ele no lago
- a.equal(catchFish(r.W,world,r.p),null,'de costas não captura');
- ok('só pescador, ao alcance e de frente')}
+ a(catchFish(r.W,world,r.p),'colado de costas captura (alcance generoso)');
+ const r2=pescador(8);r2.p.x=r2.f.x-8;r2.p.z=r2.f.z;r2.p.r=-Math.PI/2; // longe e de costas
+ for(const f of field.fish)if(f.id!==r2.f.id)r2.W.fish.eaten[f.id]=1e9;
+ a.equal(catchFish(r2.W,world,r2.p),null,'longe e de costas nao captura');
+ ok('só pescador, ao alcance; colado morde em qualquer direção')}
 
 // selvagem faminto caça peixe sozinho (hook do sim)
 {const W=newW(world,0);W.p[0].x=0;W.p[0].z=-20;
@@ -106,4 +110,58 @@ ok('plesio e espino pescam no ataque, fome sobe, cardume repõe');
 a(FISH_CAP.low<FISH_CAP.med&&FISH_CAP.med<FISH_CAP.high);
 a(FISH_CAP.high>=field.fish.length);
 ok('tetos por perfil: '+JSON.stringify(FISH_CAP));
+// 1.11.0: todo lago tem cardume que o espinossauro alcanca vadeando
+// (antes: Lago Espelho/Alto/Garcas/Cratera impossiveis p/ ele)
+for(const L of LAKES){
+  let okLake=false;
+  for(const s of field.schools){
+    if(Math.hypot(s.x-L.x,s.z-L.z)>L.r*1.35)continue;
+    // ponto vadeavel mais perto do centro do cardume
+    let bp=null,bd=1e9;
+    for(let x=s.x-45;x<s.x+45;x+=1.5)for(let z=s.z-45;z<s.z+45;z+=1.5){
+      if(world.depth(x,z)>2.0||!world.passable(x,z,9))continue;
+      const d=Math.hypot(x-s.x,z-s.z);if(d<bd){bd=d;bp=[x,z]}}
+    if(!bp)continue;
+    // espino filhote parado ali, virado p/ o cardume: pesca em <=60 s de tentativas
+    const W=newW(world,6),p=W.p[0];
+    p.x=bp[0];p.z=bp[1];p.y=world.H(p.x,p.z);p.r=Math.atan2(s.x-p.x,s.z-p.z);p.f=40;p.g=0;
+    for(let t=0;t<60&&!p.fishN;t+=.8){W.fish.ft=t;p.e=100;p.cd=0;
+      const ac=p.ac;action(W,p,'atk',env(world));if(p.ac>ac)playerCatch(W,world,p)}
+    if(p.fishN>=1){okLake=true;break}
+  }
+  a(okLake,'espinossauro pesca no '+L.n+' vadeando na margem');
+}
+ok('cardume de margem alcancavel em todos os lagos (espinossauro)');
+
+// 1.11.0: indicador honesto — fishHint.catchable == morde de verdade;
+// superficie e mergulho, filhote e adulto, nos dois pescadores
+for(const k of FISH_EATERS)for(const g of[0,100]){
+  const W=newW(world,k),p=W.p[0],s=field.schools[0];
+  p.x=s.x;p.z=s.z;p.g=g;p.f=40;
+  const lvl=world.level(s.x,s.z);
+  p.y=k==8?lvl-.55:world.H(p.x,p.z); // superficie / vadeando
+  const hint=fishHint(W,world,p);
+  a(hint&&hint.near.dist<20,'hint ve cardume k='+k);
+  a.equal(hint.catchable,!!fishInRange(W,world,p),'anel verde == alcance real');
+  a(hint.catchable,'ao alcance no centro do cardume k='+k+' g='+g);
+  const antes=p.f;const c=playerCatch(W,world,p);
+  a(c&&p.f>antes,'comeu: fome subiu k='+k+' g='+g);
+}
+{ // mergulho fundo pega peixe de superficie e vice-versa (vertical generoso)
+  const W=newW(world,8),p=W.p[0],s=field.schools[1];
+  p.x=s.x;p.z=s.z;p.f=40;const lvl=world.level(s.x,s.z);
+  p.y=Math.max(world.H(p.x,p.z)+.45,lvl-3.4); // fundo
+  a(fishInRange(W,world,p),'mergulhado alcanca peixe acima');
+  p.y=lvl-.55; // superficie sobre cardume fundo
+  a(fishInRange(W,world,p),'superficie alcanca peixe abaixo');
+}
+ok('indicador honesto, superficie/mergulho, filhote/adulto');
+
+// 1.11.0: evento Lago generoso valoriza o peixe; sem evento, ganho normal
+{const W=newW(world,8),p=W.p[0],s=field.schools[0];
+ p.x=s.x;p.z=s.z;p.y=world.level(s.x,s.z)-.55;p.f=40;W.ev.k='lago';
+ const c=playerCatch(W,world,p);
+ a(c&&c.gain===Math.round(fishGain(c.size)*1.5),'lago generoso: peixe vale +50%');
+ ok('evento Lago generoso valoriza a pesca')}
+
 console.log('\n'+n+' verificações de peixes passaram');

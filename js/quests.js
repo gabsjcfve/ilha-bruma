@@ -50,7 +50,7 @@ const explore=()=>{const far=PLACES.filter(l=>dist(p,l)>70&&!(p.visited||[]).inc
 const pool=far.length?far:PLACES.filter(l=>dist(p,l)>70);
 const l=pool.length?pool[Math.floor(rnd()*pool.length)]:PLACES[0];
 return{kind:'explore',text:l.n,x:l.x,z:l.z}};
-const eat=()=>s.meat?{kind:'hunt',base:Math.round(p.f),...(p.k==6||p.k==8?{text:'Cace uma presa ou pesque: ataque um peixe nos rios e lagos'}:{})}:{kind:'eat',base:Math.round(p.f)};
+const eat=()=>s.meat?{kind:'hunt',base:Math.round(p.f),...(p.k==6||p.k==8?{text:'Cace uma presa ou pesque: chegue ao cardume e ataque quando o anel ficar verde'}:{})}:{kind:'eat',base:Math.round(p.f)};
 const drink=()=>({kind:'drink',base:Math.round(p.w)});
 if(p.w<50)return drink();
 if(p.f<50)return eat();
