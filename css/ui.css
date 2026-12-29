@@ -438,7 +438,7 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 #joy{background:#0b1a1740}
 /* botoes: primarios no canto; secundarios no menu "Mais" */
 #bt{grid-template-columns:repeat(3,calc(var(--btc)*var(--s,1)));
- grid-template-areas:"more use run" "jump up down" "atk atk atk"}
+ grid-template-areas:"more use run" "jump up down" "atk atk abil"}
 #bt-more{grid-area:more;background:#0b1a17b3}
 #bt [data-a=use]{grid-area:use}#bt [data-a=run]{grid-area:run}
 #bt [data-a=jump]{grid-area:jump}#bt [data-a=up]{grid-area:up}
@@ -467,7 +467,7 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
 @media(orientation:landscape) and (max-height:560px){
  :root{--panelw:178px;--joy:88px;--btc:54px;--bth:48px}
  #bt{grid-template-columns:repeat(4,calc(var(--btc)*var(--s,1)));
-  grid-template-areas:"more use run jump" "up down atk atk"}
+  grid-template-areas:"more use run jump" "up down atk abil"}
  #compass{width:min(220px,calc(100vw - var(--panelw) - 132px));
   left:calc(50vw + (var(--panelw) - 104px)/2)}
  #notice{left:calc(var(--panelw) + 16px + var(--sal));right:104px;transform:none;width:auto;
@@ -492,3 +492,9 @@ button.primary{background:linear-gradient(180deg,#f2b04d,var(--amber2));color:#1
  font-variant-numeric:tabular-nums;pointer-events:none;white-space:pre}
 #gfx-custom{border-top:1px solid rgba(255,255,255,.12);margin-top:4px;padding-top:2px}
 @media(orientation:portrait){#diag{top:calc(max(8px,var(--sat)) + var(--panelh,120px) + 54px)}}
+
+/* etapa6: botao de habilidade (primario, sem poluir: ocupa o canto do Atacar) */
+#bt [data-a=abil]{grid-area:abil;background:#5a4a8acc}
+#bt [data-a=abil].abil-ready{outline:3px solid #ffd23a;outline-offset:2px;animation:tut-pulse .7s ease-in-out infinite alternate}
+#bt [data-a=abil].abil-locked{filter:grayscale(.7) brightness(.7)}
+@media(prefers-reduced-motion:reduce){#bt [data-a=abil].abil-ready{animation:none}}

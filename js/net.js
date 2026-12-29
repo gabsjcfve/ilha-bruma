@@ -1,5 +1,5 @@
 // Protocolo anfitrião/convidado, sem DOM nem PeerJS (testável no Node)
-export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,ACTIONS=['atk','use','rest','call','jump','tut','egg0','egg1','egg2','egg3','egg4','egg5','egg6','egg7','egg8'];
+export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,ACTIONS=['atk','use','rest','call','jump','tut','abil','egg0','egg1','egg2','egg3','egg4','egg5','egg6','egg7','egg8'];
 export const fresh=(v,now=Date.now())=>!!v&&Number.isFinite(v.at)&&now-v.at>=0&&now-v.at<SAVE_TTL;
 export function Host({getW,join,action,maxSpeed,valid=()=>true,validY=()=>true,limit=920,paused=()=>false,token=null,done=0,now=Date.now}){
 let lastI=0,last=now(),credit=0;const full=p=>maxSpeed(p)*.6+2;
@@ -25,7 +25,7 @@ snapshot:()=>{const W=getW();
 // snapshot enxuto: o convidado só desenha/ouve — a IA interna do anfitrião
 // (fome, rota, alvo, biomas de origem…) não viaja; o save local guarda tudo
 const slim=a=>{const o={k:a.k,x:a.x,z:a.z,r:a.r,h:a.h,m:a.m,act:a.act,rest:a.rest,run:a.run,
-kind:a.kind,ac:a.ac,hurt:a.hurt,jump:a.jump,jc:a.jc,s:a.s,y:a.y,vy:a.vy,air:a.air,br:a.br};
+kind:a.kind,ac:a.ac,hurt:a.hurt,jump:a.jump,jc:a.jc,s:a.s,y:a.y,vy:a.vy,air:a.air,br:a.br,sc:a.sc};
 if(a.alfa)o.alfa=1;if(a.call)o.call=a.call;
 if(a.to)o.to={x:Math.round(a.to.x*10)/10,z:Math.round(a.to.z*10)/10};return o};
 return{t:'s',ep:h.ep,n:++h.n,ack:h.done,paused:paused(),w:W?.a?{...W,a:W.a.map(slim)}:W}}};return h}

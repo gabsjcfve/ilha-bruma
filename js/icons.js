@@ -19,6 +19,7 @@ use:'<path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z"/><path d="M5 19c3-6 7-10 12-
 // correr: pegadas com vento
 run:'<path d="M3 8h7M2 12h9M3 16h6"/><path d="M15 5c2 1 3 3 3 5l4 3M18 10l-3 4 1 6"/>',
 // atacar: garra
+abil:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
 atk:'<path d="M5 3c1 6 4 10 9 13-6 1-11-3-12-9"/><path d="M12 3c1 6 4 10 9 13-6 1-11-3-12-9"/>',
 // faro: nariz/ondas de cheiro
 faro:'<path d="M9 4c-2 4-2 7 0 10a3.5 3.5 0 0 0 6 0c2-3 2-6 0-10"/><path d="M4 20c2-1.5 5-1.5 8 0s6 1.5 8 0"/>',

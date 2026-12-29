@@ -6,6 +6,7 @@
 import {SP} from './rules.js';
 import {PLACES,fillLegacy,trackLegacy,canLay} from './legacy.js';
 import {stage,STAGES,meatOf} from './survival.js';
+import {fillGrowth,recordHist,ABILITIES} from './growth.js';
 export {PLACES};
 export const EVENTS={
 migracao:{n:'Migração da manada',dur:140,txt:'Herbívoros atravessam a Planície dos Gigantes',x:30,z:170},
@@ -89,9 +90,10 @@ default:return false}}
 // evolução: cruzar de estágio é celebrado (banner+fanfarra+partículas no
 // cliente, via contador evo) e recompensado; conquista registrada
 function evolution(p){const st=stage(p.g);if(p.qseen===undefined){p.qseen=st;return}if(st<=p.qseen)return;p.qseen=st;p.qc++;p.evo=(p.evo||0)+1;
-p.e=cl(p.e+40);p.en=100;p.h=cl(p.h+12);
+p.e=cl(p.e+40);p.en=100;p.h=cl(p.h+12);fillGrowth(p);p.stats.stageUps++;
+recordHist(p,'Virou '+STAGES[st]+(st==1?' e desbloqueou a habilidade '+ABILITIES[p.k].n+'.':'.'));
 const novo=ach(p,'Virou '+STAGES[st]);
-msg(p,'Você virou '+STAGES[st]+'! Maior, mais forte e mais rápido.'+(novo?' · Conquista: '+novo:''))}
+msg(p,'Você virou '+STAGES[st]+'! Maior, mais forte'+(st==1?' — habilidade '+ABILITIES[p.k].n+' desbloqueada (botão ★)!':' e mais resistente.')+(novo?' · Conquista: '+novo:''))}
 // ---------- eventos da ilha (estado oficial, iguais nos dois aparelhos) ----------
 // T-Rex viável: um vivo longe dos jogadores, ou um morto p/ renascer longe.
 // Se todos estão perto (já é tensão suficiente), o evento não entra.
