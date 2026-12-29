@@ -1,7 +1,7 @@
 // Fase 3 + melhorias-2 item 4 (animações): crossfade, passada medida por
 // espécie, marcha por velocidade, curva/declive, pulo, impacto e reações.
 import assert from 'node:assert/strict';
-import {CLIPS,pose,fadeTime,strideScale,strideFactor,STRIDE,gaitFor,bankAngle,jumpDuration,jumpHeight,jumpArc,jumpPhase,jumpSquash,hitstopFor,recoilFor} from '../js/pose.js';
+import {CLIPS,pose,fadeTime,strideScale,strideFactor,STRIDE,gaitFor,bankAngle,jumpDuration,jumpHeight,jumpArc,jumpPhase,jumpSquash,hitstopFor,recoilFor,liftScaleFor} from '../js/pose.js';
 import {SP,P,action} from '../js/rules.js';
 import {ACTIONS} from '../js/net.js';
 let n=0;const ok=m=>console.log('ok',++n,m);
@@ -91,4 +91,9 @@ p.jump=0;p.e=3;action(W,p,'jump',env);assert.equal(p.jump,0);
 assert.ok(ACTIONS.includes('jump'));ok('pulo nas regras e no protocolo');
 // save antigo sem jump/jc não quebra a pose
 assert.equal(pose({h:10,run:1},true).clip,'Run');ok('estado antigo sem jump continua válido');
+// elevacao anti-penetracao: Idle/Ataque nao levantam o corpo inteiro
+// (pes flutuavam), locomocao/morte/pulo mantem integral
+assert.ok(liftScaleFor('Idle')<1&&liftScaleFor('Attack')<1);
+assert.equal(liftScaleFor('Walk'),1);assert.equal(liftScaleFor('Run'),1);
+assert.equal(liftScaleFor('Death'),1);assert.equal(liftScaleFor('Jump'),1);ok('elevacao por clipe sem pe flutuando');
 console.log('animação ok —',n,'verificações');
