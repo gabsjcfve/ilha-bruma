@@ -2,7 +2,7 @@
 // assentamento de objetos, inclinacao, spawns e reprodutibilidade da seed.
 // Uso: node testes/diagnostico-mundo.mjs [seed ...]
 // Sem DOM; importa so js/world.js (deterministico).
-import {createWorld,SEED,N,CELL,HALF,RIVERS,LAKES,LANDMARKS,groundY,spot} from '../js/world.js';
+import {createWorld,SEED,N,CELL,HALF,RIVERS,LAKES,LANDMARKS,groundY,spot,SWIM_MIN} from '../js/world.js';
 
 export function auditWorld(w){
  const{H0,WL}=w,r={fingerprint:w.fingerprint(),solids:w.solids.length,props:w.props.length};
@@ -61,6 +61,20 @@ export function auditWorld(w){
  r.slopeP90=+slopes[Math.floor(.9*slopes.length)].toFixed(2);
  r.slopeP99=+slopes[Math.floor(.99*slopes.length)].toFixed(2);
  r.landmarks=LANDMARKS.map(l=>({n:l.n,biome:w.biome(l.x,l.z),depth:+w.depth(l.x,l.z).toFixed(2)}));
+ // rede navegavel do plesiossauro: componentes de celulas com
+ // profundidade>=SWIM_MIN, tamanho da rede principal (a do Lago
+ // Espelho, w.NAV) e quais lagos estao nela
+ r.navCells=0;r.navMain=0;const seen=new Uint8Array(N*N);r.navComps=0;r.navLargest=0;
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;
+  if(WL[k]<=-50||WL[k]-H0[k]<SWIM_MIN)continue;r.navCells++;if(w.NAV[k])r.navMain++;
+  if(seen[k])continue;r.navComps++;let sz=0;const st=[k];seen[k]=1;
+  while(st.length){const c=st.pop();sz++;const ci=c%N,cj=(c/N)|0;
+   for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const ni=ci+di,nj=cj+dj;
+    if(ni<0||nj<0||ni>=N||nj>=N)continue;const q=nj*N+ni;
+    if(!seen[q]&&WL[q]>-50&&WL[q]-H0[q]>=SWIM_MIN){seen[q]=1;st.push(q)}}}
+  r.navLargest=Math.max(r.navLargest,sz)}
+ r.navMainShare=+(100*r.navMain/r.navCells).toFixed(1);
+ r.lakesInNet=LAKES.map(l=>({n:l.n,net:w.inSwimNet(l.x,l.z),depth:+w.depth(l.x,l.z).toFixed(2)}));
  // spawns validos
  let s=12345;const rnd=()=>{s=(Math.imul(s,1103515245)+12345)>>>0;return s/4294967296};
  r.spotBad=0;for(let i=0;i<200;i++){const[x,z]=spot(w,rnd,null,0);

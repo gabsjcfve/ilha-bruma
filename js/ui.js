@@ -12,7 +12,7 @@ const sel=$('sp'),cards=$('sp-cards');if(!sel||!cards)return;
 cards.innerHTML=SPECIES_INFO.map((s,i)=>
 `<button type="button" class="sp-card" role="option" data-k="${i}" aria-label="${s.n}, ${s.dieta}">${s.n}<small>${s.dieta}</small></button>`).join('');
 const stat=(n,v)=>`<div><b>${n}</b><i><em style="width:${v*20}%"></em></i></div>`;
-function pick(k,fire=true){k=((k%6)+6)%6;sel.value=String(k);const s=SPECIES_INFO[k];
+function pick(k,fire=true){k=((k%9)+9)%9;sel.value=String(k);const s=SPECIES_INFO[k];
 $('sp-name').textContent=s.n;$('sp-tag').textContent=s.tag;const d=$('sp-desc');d.textContent=s.desc;d.title=s.desc;
 const chip=$('sp-dieta');chip.textContent=s.dieta;chip.classList.toggle('herb',s.dieta=='Herbívoro');
 $('sp-stats').innerHTML=stat('Velocidade',s.vel)+stat('Força',s.forca)+stat('Vida',s.vida);

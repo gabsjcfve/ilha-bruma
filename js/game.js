@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {makeDino,animate,modelProblems,setDinoQuality,setDinoSun} from './models.js';
-import {SP,P,action as act_} from './rules.js';
+import {SP,P,modeOf,action as act_} from './rules.js';
 import {createWorld,SEED} from './world.js';
 import {stage,STAGES,stageProgress,legs,canRun,alerts,meatOf} from './survival.js';
 import {eventInfo,objectiveText} from './quests.js';
@@ -26,6 +26,7 @@ import {createRig,desiredDistance,freeDistance,minDistance,eyeHeight,shoulder,da
 import {createParticles} from './particles.js';
 import {jumpDuration} from './pose.js';
 import {stepSurface,stepBurst,motionFactor,fovFor} from './palette.js';
+import {createFishRender,playerCatch,nearestFish,FISH_EATERS} from './fish.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -38,16 +39,17 @@ const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
 let quality=QUALITY[store('bruma-q')]?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
-let world,scenery,atmo,map,env_,life,solo=false,hp=100,gradeKey='';const particles=createParticles(S);
+let world,scenery,atmo,map,env_,life,fishRender,solo=false,hp=100,gradeKey='';const particles=createParticles(S);
 function setQuality(n){quality=n;store('bruma-q',n);$('fx').classList.toggle('speedblur',n=='high');gradeKey='';const q=QUALITY[n];maxPr=Math.min(devicePixelRatio,q.pr);pr=maxPr;R.setPixelRatio(pr);size();scenery?.setQuality(n);atmo?.setQuality(q,R,n);particles.setQuality(n);setDinoQuality(n);$('q').value=n}
 function build(seed){if(world?.seed===seed)return;world=createWorld(seed);env_=env(world);
-atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
+atmo=createAtmosphere(S,C,world,uni);setDinoSun(uni);scenery=createScenery(S,world,uni);life=createLife(S,world);fishRender?.mesh.removeFromParent();fishRender=createFishRender(T,S,world);map=createMap(world,$('map'),$('compass'),'bruma-mapa-'+code);setQuality(quality)}
 const H=(x,z)=>world.H(x,z);
 const WAYS=['à frente','à frente-esquerda','à esquerda','atrás-esquerda','atrás','atrás-direita','à direita','à frente-direita'];
 const heading=(p,x,z)=>WAYS[((Math.round((Math.atan2(x-p.x,z-p.z)-yaw)/.785)%8)+8)%8]+' · '+Math.round(Math.hypot(x-p.x,z-p.z))+' m';
 const meState=()=>host?W?.p[0]:W?.p[1];
 const scale=p=>(.42+p.g*.0062);
-const action=(p,a)=>act_(W,p,a,env_);
+const action=(p,a)=>{const ac=p.ac||0;act_(W,p,a,env_);
+if(a=='atk'&&(p.ac||0)>ac&&W&&world)playerCatch(W,world,p)};
 // rede
 let net,retry,closed=false,paused=false,guestTp=-1;
 const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
@@ -69,7 +71,7 @@ setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+
 function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);names[me]=$('nome').value||'Jogador';
 code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
 if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
-net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len)),paused:()=>document.hidden,token:old?.token,done:old?.done}):Guest();
+net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),modeOf(p.k)),paused:()=>document.hidden,token:old?.token,done:old?.done}):Guest();
 peer.on('open',()=>{if(!h)return join();if(on)return;say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old)names=old.names;mine=W.p[0];start()},30)});
 peer.on('connection',c=>{if(!net.accept?.(c.metadata))return c.on('open',()=>{c.send({t:'cheio'});setTimeout(()=>c.close(),500)});conn?.close();hook(c)});
 peer.on('disconnected',()=>!closed&&peer.reconnect());
@@ -119,7 +121,7 @@ if(step=='eat'&&SP[p.k].meat&&!p.tutc&&(tut.asked??0)<performance.now()){tut.ask
 // direção até a água ou a comida (refeita 2x por segundo)
 if((tut.wait=(tut.wait||0)-dt)<=0){tut.wait=.5;const q={...p,x:at.x,z:at.z};let to=null;
 if(step=='drink'){if(env_.drink(q))to='Água ao alcance!';else{const w=nearWater(q);if(w)to='Água '+heading(q,w[0],w[1])}}
-if(step=='eat'){const l=foodList(q);if(l.length){const[x,z]=l.sort((a,b)=>Math.hypot(a[0]-q.x,a[1]-q.z)-Math.hypot(b[0]-q.x,b[1]-q.z))[0];to=(SP[p.k].meat?'Carcaça ':'Arbusto ')+heading(q,x,z)}}
+if(step=='eat'){const l=foodList(q);if(l.length){const[x,z]=l.sort((a,b)=>Math.hypot(a[0]-q.x,a[1]-q.z)-Math.hypot(b[0]-q.x,b[1]-q.z))[0];to=(FISH_EATERS.includes(p.k)&&world.depth(x,z)>.4?'Cardume ':SP[p.k].meat?'Carcaça ':'Arbusto ')+heading(q,x,z)}}
 tut.to=to||''}
 const html=`<small>Tutorial ${tut.i+1}/${STEPS.length}${tutOk>0?' · ✓ Muito bem!':''}</small><b>${title}</b><span>${text}</span>${tut.to?`<em>${tut.to}</em>`:''}`;
 $('tut').hidden=false;if(html!==tut.html){tut.html=html;$('tut-body').innerHTML=html}}
@@ -164,7 +166,8 @@ onkeydown=e=>{keys[e.code]=1;const a={KeyE:'use',KeyF:'atk',KeyR:'rest',KeyC:'ca
 // laço
 const meshes=[],ai=[];let t0=performance.now(),acc=0,fr=0,ft=0,hudT=0,biome='clearing',found='',foundT=0,mapOn=false;
 function nearWater(p){for(let r=4;r<200;r+=6)for(let a=0;a<6.28;a+=.3){const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(env_.drink({...p,x,z}))return[x,z]}return null}
-const foodList=p=>SP[p.k].meat?W.a.filter(a=>a.h<=0?a.m>0:SP[a.k].len<=SP[p.k].len*1.7).filter(a=>!tut||a.h<=0).map(a=>[a.x,a.z]):world.bushes.filter((b,i)=>W.b[i]>0);
+const foodList=p=>{const l=SP[p.k].meat?W.a.filter(a=>a.h<=0?a.m>0:SP[a.k].len<=SP[p.k].len*1.7).filter(a=>!tut||a.h<=0).map(a=>[a.x,a.z]):world.bushes.filter((b,i)=>W.b[i]>0);
+if(FISH_EATERS.includes(p.k)&&W){const f=nearestFish(W,world,p.x,p.z,400,[p]);if(f)l.push([f.x,f.z])}return l};
 function faro(){const p=host?W.p[0]:mine,near=l=>l.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))[0];
 const way=t=>t?heading(p,t[0],t[1]):'longe';
 found=`Água ${way(nearWater(p))} · Comida ${way(near(foodList(p)))}`;foundT=6}
@@ -185,13 +188,13 @@ const going=l>.1&&sr.h>0&&!paused;
 // curva suave (bicho grande vira mais devagar)
 if(going){const want=Math.atan2(-x,-y)+yaw;p.r+=Math.atan2(Math.sin(want-p.r),Math.cos(want-p.r))*(1-Math.exp(-dt*Math.max(8,18-SP[p.k].len*.6)));p.rest=0}
 // água rasa atrasa um pouco; arranca progressivo e freia curto
-const wade=1-Math.min(.45,world.depth(p.x,p.z)*.3),top=going?SP[p.k].v*(.7+sr.g*.003)*(p.run?1.7:1)*legs(sr)*l*wade:0;
+const dep=world.depth(p.x,p.z),wade=SP[p.k].fly?1:SP[p.k].swim?(dep>.4?1.15:.8):1-Math.min(.45,dep*.3),top=going?SP[p.k].v*(.7+sr.g*.003)*(p.run?1.7:1)*legs(sr)*l*wade:0;
 pace+=(top-pace)*(1-Math.exp(-dt*(top>pace?Math.max(4,10-SP[p.k].len*.3):16)));
 if(sr.h<=0||paused||(!going&&pace<.4))pace=0;
-if(pace>0)world.move(p,p.x+Math.sin(p.r)*pace*dt,p.z+Math.cos(p.r)*pace*dt,Math.min(9,SP[p.k].len));
+if(pace>0)world.move(p,p.x+Math.sin(p.r)*pace*dt,p.z+Math.cos(p.r)*pace*dt,Math.min(9,SP[p.k].len),modeOf(p.k));
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo||net.online());if((acc+=dt)>.08){acc=0;if(host)send(net.snapshot(false));else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(!on||closed)return;map.save();if(host){send(net.snapshot(document.hidden));save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
-let lastCall=0,focus=null,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
+let lastCall=0,focus=null,fishSeen={},prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 const desired=desiredDistance({len,growth:g,dist:cfg.dist,zoom:rig.zoom,aspect:C.aspect,cave:!!cave});
 const pt=cave?Math.min(rig.pitch,.3):rig.pitch;
@@ -340,6 +343,14 @@ const behind=(a,d)=>d>30&&((a.x-p.x)*Math.sin(yaw)+(a.z-p.z)*Math.cos(yaw))/d<0;
 W.a.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);dino(ai,i,a,a.k,dt,(a.alfa?1.28:1)*(a.k==1?.8:1)*(a.h<=0?.7+.3*Math.min(1,a.m/meatOf(SP[a.k].hp)):1),d<view*.6&&!behind(a,d))});
 const m=meshes[me]?.o,q=W.p[me],o=W.p[1-me];
 life(dt,p,W.time);particles.update(dt);
+{const threats=[...W.p.filter(Boolean),...W.a.filter(a=>FISH_EATERS.includes(a.k)&&a.h>0)];
+fishRender?.update(dt,W,threats,p,quality);
+for(const[id,e]of[...W.p.map((e,i)=>['p'+i,e]).filter(([,e])=>e),...W.a.map((e,i)=>['a'+i,e])]){
+const seen=fishSeen[id]??(fishSeen[id]=e.fishN||0);
+if((e.fishN||0)>seen){fishSeen[id]=e.fishN;
+const fx=e.fishX??e.x,fz=e.fishZ??e.z;
+if(Math.hypot(fx-p.x,fz-p.z)<90)particles.burst(fx,world.level(fx,fz)+.1,fz,'splash',1.3,16);
+if(e===W.p[me]){found='Peixe! Fome +'+(e.fishGain||0);foundT=2.5;uiSound('ok');navigator.vibrate?.(30)}}}}
 // cinema item 9: polen na luz + folhas caindo (arvore perto, cache 0,5 s)
 ambT-=dt;if(ambT<=0){ambT=.5;const t=world.nearby(p.x,p.z,20)
 .find(o=>['tall','tall2','ancient','small','palm','araucaria','swamp'].includes(o.kind));
@@ -381,7 +392,7 @@ fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),
 $('bt-legacy').onclick=openLegacy;
 $('bt-tut').onclick=()=>{if(on)startTutorial()};
 $('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
-if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({solo,tut,save,W,meshes,ai,world,scenery,atmo,map,R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,get motion(){return motionF},get yaw(){return yaw},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

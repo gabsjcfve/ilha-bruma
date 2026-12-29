@@ -6,8 +6,8 @@ import {VOICE,surfaceFor,ambientMix,dangerLevel,footstepProfile,MUSIC,
 import {strideFactor} from '../js/pose.js';
 let n=0;const ok=(c,m)=>{assert(c,m);console.log('ok',++n,m)};
 // 6 espécies, vozes distintas
-ok(VOICE.length==6,'seis perfis vocais');
-ok(new Set(VOICE.map(v=>v.f)).size==6,'frequência base distinta por espécie');
+ok(VOICE.length==9,'nove perfis vocais');
+ok(new Set(VOICE.map(v=>v.f)).size==9,'frequência base distinta por espécie');
 ok(VOICE[3].f<VOICE[0].f/4,'T-Rex muito mais grave que o raptor');
 ok(VOICE[5].dur>VOICE[0].dur*3,'Apatossauro vocaliza por mais tempo');
 // superfícies de passo
@@ -59,7 +59,7 @@ for(let k=0;k<6;k++)for(const kind of kinds){
  assert(p.total<.95,`pico somado da voz ${k}/${kind} abaixo do teto (${p.total.toFixed(2)})`);
  assert(p.peak<=.72&&p.dur>0&&p.attack>=.015,'pico/duração/ataque sãos')}
 ok(true,'54 perfis de voz com pico somado < 0,95 (sem clipar)');
-ok(new Set([0,1,2,3,4,5].map(k=>voiceProfile(k,'chamada').f0)).size==6,'chamada com tom próprio por espécie');
+ok(new Set([0,1,2,3,4,5,6,7,8].map(k=>voiceProfile(k,'chamada').f0)).size==9,'chamada com tom próprio por espécie');
 ok(voiceProfile(3,'alerta').fMid>voiceProfile(3,'alerta').f0,'alerta sobe de tom');
 ok(voiceProfile(3,'ameaca').f0<voiceProfile(3,'chamada').f0,'ameaça mais grave que a chamada');
 ok(voiceProfile(3,'ameaca').amd>voiceProfile(5,'ameaca').amd*2,'rosnado do T-Rex bem mais fundo que o do apato');

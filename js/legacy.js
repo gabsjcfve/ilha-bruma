@@ -6,7 +6,7 @@
 import {LANDMARKS} from './world.js';
 export const PLACES=[...LANDMARKS.filter(l=>l.n!='Clareira do Ninho'),
 {n:'Arco de Pedra',x:10,z:-35},{n:'Cristais do Lago',x:66,z:42}];
-export const ELDER=75,MAX_BONUS=5,SPECIES_COUNT=6,NEST_RANGE=14;
+export const ELDER=75,MAX_BONUS=5,SPECIES_COUNT=9,NEST_RANGE=14;
 export const fillLegacy=p=>{p.gen??=0;p.anc??=[];p.rec??={};
 for(const k of['eat','kill','night','nest','alpha'])p.rec[k]??=0;p.rec.places??=[];return p};
 export const damageBonus=p=>1+.05*Math.min(p.gen||0,MAX_BONUS);

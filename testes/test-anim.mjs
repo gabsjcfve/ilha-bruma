@@ -27,15 +27,15 @@ assert.ok(strideScale(100,2,'Run',1)<=3.2&&strideScale(.1,20,'Walk',2)>=.5);
 assert.equal(strideScale(0,4,'Walk',1),1);ok('timeScale do passo pela velocidade/tamanho, com limites');
 // passada medida nos FBX (item 4): distância/ciclo adulta por espécie,
 // dentro de 5% do medido; apato anda pouco por ciclo p/ o tamanho, trex corre longe
-const measured=[[4.12,3.48],[3.52,5.85],[4.37,5.46],[6.79,11.20],[4.26,5.33],[7.17,8.62]];
+const measured=[[4.12,3.48],[3.52,5.85],[4.37,5.46],[6.79,11.20],[4.26,5.33],[7.17,8.62],[3.51,7.41],[4.5,6.3],[4.5,6.5]]; // novos: autoral dos clipes criados
 SP.forEach((sp,k)=>{assert.ok(Math.abs(strideFactor(k,'Walk')*sp.len-measured[k][0])<measured[k][0]*.05,sp.n+' Walk');
 assert.ok(Math.abs(strideFactor(k,'Run')*sp.len-measured[k][1])<measured[k][1]*.05,sp.n+' Run')});
-assert.equal(STRIDE.length,6);assert.ok(strideFactor(5,'Walk')<strideFactor(0,'Walk'));
+assert.equal(STRIDE.length,9);assert.ok(strideFactor(5,'Walk')<strideFactor(0,'Walk'));
 assert.ok(strideFactor(3,'Run')>strideFactor(5,'Run'));ok('passada por espécie confere com a medição dos FBX');
 // sem deslizar nas velocidades reais do jogo: timeScale × velocidade autoral
 // = velocidade do corpo (animal andando/correndo e jogador adulto)
-const clipDur=[[2.417,.542],[1.167,.542],[2.917,.792],[1.375,.917],[2.917,.792],[5.208,1.458]];
-const aiSpeed=[[3,10],[2.5,8],[2,7],[2.5,9.5],[1.8,5.5],[1.5,4]];
+const clipDur=[[2.417,.542],[1.167,.542],[2.917,.792],[1.375,.917],[2.917,.792],[5.208,1.458],[2,.708],[1,.708],[1,.708]];
+const aiSpeed=[[3,10],[2.5,8],[2,7],[2.5,9.5],[1.8,5.5],[1.5,4],[2.4,8.5],[4,11],[3,8]];
 SP.forEach((sp,k)=>{for(const[clip,i]of[['Walk',0],['Run',1]]){
 const v=aiSpeed[k][i],ts=strideScale(v,sp.len,clip,clipDur[k][i],k);
 const footSpeed=ts*strideFactor(k,clip)*sp.len/clipDur[k][i];

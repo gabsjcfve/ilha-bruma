@@ -111,28 +111,9 @@ function dressMaterial(m,k,box){
      totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.2+vec3(.13,.07,.02))*sss;}`)};
  m.customProgramCacheKey=()=>'bruma-dino-sss1';
  return m}
-// Olhos visíveis: esferinhas escuras brilhantes presas ao osso Head (seguem a
-// animação), dimensionadas pelo comprimento da cabeça de cada espécie.
-const eyeGeo=new T.SphereGeometry(1,10,8),eyeMat=new T.MeshPhongMaterial({color:0x120d09,shininess:110,specular:0xffffff,emissive:0x000000});
-function addEyes(pivot,bones){
- const head=bones.find(b=>b.name=='Head'),end=bones.find(b=>b.name=='Head_end');
- if(!head||!end)return 0;
- pivot.updateMatrixWorld(true);
- const inv=pivot.matrixWorld.clone().invert();
- const hp=head.getWorldPosition(new T.Vector3()).applyMatrix4(inv);
- const ep=end.getWorldPosition(new T.Vector3()).applyMatrix4(inv);
- const fwd=ep.clone().sub(hp),headLen=fwd.length();if(!(headLen>0))return 0;fwd.normalize();
- const side=new T.Vector3().crossVectors(new T.Vector3(0,1,0),fwd).normalize();
- const boneScale=head.getWorldScale(new T.Vector3());
- for(const sgn of[-1,1]){
-  const at=hp.clone().addScaledVector(fwd,headLen*.34)
-   .addScaledVector(side,sgn*headLen*.27);at.y+=headLen*.13;
-  const eye=new T.Mesh(eyeGeo,eyeMat);eye.name='bruma-eye';eye.castShadow=false;
-  eye.position.copy(head.worldToLocal(pivot.localToWorld(at.clone())));
-  const r=headLen*.078*pivot.scale.x; // raio em unidades do mundo
-  eye.scale.set(r/Math.max(1e-6,boneScale.x),r/Math.max(1e-6,boneScale.y),r/Math.max(1e-6,boneScale.z));
-  head.add(eye)}
- return 2}
+// Sem olhos por codigo: a pedido do Gabriel (29/12/2026) nenhuma especie
+// tem bola preta na cabeca -- nem modelada no FBX, nem esfera por codigo.
+// A superficie da cabeca fica lisa, como no modelo.
 // Sombra de contato suave: disco com gradiente radial (sem textura externa),
 // mais escura no centro e sumindo na borda — ancora o filhote no chão mesmo
 // no Baixo (sem shadow map) e quando a sombra real está longe/deslocada.
@@ -158,7 +139,7 @@ const names=base.animations.map(a=>a.name),find=n=>T.AnimationClip.findByName(ba
 for(const n of CLIPS){const clip=find(n)||find('Idle')||base.animations[0];if(!find(n))warn.push('clipe '+n+' ausente');if(clip)clips[n]=clip}
 const lift=lifts[k]??=liftTable(f,clips,box.min.y);
 const scale=len/Math.max(size.x,size.z),pivot=new T.Group();pivot.rotation.order='YXZ';pivot.rotation.y=yaw;pivot.scale.setScalar(scale);
-f.position.set(-c.x,-box.min.y,-c.z);pivot.add(f);const eyes=addEyes(pivot,bones);
+f.position.set(-c.x,-box.min.y,-c.z);pivot.add(f);const eyes=0;
 return{f,pivot,yaw,scale,size,bones,clips,lift,warn,mats,eyes,all:base.animations,mixer:new T.AnimationMixer(f)}}
 // mistura por pesos próprios: interromper uma transição não causa salto,
 // porque o peso parte do valor atual (nunca de 0/1) e a curva é smoothstep
@@ -210,7 +191,7 @@ const blob=contactShadow(len);u.blob=blob;o.add(blob);
 const refl=new T.Mesh(reflGeo(),new T.MeshBasicMaterial({map:reflTex(),
 color:SPECIES_STYLE[k].body,transparent:true,opacity:0,depthWrite:false}));
 refl.visible=false;refl.renderOrder=2;u.refl=refl;o.add(refl);
-const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh&&m.name!='bruma-eye'){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.headBone=d.bones.find(b=>b.name=='Head');u.posture=createPosture(d,k);u.gaitFix=createGait(d,k);u.c.gait=u.gaitFix;
+const get=()=>prepare(k,len).then(d=>{o.remove(mark);o.add(d.pivot);d.f.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});u.d=d;u.c=controller(d);u.headBone=d.bones.find(b=>b.name=='Head');u.posture=createPosture(d,k);u.gaitFix=createGait(d,k);u.c.gait=u.gaitFix;
 d.warn.length?problems.set(k,SPECIES[k]+': '+d.warn.join(', ')):problems.delete(k)})
 .catch(e=>{console.error(e);problems.set(k,`${SPECIES[k]} não carregou (${e.message}). Tentando de novo…`);setTimeout(get,5000)});
 get();return o}
@@ -219,8 +200,11 @@ export function animate(o,e,dt,scale,H,wet=0){const u=o.userData,dx=e.x-o.positi
 const damp=(rate)=>jump?1:1-Math.exp(-dt*rate),k=damp(12);u.first=false;
 o.position.x+=dx*k;o.position.z+=dz*k;
 const ground=H(o.position.x,o.position.z),air=jumpArc(e.jump,u.len,scale)*.45,visual=u.len*scale;
-o.position.y=ground+air;
-if(u.blob){const ca=contactAO(air);u.blob.material.opacity=ca.opacity;u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);u.blob.position.y=(.045-air)/Math.max(scale,.2)}
+// voo/nado: paira sobre o terreno (pterodáctilo) ou flutua na água
+// (plesiossauro acompanha o nível via wet>0; em terra arrasta baixo)
+const hover=e.h<=0?0:u.k==7?visual*.22*(e.rest?.25:1):u.k==8?(wet>.05?visual*.1:visual*.02):0;
+o.position.y=ground+air+hover;
+if(u.blob){const ca=contactAO(air);u.blob.material.opacity=ca.opacity;u.blob.scale.set(.78*ca.spread,1,1.28*ca.spread);u.blob.position.y=(.045-air-hover)/Math.max(scale,.2)}
 // pouso: poeira/respingo uma vez + agachamento residual curto
 if(u.wasJump>0&&!(e.jump>0)&&!jump){u.fx?.('land',o,e,u);u.landT=.16}
 u.wasJump=e.jump||0;u.landT=Math.max(0,u.landT-dt);
@@ -320,11 +304,11 @@ o.updateMatrixWorld(true);
 turnWorld(o,u.headBone,1,0,0,Math.sin(ph*2)*HEAD_BOB[u.k]*locoW)}
 o.updateMatrixWorld(true);
 u.gaitFix?.apply({Walk:c.A.Walk?.getEffectiveWeight()||0,Run:wr},!dead&&!air&&u.lie<.05?H:null,dt,visual);
-u.posture?.apply({feed:u.feed,drink:u.sip,lie:u.lie,time:u.t,meat:u.k==0||u.k==3})}
+u.posture?.apply({feed:u.feed,drink:u.sip,lie:u.lie,time:u.t,meat:[0,3,6,7,8].includes(u.k)})}
 // radianos: ágil balança mais, gigante quase nada
-const RUN_BOB=[.045,.028,.016,.022,.012,.006];
+const RUN_BOB=[.045,.028,.016,.022,.012,.006,.018,.01,.012];
 // radianos: cabeca contrapesa o tronco (cauda sem movimento de codigo)
-const HEAD_BOB=[.03,.035,.02,.025,.015,.02];
+const HEAD_BOB=[.03,.035,.02,.025,.015,.02,.022,.03,.025];
 const _q1=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_ax=new T.Vector3();
 function turnWorld(root,o,x,y,z,angle){if(!angle)return;o.parent.getWorldQuaternion(_q1);
 root.getWorldQuaternion(_q3);_ax.set(x,y,z).applyQuaternion(_q3).normalize();

@@ -28,7 +28,7 @@ export function createCombat({hud,button,V}){
 const layer=document.createElement('div');layer.id='combat';layer.setAttribute('aria-hidden','true');
 layer.innerHTML='<div id="tbar" hidden><span></span><i><s></s><b></b></i><em></em></div>';hud.prepend(layer);
 const bar=layer.firstChild,[name,track,hpText]=bar.children,[ghost,fill]=track.children,v=V();
-let hn=null,myH=null,last=null,until=0,shown=-1,barI=-1;const floats=[];
+let hn=null,myH=null,last=null,until=0,shown=-1,barI=-1,fishN=null;const floats=[];
 // posição 3D -> tela; null atrás da câmera
 function project(C,x,y,z){v.set(x,y,z).project(C);if(v.z>1)return null;return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}
 function float(text,cls,x,y,z,delay=0){const el=document.createElement('div');el.className='dmg '+cls;el.textContent=text;layer.appendChild(el);
@@ -36,13 +36,17 @@ el.style.display='none';floats.push({el,x,y,z,t:-delay,off:(floats.length%3-1)*1
 const api={
 // chamada ao apertar atacar (o convidado não tem p.cd em tempo real)
 pressed(stamina,now){if(stamina>10&&now>=until)until=now+ATK_CD},
-reset(){hn=myH=last=null;until=0;barI=-1;bar.hidden=true;floats.splice(0).forEach(f=>f.el.remove())},
+reset(){hn=myH=last=null;until=0;barI=-1;fishN=null;bar.hidden=true;floats.splice(0).forEach(f=>f.el.remove())},
 update(dt,{W,p,C,mine,meshes,H,now,host,world}){
 const height=(a,i)=>{const o=meshes[i]?.o;return{x:o?o.position.x:a.x,z:o?o.position.z:a.z,y:(o?o.position.y:H(a.x,a.z))+SP[a.k].len*(a.alfa?1.28:1)*.36}};
 if(hn===null||(p.hn||0)<hn)hn=p.hn||0;
 else if((p.hn||0)>hn){hn=p.hn;const main=primary(W,p,p.ht||[],last?.i);if(main>=0)last={i:main,at:now};
 for(const[i,d,strong]of p.ht||[]){const a=W.a[i];if(!a)continue;const at=height(a,i);
 float('-'+d,a.h<=0?'kill':strong?'strong':'out',at.x,at.y,at.z,.3)}}
+// pescou: número flutuante de fome ganha
+if(fishN===null||(p.fishN||0)<fishN)fishN=p.fishN||0;
+else if((p.fishN||0)>fishN){fishN=p.fishN;const at=mine?mine.position:p;
+float('Peixe +'+(p.fishGain||0),'kill',p.fishX??at.x,(mine?mine.position.y:H(p.x,p.z))+SP[p.k].len*.3,p.fishZ??at.z)}
 // dano recebido
 if(myH!==null&&p.hurt>0&&myH-p.h>=1&&mine)float('-'+Math.round(myH-p.h),'in',mine.position.x,mine.position.y+SP[p.k].len*.3,mine.position.z);
 myH=p.h;

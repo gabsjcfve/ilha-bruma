@@ -1,4 +1,4 @@
-export const SPECIES=['Velociraptor','Parasaurolophus','Triceratops','Trex','Stegosaurus','Apatosaurus'];
+export const SPECIES=['Velociraptor','Parasaurolophus','Triceratops','Trex','Stegosaurus','Apatosaurus','Spinosaurus','Pterodactyl','Plesiosaur'];
 export const CLIPS=['Idle','Walk','Run','Attack','Death','Jump'];
 export const clipFor=(names,s)=>names.find(n=>n.endsWith('_'+s));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -29,7 +29,7 @@ return .3} // Walk<->Run
 //   Apatossauro         7,17             8,62
 // O fator genérico antigo (1,15/1,9 × comprimento) era 1,3–3,2× maior que o
 // real: a perna girava devagar demais e o pé deslizava para a frente.
-export const STRIDE=[{w:.92,r:.77},{w:.50,r:.84},{w:.58,r:.73},{w:.62,r:1.02},{w:.53,r:.67},{w:.36,r:.43}];
+export const STRIDE=[{w:.92,r:.77},{w:.50,r:.84},{w:.58,r:.73},{w:.62,r:1.02},{w:.53,r:.67},{w:.36,r:.43},{w:.27,r:.57},{w:.5,r:.7},{w:.45,r:.65}]; // novos: passada/batida/remada autorais
 export const strideFactor=(k,clip)=>STRIDE[k]?.[clip=='Run'?'r':'w']??(clip=='Run'?.8:.6);
 // timeScale = velocidade real / velocidade autoral do clipe na escala atual.
 // Tetos altos o bastante para não saturar no filhote (rápido p/ o tamanho),

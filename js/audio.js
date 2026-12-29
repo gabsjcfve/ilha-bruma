@@ -29,7 +29,10 @@ export const VOICE=[
  {f:112,form:500,wave:'sawtooth',dur:1.05,rough:.3,ceil:1500,power:1.05,sub:.3,am:13,amd:.3,harm:[1,.45,.16,.05],attack:.18}, // Tricerátopo: mugido grave
  {f:68,form:330,wave:'sawtooth',dur:1.7,rough:.65,ceil:1050,power:1.25,sub:.42,am:19,amd:.55,harm:[1,.55,.28,.1],attack:.22}, // T-Rex: rugido com rosnado fundo
  {f:138,form:610,wave:'triangle',dur:.95,rough:.38,ceil:1700,power:.95,sub:.24,am:11,amd:.28,harm:[1,.5,.2,.06],attack:.2},  // Estegossauro: sopro/grunhido grave
- {f:54,form:245,wave:'sine',dur:2.4,rough:.08,ceil:760,power:1.15,sub:.5,am:5,amd:.15,harm:[1,.8,.45,.15],attack:.38}];   // Apatossauro: onda longa e lenta
+ {f:54,form:245,wave:'sine',dur:2.4,rough:.08,ceil:760,power:1.15,sub:.5,am:5,amd:.15,harm:[1,.8,.45,.15],attack:.38},  // Apatossauro: onda longa e lenta
+ {f:62,form:300,wave:'sawtooth',dur:1.9,rough:.55,ceil:950,power:1.2,sub:.45,am:16,amd:.5,harm:[1,.6,.3,.12],attack:.25}, // Espinossauro: rugido molhado e fundo
+ {f:880,form:2400,wave:'sawtooth',dur:.45,rough:.3,ceil:3200,power:.8,sub:.03,am:30,amd:.3,harm:[1,.4,.15,.05],attack:.06}, // Pterodáctilo: grito agudo
+ {f:150,form:700,wave:'triangle',dur:1.3,rough:.2,ceil:1800,power:1,sub:.22,am:9,amd:.25,harm:[1,.55,.22,.08],attack:.3}];   // Plesiossauro: chamado oco da água
 // intenção: [tom início, meio, fim, duração×, pico×, brilho×, ataque×]
 const KIND={curta:[1,1.08,.82,.6,.75,1,1],longa:[.97,1.05,.78,1.7,1,1,1.2],
  alerta:[1.18,1.42,1.05,.5,.9,1.25,.55],dor:[1.35,1.6,.85,.45,1,1.3,.4],
@@ -65,7 +68,7 @@ export function footstepProfile(surface,len=4,speed=2){
 // distância entre pisadas casada com a animação (item 4): um som por apoio
 // dentro do ciclo medido do clipe (bípede 2, quadrúpede 4), na marcha atual
 export function stepDistance(k,len,run=false){
- const feet=(k==0||k==3)?2:4;
+ const feet=[0,3,6,7].includes(k)?2:4;
  return clamp(len*strideFactor(k,run?'Run':'Walk')/feet,.35,4.5)}
 // impactos com peso por tamanho (puros, testáveis; picos somados < 0,85)
 export function impactProfile(kind,len=4){
@@ -98,7 +101,7 @@ export function dangerLevel(list,me){
  let d=0;if(!me)return 0;
  for(const[,e]of list||[]){if(!e||e.h<=0||!e.s)continue;
   const w={Attacking:1,Chasing:.85,Stalking:.6,Alert:.3,Investigating:.22}[e.s]||0;if(!w)continue;
-  const pred=e.k==0||e.k==3;if(!pred&&e.s!='Attacking')continue; // herbívoro só atacando
+  const pred=[0,3,6,7,8].includes(e.k);if(!pred&&e.s!='Attacking')continue; // herbívoro só atacando
   const dist=Math.hypot(e.x-me.x,e.z-me.z);
   let v=w*Math.pow(Math.max(0,1-dist/75),.8)*(e.alfa?1.15:1);
   if(e.to&&Math.hypot(e.to.x-me.x,e.to.z-me.z)<8)v=Math.max(v,w*.92); // alvo sou eu
@@ -395,7 +398,7 @@ export function sfx(dt,list,me,yaw,world,stamina,env={}){
      tone({f0:640,f1:240,dur:.16,peak:.085,busName:'fx',pos:e,me,attack:.02});
      noiseHit({f:1400,type:'bandpass',dur:.1,peak:.09,busName:'fx',pos:e,me,delay:.04});
      if(Math.random()<.4)tone({f0:560,f1:220,dur:.14,peak:.06,busName:'fx',pos:e,me,delay:.2,attack:.02})}
-    else if(e.k==0||e.k==3){ // carnívoro rasgando carcaça: grave e fibroso
+    else if([0,3,6,7,8].includes(e.k)){ // carnívoro rasgando carcaça: grave e fibroso
      noiseHit({f:720,type:'bandpass',q:.8,dur:.14,peak:.2,busName:'fx',pos:e,me,f1:420});
      noiseHit({f:240,type:'lowpass',dur:.16,peak:.15,busName:'fx',pos:e,me,delay:.05})}
     else{ // herbívoro: folha rasgando + mastigada

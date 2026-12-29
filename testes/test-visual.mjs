@@ -14,9 +14,9 @@ assert.ok(lum(night.zen)>18&&lum(night.hor)>35);ok('noite legível, sem preto to
 assert.notEqual(dawn.hor,dusk.hor);assert.ok((dusk.hor>>16&255)>200);ok('amanhecer rosado difere do pôr do sol laranja');
 assert.ok(lum(skyAt(.3).hor)>lum(dawn.hor));ok('transição amanhecer→dia clareia');
 // espécies: 6 estilos distintos, corpo/destaque saturados, rim próprio
-assert.equal(SPECIES_STYLE.length,6);
-assert.equal(new Set(SPECIES_STYLE.map(s=>s.emissive)).size,6);
-assert.equal(new Set(SPECIES_STYLE.map(s=>s.body)).size,6);
+assert.equal(SPECIES_STYLE.length,9);
+assert.equal(new Set(SPECIES_STYLE.map(s=>s.emissive)).size,9);
+assert.equal(new Set(SPECIES_STYLE.map(s=>s.body)).size,9);
 for(const s of SPECIES_STYLE){assert.ok(saturation(s.body)>.45,'corpo saturado');
  assert.ok(saturation(s.accent)>.45,'destaque saturado');assert.ok(s.rimStrength>0)}
 ok('6 espécies com cor/destaque/rim próprios');

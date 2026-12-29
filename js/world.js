@@ -2,6 +2,12 @@
 // Só usa + - * / , Math.sqrt, Math.floor e Math.imul: o resultado é idêntico no Android e no iPhone.
 // Não usar Math.sin/cos/pow/hypot/random aqui.
 export const SEED=20261,HALF=800,CELL=2,N=HALF*2/CELL+1;
+// profundidade minima p/ o plesiossauro nadar: abaixo disso e margem/terra
+// e ele nao entra (nem arrastando). O vau das trilhas tem 0,45 m e as
+// selas entre celulas do canal caem a ~0,3 m na profundidade continua
+// (nivel da celula vizinha x terreno interpolado): 0,25 m atravessa a
+// rede inteira sem deixar sair p/ a margem seca.
+export const SWIM_MIN=.25;
 export const BIOMES={sea:'Mar',beach:'Praia',swamp:'Pântano Afogado',river:'Margens e águas',mountain:'Serra da Bruma',rocky:'Pedreiras do Leste',plain:'Planície dos Gigantes',jungle:'Mata Fechada',forest:'Floresta',clearing:'Clareira',cave:'Caverna'};
 export const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 export const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
@@ -14,11 +20,29 @@ const region=(x,z,cx,cz,r)=>smooth(1-len(x-cx,z-cz)/r);
 
 export const LAKES=[{n:'Lago Espelho',x:78,z:68,r:52,level:4,depth:7},{n:'Lago Alto',x:-180,z:-150,r:26,level:38,depth:5},{n:'Poço das Samambaias',x:-170,z:250,r:22,level:6,depth:3},{n:'Lagoa das Garças',x:470,z:60,r:38,level:7,depth:4},{n:'Lagoa do Vulcão',x:-370,z:300,r:14,level:48,depth:4}];
 // pontos: x, z, nível da água, meia largura
+// Rede de agua navegavel (plesiossauro): Lago Alto -> queda -> Lago
+// Espelho -> rio do sul/pantano -> mar; tributario do Poco das
+// Samambaias desagua nesse rio; rio das Garcas liga a Lagoa das Garcas
+// ao Espelho; corrego do Vulcao desce da Lagoa do Vulcao ao Poco; rio
+// do oeste desagua no mar. As fozes avancam mar adentro: parar na linha
+// da praia deixava um banco de areia raso (<0,35 m) fechando a boca e
+// isolando rio e mar em componentes separados (medido em 3 seeds).
 export const RIVERS=[
-[[-180,-150,38,4],[-152,-130,37,4],[-140,-120,17,5],[-96,-98,12,5],[-36,-76,8,6],[24,-34,5,6],[58,30,4,7]],
-[[105,95,4,7],[150,140,2.6,8],[200,200,1.4,9],[252,288,1.2,10],[310,362,.3,11],[380,460,0,15],[470,570,0,18]],
-[[-236,-160,46,2.5],[-292,-66,15,3],[-304,40,8,4],[-366,92,4,5],[-440,122,1,6],[-540,150,0,9],[-700,190,0,12]],
-[[-60,235,9,2],[14,240,7,2],[84,198,4.5,2.5],[152,142,2.6,3]]];
+// queda em degraus: o salto unico 37->17 fazia o nivel cair ~2,5 m por
+// celula e a profundidade continua sumia na fronteira (parede invisivel
+// p/ quem nada); degraus de ~7 m mantem o corredor continuo
+[[-180,-150,38,4],[-152,-130,37,4],[-149,-128,31,4.5],[-145,-124,24,5],[-140,-120,17,5],[-96,-98,12,5],[-36,-76,8,6],[24,-34,5,6],[58,30,4,7]],
+[[105,95,4,7],[150,140,2.6,8],[200,200,1.4,9],[252,288,1.2,10],[310,362,.3,11],[380,460,0,15],[470,570,0,18],[545,655,0,20]],
+[[-236,-160,46,2.5],[-292,-66,15,3],[-304,40,8,4],[-366,92,4,5],[-440,122,1,6],[-540,150,0,9],[-700,190,0,12],[-795,218,0,14]],
+// tributario do Poco: niveis rebaixados (era 9->2,6, acima do terreno da
+// planicie e acima do Poco, nivel 6): agora desce do Poco ao rio do sul
+[[-170,250,6,4],[-118,244,5.6,3.5],[-60,235,5.2,3.5],[14,240,4.6,3.5],[84,198,4.2,3.5],[152,142,2.6,3.5]],
+// rio das Garcas: da lagoa (nivel 7) ao Lago Espelho (nivel 4), meandrando
+// pela mata do leste; o terreno fica 1-4 m acima do nivel (vale inciso)
+[[470,60,7,6],[405,84,6.2,5],[335,52,5.6,5],[262,82,5.1,5],[192,58,4.7,5],[128,72,4.3,6],[92,66,4,7]],
+// corrego do Vulcao: sai da lagoa da cratera (48) por uma ravina e desce
+// ao Poco das Samambaias (6), como a queda do Lago Alto
+[[-370,300,48,3.5],[-332,293,46,3],[-292,283,42,3.5],[-252,271,27,4],[-218,261,10,4.5],[-194,256,6.8,5.5],[-178,252,6.3,6],[-170,250,6,6]]];
 export const TRAILS=[
 [[4,-20],[-10,-45],[-32,-76],[-70,-130],[-110,-175],[-150,-190]],
 [[4,-20],[60,-40],[140,-70],[215,-130],[246,-146]],
@@ -118,18 +142,29 @@ let bank=mix(bl-.3,top,smooth(best/6));
 if(trail<5)bank=Math.min(bank,bl+.15);
 // face externa do dique desce em rampa (0,5/m): sem isso o piso imposto
 // terminava em parede cinza de pedra onde o vale e bem mais baixo
-const floor=bank-Math.max(0,best-5)*.5;
+let floor=bank-Math.max(0,best-5)*.5;
+// na foz (bl perto de 0) o dique imposto virava um anel de areia a ~0 m
+// em volta do canal e fechava a boca do rio p/ o mar: margem submersa
+// pelo menos 0,5 m abaixo do nivel, p/ a rede sair nadando
+if(bl<1)floor=Math.min(floor,bl-.5);
 h=Math.max(h,mix(h,floor,1-smooth((best-8)/8)))}
 if(best<2.5&&bl>0)level=bl}
 // lagos
 for(const l of LAKES){const d0=len(x-l.x,z-l.z);if(d0>l.r*2.2)continue;const d=d0/(l.r*(.82+fbm(seed+11,x/22,z/22)*.36));
 if(d<1){h=Math.min(h,l.level-.35-l.depth*(1-d*d));level=l.level}
-else if(d<1.7){if(best>2)h=mix(l.level-.35+Math.min((d-1)*5,1)*1.1,h,smooth((d-1)/.7));if(d<1.12)level=l.level;
+else if(d<1.7){if(best>7)h=mix(l.level-.35+Math.min((d-1)*5,1)*1.1,h,smooth((d-1)/.7));if(d<1.12)level=l.level;
 // borda do lago com perfil proprio (overhaul): sem isso trechos da
 // margem ficavam abaixo do nivel e a lamina d'agua terminava suspensa.
-// Perto de rio (entrada/saida) nao impoe, para nao represar o canal.
-if(best>4&&d<1.6){const rim=l.level-.1+.8*smooth((d-1)/.25);
-h=Math.max(h,mix(h,rim,1-smooth((d-1.3)/.3)))}}}
+// Perto de rio (entrada/saida) nao impoe, para nao represar o canal:
+// a folga era 2/4 m e o meandro do canal (+-4 m) fazia a borda levantar
+// o leito bem na boca (corrego do Vulcao represado no Poco); 7 m abre
+// o entalhe da entrada sem afrouxar o resto da margem.
+if(best>7&&d<1.6){const rim=l.level-.1+.8*smooth((d-1)/.25);
+h=Math.max(h,mix(h,rim,1-smooth((d-1.3)/.3)))}
+// entalhe da boca: perto do canal o meandro desloca o leito e a margem
+// imposta do rio levantava uma parede de 1 celula bem na entrada do
+// lago; aqui o fundo fica pelo menos 0,5 m abaixo do nivel
+if(best<7&&d<1.3){h=Math.min(h,l.level-.5);if(level<l.level)level=l.level}}}
 // pântano alagado
 if(region(x,z,235,235,170)>.28&&h<1.5){if(level<1.5){level=1.5;TURB[k]=1}}
 if(region(x,z,235,235,170)>.2&&level>-99&&level<3)TURB[k]=1;
@@ -145,7 +180,9 @@ H0[k]=h;WL[k]=level;TRAIL[k]=trail<2.6&&level<-50?1:0}
 // margens: terreno seco colado na água e pouco abaixo dela sobe até o nível
 // (overhaul: mais passadas e alcance, fecha a borda suspensa da queda)
 for(let pass=0;pass<5;pass++)for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i;if(WL[k]>-50)continue;
-for(const q of[k-1,k+1,k-N,k+N]){const l=WL[q];if(l>0&&H0[q]<l&&H0[k]<l-.1&&l-H0[k]<2.4)H0[k]=l-.05}}
+// sem exigir H0[q]<l: celula de borda em canal ingreme tem nivel mas
+// terreno acima dele, e era ela que deixava a margem vizinha suspensa
+for(const q of[k-1,k+1,k-N,k+N]){const l=WL[q];if(l>0&&H0[k]<l-.1&&l-H0[k]<2.4)H0[k]=l-.05}}
 
 const idx=(x,z)=>{const i=clamp(Math.floor((x+HALF)/CELL+.5),0,N-1),j=clamp(Math.floor((z+HALF)/CELL+.5),0,N-1);return j*N+i};
 // altura pelos mesmos triângulos da malha mais detalhada
@@ -154,6 +191,26 @@ const a=H0[k],b=H0[k+1],c=H0[k+N],d=H0[k+N+1];
 return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}
 const level=(x,z)=>WL[idx(x,z)];
 const depth=(x,z)=>Math.max(0,level(x,z)-H(x,z));
+// rede principal navegavel: componente (4-vizinhos) de celulas com
+// profundidade>=SWIM_MIN que contem o Lago Espelho. Com as fozes abertas
+// ela junta lagos, rios e mar; pocinhas de pantano e lagoas costeiras
+// atras de banco de areia ficam fora e nao servem de spawn/resgate.
+const NAV=new Uint8Array(N*N);
+{const nav=k=>WL[k]>-50&&WL[k]-H0[k]>=SWIM_MIN,start=idx(LAKES[0].x,LAKES[0].z);
+const stack=new Int32Array(N*N);let sp=0;if(nav(start)){NAV[start]=1;stack[sp++]=start}
+while(sp>0){const c=stack[--sp],ci=c%N,cj=(c/N)|0;
+for(const q of[c-1,c+1,c-N,c+N]){if(q<0||q>=N*N||NAV[q]||!nav(q))continue;
+const qi=q%N;if(Math.abs(qi-ci)>1)continue;NAV[q]=1;stack[sp++]=q}}}
+const inSwimNet=(x,z)=>NAV[idx(x,z)]===1;
+// ponto navegavel da rede mais perto de (x,z): resgate de quem nasceu ou
+// encalhou em terra. Varre caixas crescentes; so roda no encalhe.
+function nearestSwim(x,z){for(let r=16;r<=1600;r*=2){let best=null,bd=1e18;
+const i0=Math.max(0,Math.floor((x-r+HALF)/CELL)),i1=Math.min(N-1,Math.ceil((x+r+HALF)/CELL));
+const j0=Math.max(0,Math.floor((z-r+HALF)/CELL)),j1=Math.min(N-1,Math.ceil((z+r+HALF)/CELL));
+for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*N+i;
+if(!NAV[k]||WL[k]-H0[k]<.5)continue;const px=i*CELL-HALF,pz=j*CELL-HALF,d=(px-x)*(px-x)+(pz-z)*(pz-z);
+if(d<bd){bd=d;best=[px,pz]}}
+if(best)return best}return[LAKES[0].x,LAKES[0].z]}
 const slope=(x,z)=>len(H(x+2,z)-H(x-2,z),H(x,z+2)-H(x,z-2))/4;
 const caveAt=(x,z)=>caves.find(c=>{const rx=x-c.x,rz=z-c.z,s=rx*c.dx+rz*c.dz;return s>1&&s<c.len+1&&Math.abs(rz*c.dx-rx*c.dz)<c.w+1});
 const clearing=(x,z)=>CLEARINGS.some(([cx,cz,r])=>len(x-cx,z-cz)<r*(.75+noise(seed+12,x/9,z/9)*.5));
@@ -241,16 +298,26 @@ function nearby(x,z,r){const out=[],i0=Math.floor((x-r)/S),i1=Math.floor((x+r)/S
 for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=grid.get(key(i,j));if(a)out.push(...a)}return out}
 const body=l=>clamp(l*.12,.45,1.5),maxDepth=l=>.9+l*.13;
 // pode ficar neste ponto? (usado pelo anfitrião para validar o convidado)
-function passable(x,z,l=4.5){if(Math.abs(x)>HALF-12||Math.abs(z)>HALF-12||depth(x,z)>maxDepth(l))return false;
+function passable(x,z,l=4.5,mode){if(Math.abs(x)>HALF-12||Math.abs(z)>HALF-12)return false;
+if(mode=='fly')return true; // voa sobre água e sólidos
+// nadador (plesiossauro) so existe em agua com profundidade minima:
+// valida spawn, convidado na rede e qualquer teleporte
+if(mode=='swim'&&depth(x,z)<SWIM_MIN)return false;
+if(mode!='swim'&&depth(x,z)>maxDepth(l))return false;
 return!nearby(x,z,6).some(o=>len(x-o.x,z-o.z)<o.r*.6)}
 // move p em direção a (nx,nz) respeitando declive, água funda e sólidos
-function move(p,nx,nz,l){const R=body(l);
-const attempt=(tx,tz)=>{for(const o of nearby(tx,tz,R+5)){const dx=tx-o.x,dz=tz-o.z,d=len(dx,dz),min=o.r+R;if(d<min){const q=d>.001?min/d:0;tx=q?o.x+dx*q:o.x+min;tz=q?o.z+dz*q:o.z}}
+function move(p,nx,nz,l,mode){const R=body(l);
+const attempt=(tx,tz)=>{if(mode!='fly')for(const o of nearby(tx,tz,R+5)){const dx=tx-o.x,dz=tz-o.z,d=len(dx,dz),min=o.r+R;if(d<min){const q=d>.001?min/d:0;tx=q?o.x+dx*q:o.x+min;tz=q?o.z+dz*q:o.z}}
 if(Math.abs(tx)>HALF-12||Math.abs(tz)>HALF-12)return false;
 const vx=tx-p.x,vz=tz-p.z,d=len(vx,vz);if(d<1e-4)return false;
-const ax=p.x+vx/d*1.6,az=p.z+vz/d*1.6;if((H(ax,az)-H(p.x,p.z))/1.6>1.05)return false;
-const dp=depth(tx,tz);if(dp>maxDepth(l)&&dp>depth(p.x,p.z))return false;
-if(nearby(tx,tz,R+5).some(o=>len(tx-o.x,tz-o.z)<o.r+R*.5))return false;
+// declive barra terrestre; nadador em agua funda sobe ate a queda
+// (o leito da Queda da Bruma inclina >1,05) e quem barra a margem e a
+// profundidade minima abaixo
+const ax=p.x+vx/d*1.6,az=p.z+vz/d*1.6;if(mode!='fly'&&mode!='swim'&&(H(ax,az)-H(p.x,p.z))/1.6>1.05)return false;
+const dp=depth(tx,tz),cur=depth(p.x,p.z);
+if(mode=='swim'&&dp<SWIM_MIN&&!(cur<SWIM_MIN&&dp>cur))return false; // nao sai da agua; encalhado so anda p/ mais fundo
+if(mode!='fly'&&mode!='swim'&&dp>maxDepth(l)&&dp>cur)return false;
+if(mode!='fly'&&nearby(tx,tz,R+5).some(o=>len(tx-o.x,tz-o.z)<o.r+R*.5))return false;
 p.x=tx;p.z=tz;return true};
 return attempt(nx,nz)||attempt(nx,p.z)||attempt(p.x,nz)}
 // água doce ao alcance da boca: null, 'agua' ou 'pantano'
@@ -279,8 +346,12 @@ else if(biom=='mountain'||biom=='rocky')kind=q<.12?'pebbles':q<.12+.14*p?'grass'
 else if(biom=='beach')kind=q<.05?'shore':q>.95?'pebbles':q>.93?'twigs':null;
 if(kind)out.push({x,z,kind,y:kind=='lily'?wl+.03:h,s:.65+hash(a,b,seed+44)*.75,rot:hash(a,b,seed+45)*6.283,tint:hash(a,b,seed+46)})}
 return out}
-return{seed,H0,WL,TURB,TRAIL,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body}}
+return{seed,H0,WL,TURB,TRAIL,NAV,H,level,depth,slope,biome,caveAt,caves,solids,props,bushes,nearby,passable,move,drink,fingerprint,plants,maxDepth,body,inSwimNet,nearestSwim}}
 
 // ponto livre determinado pelo gerador de aleatórios informado
+// spawn do nadador: agua funda DENTRO da rede principal (nunca pocinha
+// isolada de pantano/lagoa costeira, de onde nao sairia nadando)
+export function waterSpot(world,rnd,away){for(let i=0;i<600;i++){const x=rnd()*1200-600,z=rnd()*1200-600;
+if(world.depth(x,z)>.7&&world.inSwimNet(x,z)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[78,68]}
 export function spot(world,rnd,biomes,away){for(let i=0;i<400;i++){const x=rnd()*1300-650,z=rnd()*1300-650;
 if((!biomes||biomes.includes(world.biome(x,z)))&&world.depth(x,z)<.2&&world.slope(x,z)<.6&&world.passable(x,z,8)&&(!away||Math.sqrt(x*x+z*z)>away))return[x,z]}return[4,-20]}
