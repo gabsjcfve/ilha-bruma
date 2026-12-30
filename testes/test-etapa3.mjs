@@ -49,7 +49,7 @@ ok(true,'lazy: load() so e chamado por makeDino/preview (conferido no QA)');
 // save/cfg antigo: campos novos com padrao, protocolo intacto
 ok(cfg.gfx===null||typeof cfg.gfx=='object','cfg.gfx padrao');
 ok(cfg.diag===0||cfg.diag===1,'cfg.diag padrao');
-ok(VERSION==13,'protocolo 13 (etapa6) (graficos nao mudam rede)');
+ok(VERSION==14,'protocolo 14 (etapa6) (graficos nao mudam rede)');
 // ecossistema em faixas: 20 s de simulacao, ninguem teleporta nem quebra
 const world=createWorld(SEED),W=newW(world,0);
 let maxStep=0;const prev=W.a.map(a=>[a.x,a.z]);

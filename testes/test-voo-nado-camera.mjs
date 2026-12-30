@@ -1,5 +1,5 @@
 // 1.10.0: voo real, nado/mergulho, camera 360/zoom/1a pessoa, mapa
-// expandido (1,84 km) e protocolo 13 com altitude. Da raiz:
+// expandido (1,84 km) e protocolo 14 com altitude. Da raiz:
 // node testes/test-voo-nado-camera.mjs
 import a from 'node:assert/strict';
 import {createWorld,HALF,LANDMARKS,LAKES,BIOMES} from '../js/world.js';
@@ -145,8 +145,8 @@ const livre=freeDistance({x:0,z:0,base:30,yaw:0,pitch:.4,desired:12,minDist:2,
 a.equal(livre,12,'camera alta nao colide com copa baixa');
 ok('camera 360, zoom, recentralizar e 1a pessoa')}
 
-// ---- protocolo 13 ----
-a.equal(VERSION,13,'protocolo 13 declarado');
+// ---- protocolo 14 ----
+a.equal(VERSION,14,'protocolo 14 declarado');
 {let now=1000;const W=newW(w,0,rng(2));
 const h=Host({getW:()=>W,now:()=>now,join:m=>P(m.k),
  action:(p,x)=>action(W,p,x,env(w)),maxSpeed:()=>30,limit:920,
@@ -161,7 +161,7 @@ const snap=h.snapshot();a.ok('y' in snap.w.a[0]&&'air' in snap.w.a[0],
  'snapshot leva altitude da fauna');
 const size=JSON.stringify(snap).length;
 a.ok(size<14000,'snapshot enxuto: '+size+' bytes');
-ok('protocolo 13: altitude sincroniza e e validada')}
+ok('protocolo 14: altitude sincroniza e e validada')}
 // save antigo sem y/br/bushes novos abre
 {const W=newW(w,8,rng(4));delete W.p[0].y;delete W.p[0].br;W.b=W.b.slice(0,240);
 for(const x of W.a){delete x.y;delete x.air}

@@ -40,7 +40,7 @@ const pm=$('panel-more');if(pm)pm.onclick=()=>{const p=$('panel');
  p.classList.toggle('open');pm.setAttribute('aria-expanded',p.classList.contains('open'))};
 label('solo','solo','Jogar sozinho (com bots)');
 label('continuar','retomar','Continuar solo');
-label('criar','criar','Criar sala');
+label('criar','criar','Criar sala (até 3)');
 label('entrar','entrar','Entrar na sala');
 label('retomar','retomar','Retomar minha sala salva (6 h)');
 label('inst','inst','Instalar app');
