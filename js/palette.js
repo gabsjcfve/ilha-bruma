@@ -483,7 +483,7 @@ export const speedVignette=m=>.34*clamp01(m);
 // paleta viva das fases anteriores ja e a base), vinheta radial
 // calibrada (mais fechada de dia, aberta a noite p/ nao esmagar) e
 // calor extra no sol/hemisferio na hora de ouro (atmosphere.js).
-export const GRADE={low:{sat:1,con:1},med:{sat:1.07,con:1.02},
+export const GRADE={low:{sat:1.07,con:1.02},med:{sat:1.07,con:1.02}, // 2.5.2 cor igual p/ todos
 high:{sat:1.11,con:1.04}};
 // crepúsculo: sol rasante (elevação perto de 0) quase não ilumina o chão
 // pelo difuso — é o momento mais escuro do jogo, mais que a noite com lua.
@@ -497,7 +497,7 @@ const night=env.moon?clamp01(-Math.sin((time-.25)*6.2832)*2.2):0;
 let exposure=1.04+env.golden*.05+env.dusk*.05+twilightAt(time)*.3+night*.28
 +clamp01(cloud)*.09+clamp01(rain)*.11;
 if(cave>.5)exposure=1.14;
-const saturation=quality=='low'?1:q.sat*(1+env.golden*.045-night*.05-clamp01(rain)*.04);
+const saturation=q.sat*(1+env.golden*.045-night*.05-clamp01(rain)*.04);
 const contrast=q.con*(1-night*.03);
 const vignette=cave>.5?.42:.3+env.golden*.05-night*.09;
 return{exposure:+exposure.toFixed(3),saturation:+saturation.toFixed(3),

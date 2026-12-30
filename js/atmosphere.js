@@ -230,7 +230,7 @@ const twi=twilightAt(W.time);
 sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(1+grade.warm*.14)*(1-under*.45);
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
 // piso alto no crepusculo/noite (tarefa 1: chao nao pode virar preto)
-hemi.intensity=((.82+.38*day+twi*.95+dawn*.35+(moon?.22:0))*(1-rn*.12)*(1-cave*.82)+flash*4)*(1-under*.25)+under*.35;
+hemi.intensity=((.95+.38*day+twi*1.05+dawn*.35+(moon?.4:0))*(1-rn*.12)*(1-cave*.82)+flash*4)*(1-under*.25)+under*.35;
 hemi.color.set(env.hemiSky).lerp(mood.tint,mood.tintK*.55*day*(1-cave));
 hemi.groundColor.set(env.ground).lerp(mood.ground,.45*day);
 uni.light.value=(.26+.68*day*(1-cl*.4))*open;
@@ -246,7 +246,7 @@ _sc.addScaledVector(_sr,Math.round(_sc.dot(_sr)/texel)*texel-_sc.dot(_sr));
 _sc.addScaledVector(_su,Math.round(_sc.dot(_su)/texel)*texel-_sc.dot(_su));
 sun.target.position.copy(_sc)}else sun.target.position.set(p.x,y,p.z);
 sun.position.copy(sun.target.position).addScaledVector(sdir,95);
-lamp.intensity=cave*14+(1-day)*(1-cave)*(moon?9:14);
+lamp.intensity=cave*14+(1-day)*(1-cave)*(moon?15:18);
 lamp.color.set(cave>.5?0xffc890:moon?0x9db8e8:0xffc890);lamp.position.set(p.x,y+4,p.z);if(under>0)lamp.intensity=Math.max(lamp.intensity,7*under);
 const cx=camera.position.x,cz=camera.position.z,cy=camera.position.y;
 // chuva
