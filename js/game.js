@@ -78,6 +78,21 @@ if(a=='atk'&&(p.ac||0)>ac&&W&&world)playerCatch(W,world,p);
 if(a=='abil'&&(p.abSeq||0)>abSeq&&W&&world&&FISH_EATERS.includes(p.k))playerCatch(W,world,p)};
 // rede
 let net,retry,closed=false,paused=false,guestTp=-1,ownName='Jogador';
+// 2.6.1 servidor: ICE completo p/ redes diferentes (4G/CGNAT/firewall).
+// STUN publicos + TURN PeerJS (UDP 3478) + Open Relay/Metered gratuito
+// (UDP/TCP 80 e 443 + TURNS 443, credencial derivada do segredo publico
+// documentado do projeto). TURN proprio opcional: localStorage bruma-turn
+// = JSON [{urls,username,credential}]. Sem custo/chave paga.
+async function iceConfig(){const exp=Math.floor(Date.now()/1000)+86400,user=exp+':ilhabruma';let cred='';
+try{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+cred=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(user)))))}catch{}
+const ice=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
+if(cred)ice.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:cred});
+try{const extra=JSON.parse(localStorage['bruma-turn']||'[]');if(Array.isArray(extra))ice.push(...extra)}catch{}
+return{iceServers:ice,iceCandidatePoolSize:10,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'}}
+let tries=0,joinAt=0,peerCfg=null;
+const backoff=()=>Math.min(15000,1000*2**Math.min(tries++,4));
 const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
 let saveFailed=false;
 const save=()=>{if(host&&on&&!closed)saveFailed=!store_.write(localStorage,solo,{at:Date.now(),code,W,token:net.token,tokens:net.tokens,done:net.done,dones:net.dones,names})};
@@ -86,12 +101,12 @@ const send=m=>{if(m&&conn?.open)conn.send(m)};
 const sendSnap=(c,slot)=>{if(c?.open&&W)c.send({...net.snapshot(slot),names})};
 const broadcast=()=>{for(const[slot,c]of conns)sendSnap(c,slot)};
 function hook(c,slot){if(host)conns.set(slot,c);else conn=c;got=Date.now();c.on('data',m=>{got=Date.now();
-if(host){if(c!==conns.get(slot))return;if(m.t=='tchau')return net.bye(slot);
+if(host){if(c!==conns.get(slot))return;if(m.t=='tchau')return net.bye(slot);if(m.t=='ping')return c.send({t:'pong'});
 if(m.t=='oi')names[slot]=String(m.name||'Jogador').slice(0,12);
 net.receive(m,x=>c.send({...x,host:names[0],names}),slot);if(m.t=='oi')sendSnap(c,slot)} // 2.5.2 estado completo na hora p/ quem entra (mesma tela)
 else{if(c!==conn)return;
 if(m.t=='cheio'||m.t=='fim'){closed=true;say(m.t=='cheio'?'Sala cheia (3 pessoas).':'O anfitrião encerrou a sala.');$('menu').style.display='block';$('hud').style.display='none';on=false;return peer.destroy()}
-const v=net.receive(m);if(!v)return;
+const v=net.receive(m);if(!v||v.t=='pong')return;
 if(v.t=='ok'){if(v.v!==VERSION){closed=true;say('Versões diferentes do jogo. Atualizem todos os aparelhos (feche e abra de novo).');return peer.destroy()}
 me=v.me??1;if(v.names)names=v.names;names[0]=v.host??names[0];Object.assign(mine,v.p);guestTp=v.p.tp;build(v.seed);start()}
 else{if(v.names)names=v.names;W=v.w;paused=v.paused;
@@ -100,20 +115,37 @@ if(!on&&v.me){me=v.me;const q0=W.p[me];if(q0)Object.assign(mine,q0);guestTp=q0?.
 const q=W.p[me];if(q){if(q.tp!==guestTp){guestTp=q.tp;Object.assign(mine,q)}mine.tp=q.tp;mine.g=q.g}}}});
 c.on('open',()=>{if(!host)c.send({t:'oi',k:mine.k,name:ownName})});
 c.on('close',()=>{if(host){if(conns.get(slot)===c)conns.delete(slot);net.bye(slot)}
-else if(c===conn&&!closed)got=Date.now()-7000})}
+else if(c===conn&&!closed)scheduleJoin(300)});
+c.on('error',()=>{if(!host&&c===conn&&!closed)scheduleJoin(500)});
+const pc=c.peerConnection;if(pc)pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;
+if(st=='connected'||st=='completed')tries=0;
+else if(st=='failed'){if(host){try{c.close()}catch{}}else if(c===conn)scheduleJoin(300)}
+else if(st=='disconnected'&&!host&&c===conn)setTimeout(()=>{if(c===conn&&pc.iceConnectionState=='disconnected')scheduleJoin(0)},4000)}}
 let mine=P(0);
-function join(){if(closed)return;if(peer.disconnected)return peer.reconnect();conn?.close();hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
+function scheduleJoin(delay){if(closed||host)return;clearTimeout(retry);retry=setTimeout(join,delay??backoff())}
+function join(){if(closed||host)return;joinAt=Date.now();
+if(!peer||peer.destroyed)return reopenPeer();
+if(peer.disconnected){peer.reconnect();scheduleJoin(1500);return}
+try{conn?.close()}catch{}
+hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
+function reopenPeer(){if(closed)return;const h=host,old=on?{code,W,names}:null;clearTimeout(retry);
+retry=setTimeout(()=>open(h,old,true),backoff())}
 function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('nome').value||old?.names?.[0]||'Jogador','Companheiro (bot)',''];if(!old)store_.eraseSolo(localStorage);net=Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones});say('Gerando a ilha…');
 setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';document.querySelector('[data-a=trocar]').style.display='none';start();save()},30)}
-function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
-code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
-if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
-net=h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
+async function open(h,old,keep){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
+if(keep&&on&&h&&W)mine=W.p[0];code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
+if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peerCfg=peerCfg||await iceConfig();if(closed&&!keep)return;peer=new Peer(h?'ilhabruma-'+code:undefined,{config:peerCfg,pingInterval:3000});
+net=(keep&&net)?net:h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
 if(h0&&!(SP[m.k].swim&&world.depth(h0.x,h0.z)<.4)){p.x=h0.x+(slot==2?-7:7);p.z=h0.z+3;p.r=h0.r;ensureMotion(p,world,modeOf(m.k))}return p},action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones}):Guest();
-peer.on('open',()=>{if(!h)return join();if(on)return;say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old){names=old.names;while(names.length<3)names.push('')}while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)});
+peer.on('open',()=>{tries=0;if(!h)return join();if(on)return broadcast();say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old){names=old.names;while(names.length<3)names.push('')}while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)});
 peer.on('connection',c=>{const slot=net.accept?.(c.metadata);if(!slot)return c.on('open',()=>{c.send({t:'cheio'});setTimeout(()=>c.close(),500)});conns.get(slot)?.close();hook(c,slot)});
-peer.on('disconnected',()=>!closed&&peer.reconnect());
-peer.on('error',e=>{if(e.type=='unavailable-id'&&!on){say(old?'Reabrindo a sala…':'Gerando outro código…');retry=setTimeout(()=>open(h,old),old?3000:0);return}say(e.type=='peer-unavailable'?'Sala não encontrada ou anfitrião fora do jogo.':'Falha de conexão: '+e.type)})}
+peer.on('disconnected',()=>{if(closed)return;try{peer.reconnect()}catch{}if(!h)scheduleJoin(2000)});
+peer.on('error',e=>{if(closed)return;
+if(e.type=='unavailable-id'){if(on){say('Reabrindo a sala…');return reopenPeer()}
+say(old?'Reabrindo a sala…':'Gerando outro código…');retry=setTimeout(()=>open(h,old),old?3000:0);return}
+if(e.type=='peer-unavailable'){say('Procurando a sala '+code+'… (confira o código e se o anfitrião está no jogo)');return scheduleJoin()}
+if(['network','server-error','socket-error','socket-closed'].includes(e.type)){say('Conexão instável — tentando de novo sozinho…');return reopenPeer()}
+say('Falha de conexão: '+e.type+' — tentando de novo…');if(!h)scheduleJoin()})}
 const full=()=>{const d=document.documentElement;if(!document.fullscreenElement)d.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})};
 $('solo').onclick=()=>{if(savedSolo()&&!confirm('Começar um jogo novo apaga o progresso solo salvo. Continuar?'))return;full();playSolo()};
 if(savedSolo()){$('continuar').hidden=false;$('menu').classList.add('has-solo');$('continuar').onclick=()=>{const v=savedSolo();if(v){full();playSolo(v)}else say('Não foi possível ler o progresso salvo.')}}$('criar').onclick=()=>{full();open(true)};$('entrar').onclick=()=>{full();open(false)};
@@ -303,7 +335,10 @@ if(ev.submerged&&!hintSwim){hintSwim=1;found='Mergulhando! Subir volta à superf
 if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.';foundT=2.5}}
 else p.y=H(p.x,p.z);
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo?true:[true,net.online(1),net.online(2)]);if((acc+=dt)>.08){acc=0;if(host)broadcast();else{send(net.move(p));send(net.pending())}}}
-setInterval(()=>{if(!on||closed)return;map.save();if(host){broadcast();save()}else if(Date.now()-got>6000&&!document.hidden){got=Date.now();join()}},1000);
+setInterval(()=>{if(closed||solo)return;
+if(!host&&peer&&!document.hidden){if(conn?.open)send({t:'ping'});
+const ref=Math.max(got,joinAt);if(ref&&Date.now()-ref>12000){got=Date.now();join()}}
+if(!on)return;map.save();if(host){broadcast();save()}},1000);
 let lastCall=0,focus=null,fishSeen={},abSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
 rig.fp=!!cfg.fp;
@@ -615,7 +650,7 @@ fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),
 $('bt-legacy').onclick=openLegacy;
 $('bt-tut').onclick=()=>{if(on)startTutorial()};
 $('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
-if(location.search.includes('debug'))window.bruma=()=>({solo,host,me,names,code,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,gfx:()=>gfx,pool:()=>dinoPool.size(),models:modelStats,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host)for(const q of W.p.slice(1))if(q)q.tp=(q.tp||0)+1}});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({solo,host,me,names,code,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),dropConn:()=>{try{conn?.close()}catch{}},netInfo:()=>({tries,joinAt,got,peerId:peer?.id,disconnected:peer?.disconnected,connOpen:!!conn?.open,ice:conn?.peerConnection?.iceConnectionState,conns:[...conns.keys()]}),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,gfx:()=>gfx,pool:()=>dinoPool.size(),models:modelStats,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host)for(const q of W.p.slice(1))if(q)q.tp=(q.tp||0)+1}});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));
