@@ -484,7 +484,7 @@ export const speedVignette=m=>.34*clamp01(m);
 // calibrada (mais fechada de dia, aberta a noite p/ nao esmagar) e
 // calor extra no sol/hemisferio na hora de ouro (atmosphere.js).
 export const GRADE={low:{sat:1.07,con:1.02},med:{sat:1.07,con:1.02}, // 2.5.2 cor igual p/ todos
-high:{sat:1.11,con:1.04}};
+high:{sat:1.07,con:1.02}}; // 2.5.4 Alto tambem: mesma tela p/ todos
 // crepúsculo: sol rasante (elevação perto de 0) quase não ilumina o chão
 // pelo difuso — é o momento mais escuro do jogo, mais que a noite com lua.
 // twilightAt mede esse vale p/ exposição/hemisfério compensarem (tarefa 1).
