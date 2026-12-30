@@ -97,7 +97,7 @@ ok('cada mistério fica num lugar visitável do modo dele');
  a.equal(mysCount(W.p[0]),1,'sim completa save antigo e descobre');
  const salvo=JSON.parse(JSON.stringify(W));
  a.equal(salvo.p[0].mys.found[0],'circulo','descoberta sobrevive ao save');
- a.equal(VERSION,14,'protocolo 14 (etapa6)');
+ a.equal(VERSION,15,'protocolo 15 (arsenal)');
  ok('save antigo abre, descoberta persiste, protocolo 14')}
 
 // multiplayer: descoberta do convidado é do anfitrião e viaja no snapshot

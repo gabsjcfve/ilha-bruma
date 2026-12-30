@@ -31,6 +31,7 @@ import {stepSurface,stepBurst,motionFactor,fovFor,volcanoK} from './palette.js';
 import {createFishRender,playerCatch,nearestFish,fishHint,fishInRange,FISH_EATERS} from './fish.js';
 import {createMysteryRender,MYS_TOTAL,nextClue,mysCount} from './mysteries.js';
 import {stageScale,abilityState,tintOf,STAGE_LOOK} from './growth.js';
+import {arsenalList,swapBlock,swapDino} from './arsenal.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;window.__brumaBoot?.(60,'Motor do jogo carregado');
 let peer,conn,host,code,me=0,on=false,got=0,W,names=['','',''];const conns=new Map(); // 2.5.1: slot->conexao (anfitriao)
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
@@ -64,6 +65,8 @@ const heading=(p,x,z)=>WAYS[((Math.round((Math.atan2(x-p.x,z-p.z)-yaw)/.785)%8)+
 const meState=()=>W?.p[me];
 const scale=p=>stageScale(p.g); // etapa6: filhote bem menor que adulto
 const action=(p,a)=>{
+// 2.6.0 arsenal: troca so na sala multiplayer, executada pelo anfitriao
+if(/^swap[0-8]$/.test(a)){if(!solo)swapDino(p,+a[4],world);return}
 // Comer/Beber tambem pesca (1.11.0): peixe ao alcance e sem carcaca por
 // perto; com sede de verdade e agua doce ao alcance, bebe primeiro.
 if(a=='use'&&W&&world&&FISH_EATERS.includes(p.k)&&p.h>0&&(p.ec||0)<=0
@@ -101,7 +104,7 @@ else if(c===conn&&!closed)got=Date.now()-7000})}
 let mine=P(0);
 function join(){if(closed)return;if(peer.disconnected)return peer.reconnect();conn?.close();hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
 function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('nome').value||old?.names?.[0]||'Jogador','Companheiro (bot)',''];if(!old)store_.eraseSolo(localStorage);net=Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones});say('Gerando a ilha…');
-setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';start();save()},30)}
+setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';document.querySelector('[data-a=trocar]').style.display='none';start();save()},30)}
 function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
 code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
 if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
@@ -136,8 +139,28 @@ if(!store('bruma-tut')){const p=meState()||mine;if((p.g||0)<3&&!p.qc)startTutori
 const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catch(()=>{});document.addEventListener('visibilitychange',awake);
 R.domElement.addEventListener('webglcontextlost',()=>save());
 // chamada vocal: disparada pelo contador sincronizado p.call dentro de audio.sfx (sem duplicar)
+let arsSel=null;
+function openArsenal(){if(solo){found='Trocar de dinossauro é só na sala multiplayer.';foundT=4;return}
+ const p=meState();if(!p)return;arsSel=null;renderArsenal();$('arsenal').hidden=false}
+function renderArsenal(){const p=meState();if(!p)return;
+ $('ars-grid').innerHTML=arsenalList(p).map(s=>
+  `<button type="button" class="ars-sp${s.atual?' atual':''}${arsSel===s.k?' sel':''}" data-k="${s.k}" ${s.atual?'disabled':''}><b>${s.n}</b><small>${s.atual?'Você agora · ':''}${s.rotulo}</small></button>`).join('');
+ const msg=$('ars-msg');
+ if(arsSel===null)msg.textContent=swapBlock(p,(p.k+1)%9)&&p.swapCd>0?'Troca recarregando: '+Math.ceil(p.swapCd)+' s.':'Toque num dinossauro p/ trocar.';
+ else{const erro=swapBlock(p,arsSel);
+  msg.innerHTML=erro?erro:`Trocar para <b>${SP[arsSel].n}</b>? Você nasce aqui mesmo e o ${SP[p.k].n} descansa no arsenal com o progresso guardado. <button id="ars-go" type="button">Confirmar troca</button>`;
+  const go=$('ars-go');if(go)go.onclick=()=>{const k=arsSel;$('arsenal').hidden=true;request('swap'+k);
+   found='Trocando para '+SP[k].n+'…';foundT=3}}}
+$('ars-grid').onclick=e=>{const b=e.target.closest('.ars-sp');if(!b||b.disabled)return;arsSel=+b.dataset.k;renderArsenal()};
+$('ars-close').onclick=()=>$('arsenal').hidden=true;
+// aviso p/ todos quando alguem troca (swapSeq viaja no estado)
+const swapSeen=[0,0,0];
+function swapNotices(){if(!W||solo)return;W.p.forEach((q,i)=>{if(!q)return;
+ if((q.swapSeq||0)>swapSeen[i]){const first=swapSeen[i]===0&&!on;swapSeen[i]=q.swapSeq;
+  if(on&&q.swapTo!==undefined){found=(i===me?'Você trocou':(names[i]||'Jogador')+' trocou')+' para '+SP[q.swapTo].n+'!';foundT=4;uiSound('ok')}}})}
 function act(a){au?.resume();uiSound(a=='cfg'||a=='map'?'ok':'click');if(a=='run'){run^=1;return document.querySelector('[data-a=run]').classList.toggle('on',!!run)}if(a=='cfg')return toggleCfg();if(a=='faro')return faro();if(a=='sair')return leave();if(a=='share'){const u=location.origin+location.pathname+'?sala='+code;return navigator.share?navigator.share({text:'Vem pra Ilha Bruma (sala p/ 3): '+code,url:u}).catch(()=>{}):navigator.clipboard.writeText(u)}
 if(a=='map')return toggleMap();
+if(a=='trocar')return openArsenal();
 if(a=='cam'){cfg.fp=cfg.fp?0:1;rig.fp=!!cfg.fp;store('bruma-cfg',JSON.stringify(cfg));found=rig.fp?'Primeira pessoa: arraste p/ olhar, V volta.':'Terceira pessoa.';foundT=2.5;return}
 if(a=='ctr'){rig.recenter((host?W.p[0]:mine).r);store('bruma-pitch',rig.targetPitch);return}
 if(a=='up'||a=='down')return; // segurar: tratado no pointerdown/up
@@ -393,7 +416,7 @@ u.refl.material.opacity=(gfx.water>1?.42:.34)*Math.min(1,dep*2.2)*
 if(d.o.userData.d&&d.cast!==cast){d.cast=cast;d.o.traverse(n=>{if(n.isSkinnedMesh)n.castShadow=cast})}}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastQuest='';
-function hud(q,others){const o=others[0]?.p;const n=v=>Math.round(v);
+function hud(q,others){swapNotices();const o=others[0]?.p;const n=v=>Math.round(v);
 // botoes contextuais + indicador de altitude/profundidade
 {const p=host?W.p[0]:mine,vert2=!!(SP[q.k].fly||SP[q.k].swim);
 for(const a of['up','down'])document.querySelector(`[data-a=${a}]`).style.display=vert2?'':'none';

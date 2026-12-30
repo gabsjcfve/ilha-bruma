@@ -36,7 +36,7 @@ W.p[0].h=1e9;for(let i=0;i<3000;i++){W.p[0].x=W.a[i%W.a.length].x+40;W.p[0].z=W.
 a.equal(kinds.size,Object.keys(WEATHER).length);a(maxStep<.02);ok('7 climas, com mudança gradual')}
 // anfitrião -> convidado
 {let now=1000;const W=newW(w,0,rng(2)),h=Host({getW:()=>W,now:()=>now,join:m=>P(m.k),action:(p,x)=>action(W,p,x,env(w)),maxSpeed,limit:LIMIT,valid:(x,z,p)=>w.passable(x,z,SP[p.k].len)}),g=Guest({now:()=>now});
-let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,14);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
+let hello;h.receive({t:'oi',k:0},m=>hello=copy(m));a.equal(hello.seed,w.seed);a.equal(hello.v,15);a.equal(createWorld(hello.seed).fingerprint(),w.fingerprint());ok('convidado recebe a seed e gera a mesma ilha');
 for(let i=0;i<300;i++)sim(W,w,.5,true,rng(i+7));W.wx='forte';const view=g.receive(copy(h.snapshot())).w;for(const k of['time','wx','rain','cloud','fog','wind','wet','bolt'])a.equal(view[k],W[k]);a.deepEqual(view.b,W.b);ok('horário, clima e recursos chegam iguais');
 const size=JSON.stringify(h.snapshot()).length;a(size<14000,size);ok('estado enviado sem geometria ('+size+' bytes)');
 const p=W.p[1];Object.assign(p,{x:400,z:100});now+=100;const m={...g.move(p),x:400.5};h.receive(m);a.equal(p.x,400.5);ok('posição além de 300 m é aceita no mapa novo');
