@@ -17,6 +17,7 @@ import {createLegacyUI} from './legacyui.js';
 import {createStats,report} from './perf.js';
 import {WEATHER} from './weather.js';
 import {Host,Guest,MAXQ} from './net.js';
+import {Relay,BROKERS,roomTopic,packMessage,unpackMessage,validEnvelope} from './relay.js';
 import {cfg,initUI,toggleCfg,initSpeciesMenu} from './ui.js';
 import {icon} from './icons.js';
 import {createPreview} from './preview.js';
@@ -33,7 +34,7 @@ import {createMysteryRender,MYS_TOTAL,nextClue,mysCount} from './mysteries.js';
 import {stageScale,abilityState,tintOf,STAGE_LOOK} from './growth.js';
 import {arsenalList,swapBlock,swapDino} from './arsenal.js';
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;window.__brumaBoot?.(60,'Motor do jogo carregado');
-let peer,conn,host,code,me=0,on=false,got=0,W,names=['','',''];const conns=new Map(); // 2.5.1: slot->conexao (anfitriao)
+let host,code,me=0,on=false,got=0,W,names=['','',''];
 const token=localStorage.tk||(localStorage.tk=crypto.randomUUID());
 // cena
 const R=new T.WebGLRenderer({antialias:localStorage['bruma-q']!='low',powerPreference:'high-performance'});document.body.prepend(R.domElement);
@@ -76,92 +77,112 @@ const ac=p.ac||0,abSeq=p.abSeq||0;act_(W,p,a,env_);
 if(a=='atk'&&(p.ac||0)>ac&&W&&world)playerCatch(W,world,p);
 // etapa6: habilidade de caca (espino/ptero/plesio) tambem fisga na hora
 if(a=='abil'&&(p.abSeq||0)>abSeq&&W&&world&&FISH_EATERS.includes(p.k))playerCatch(W,world,p)};
-// rede
-let net,retry,closed=false,paused=false,guestTp=-1,ownName='Jogador';
-// 2.6.1 servidor: ICE completo p/ redes diferentes (4G/CGNAT/firewall).
-// STUN publicos + TURN PeerJS (UDP 3478) + Open Relay/Metered gratuito
-// (UDP/TCP 80 e 443 + TURNS 443, credencial derivada do segredo publico
-// documentado do projeto). TURN proprio opcional: localStorage bruma-turn
-// = JSON [{urls,username,credential}]. Sem custo/chave paga.
-async function iceConfig(relayOnly){const exp=Math.floor(Date.now()/1000)+86400,user=exp+':ilhabruma';let cred='';
-try{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
-cred=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(user)))))}catch{}
-// 2.6.2: lista enxuta (coleta ICE mais rapida em rede lenta) e sem
-// iceCandidatePoolSize (pool pre-coletado atrasava a 1a tentativa no celular)
-const ice=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
-if(cred)ice.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:cred});
-try{const extra=JSON.parse(localStorage['bruma-turn']||'[]');if(Array.isArray(extra))ice.push(...extra)}catch{}
-const cfg={iceServers:ice,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'};
-// rota de reserva: so retransmissao (TURN), p/ NAT que nao aceita direto
-if(relayOnly)cfg.iceTransportPolicy='relay';
-return cfg}
-let tries=0,joinAt=0,peerCfg=null,relayMode=false,peerRelay=false,joinTries=0;
-const backoff=()=>Math.min(15000,1000*2**Math.min(tries++,4));
+// rede — 2.7.0: online refeito do zero, relay WSS/MQTT (js/relay.js).
+// Sem P2P/ICE/TURN/NAT: todos conectam de saida num broker publico na
+// porta 443, igual abrir um site. Anfitriao fica nos 2 brokers; convidado
+// usa 1 e troca sozinho se nao entrar. Protocolo 16.
+let net,closed=false,paused=false,guestTp=-1,ownName='Jogador';
+let relays=[],topicBase='',relayIdx=0,joinAt=0,lastOi=0,gotOk=false,pingMs=null,snapSlow=false;const netDbg={last:'',snap:0,applied:0,err:''};
+const slotByToken=new Map();
+const addrTopic=tk=>{let x=0x811c9dc5;for(const c of String(tk))x=Math.imul(x^c.charCodeAt(0),0x01000193)>>>0;
+ return topicBase+'/d/'+x.toString(16)}; // roteamento, nao seguranca
 const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
 let saveFailed=false;
 const save=()=>{if(host&&on&&!closed)saveFailed=!store_.write(localStorage,solo,{at:Date.now(),code,W,token:net.token,tokens:net.tokens,done:net.done,dones:net.dones,names})};
-const send=m=>{if(m&&conn?.open)conn.send(m)};
-// anfitriao: snapshot p/ cada convidado (ack do slot dele + nomes dos 3)
-const sendSnap=(c,slot)=>{if(c?.open&&W)c.send({...net.snapshot(slot),names})};
-const broadcast=()=>{for(const[slot,c]of conns)sendSnap(c,slot)};
-function hook(c,slot){if(host)conns.set(slot,c);else conn=c;got=Date.now();c.on('data',m=>{got=Date.now();
-if(host){if(c!==conns.get(slot))return;if(m.t=='tchau')return net.bye(slot);if(m.t=='ping')return c.send({t:'pong'});
-if(m.t=='oi')names[slot]=String(m.name||'Jogador').slice(0,12);
-net.receive(m,x=>c.send({...x,host:names[0],names}),slot);if(m.t=='oi')sendSnap(c,slot)} // 2.5.2 estado completo na hora p/ quem entra (mesma tela)
-else{if(c!==conn)return;
-if(m.t=='cheio'||m.t=='fim'){closed=true;say(m.t=='cheio'?'Sala cheia (3 pessoas).':'O anfitrião encerrou a sala.');$('menu').style.display='block';$('hud').style.display='none';on=false;return peer.destroy()}
-const v=net.receive(m);if(!v||v.t=='pong')return;
-if(v.t=='ok'){if(v.v!==VERSION){closed=true;say('Versões diferentes do jogo. Atualizem todos os aparelhos (feche e abra de novo).');return peer.destroy()}
-me=v.me??1;if(v.names)names=v.names;names[0]=v.host??names[0];Object.assign(mine,v.p);guestTp=v.p.tp;build(v.seed);start()}
-else{if(v.names)names=v.names;W=v.w;paused=v.paused;
-if(!on&&v.me&&!W.p[v.me]){me=v.me;send({t:'oi',k:mine.k,name:ownName});return} // oi chegou antes do mundo existir: reenvia
-if(!on&&v.me){me=v.me;const q0=W.p[me];if(q0)Object.assign(mine,q0);guestTp=q0?.tp??-1;build(W.seed);start()}
-const q=W.p[me];if(q){if(q.tp!==guestTp){guestTp=q.tp;Object.assign(mine,q)}mine.tp=q.tp;mine.g=q.g}}}});
-c.on('open',()=>{if(!host)c.send({t:'oi',k:mine.k,name:ownName})});
-c.on('close',()=>{if(host){if(conns.get(slot)===c)conns.delete(slot);net.bye(slot)}
-else if(c===conn&&!closed)scheduleJoin(300)});
-c.on('error',()=>{if(!host&&c===conn&&!closed)scheduleJoin(500)});
-const pc=c.peerConnection;if(pc)pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;
-if(st=='checking'||st=='connected'||st=='completed')got=Date.now(); // progresso: vigia nao mata
-if(st=='connected'||st=='completed'){tries=0;joinTries=0}
-else if(st=='failed'){if(host){try{c.close()}catch{}}else if(c===conn)retryJoin()}
-else if(st=='disconnected'&&!host&&c===conn)setTimeout(()=>{if(c===conn&&pc.iceConnectionState=='disconnected')retryJoin()},6000)}}
+// fila de empacotamento por direcao (ordem preservada; snapshot/move
+// atrasado e descartado em vez de enfileirar estado velho)
+const packQ={up:{busy:false},down:{busy:false}};
+function publish(dir,topic,d,qos=0,to=null,droppable=false,targets=null){
+ const q=packQ[dir];if(droppable&&q.busy)return;
+ const env={v:VERSION,f:host?'host':token,...(to?{to}:{}),d};
+ q.busy=true;
+ q.chain=(q.chain||Promise.resolve()).then(async()=>{
+  try{const{bytes,compressed}=await packMessage(env);
+   if(dir=='down')snapSlow=!compressed;
+   for(const r of (targets||relays))if(r.open&&r.buffered<262144)r.publish(topic,bytes,qos)}
+  catch{}finally{q.busy=false}})}
+const send=(m,qos=0)=>{if(m&&topicBase)publish('up',topicBase+'/up',m,qos,null,m.t=='i')};
+const guestRelays=new Map(); // slot -> relay por onde o convidado fala
+const broadcast=()=>{if(!host||!W||!topicBase)return;
+ const targets=guestRelays.size?[...new Set(guestRelays.values())]:relays;
+ if(targets.some(r=>r.open))publish('down',topicBase+'/down',{...net.snapshot(),names},0,null,true,targets)};
+const sendOi=()=>{lastOi=Date.now();send({t:'oi',k:mine.k,name:ownName},1)};
+function onEnvelope(env,srcRelay){
+ if(!validEnvelope(env,VERSION)){netDbg.last='invalido:'+(env?.d?.t)+'/v'+(env?.v);return}got=Date.now();const m=env.d;netDbg.last=m.t;if(m.t=='s')netDbg.snap++;
+ if(host){const tk=env.f;if(tk==='host')return;
+  if(m.t=='oi'){if(!Number.isInteger(m.k)||m.k<0||m.k>8)return;
+   const slot=net.accept(tk);
+   if(!slot)return publish('down',addrTopic(tk),{t:'cheio'},1,tk);
+   slotByToken.set(tk,slot);if(srcRelay)guestRelays.set(slot,srcRelay);names[slot]=String(m.name||'Jogador').slice(0,12);
+   net.receive(m,x=>publish('down',addrTopic(tk),{...x,host:names[0],names},1,tk,false,srcRelay?[srcRelay]:null),slot);
+   return broadcast()} // estado completo na hora p/ quem entra
+  const slot=slotByToken.get(tk);if(!slot)return; // sem oi nao tem slot
+  if(m.t=='tchau')return net.bye(slot);
+  if(m.t=='ping')return publish('down',addrTopic(tk),{t:'pong',ts:m.ts},0,tk,false,srcRelay?[srcRelay]:null);
+  net.receive(m,()=>{},slot);return}
+ // convidado
+ if(env.f!=='host'||(env.to&&env.to!==token))return;
+ if(m.t=='pong'){if(Number.isFinite(m.ts))pingMs=Math.max(0,Date.now()-m.ts);return}
+ if(m.t=='cheio'||m.t=='fim'){closed=true;
+  say(m.t=='cheio'?'Sala cheia (3 pessoas).':'O anfitrião encerrou a sala.');
+  $('menu').style.display='block';$('hud').style.display='none';on=false;
+  relays.forEach(r=>r.close());return}
+ if(m.t=='s'&&m.w&&m.w.v!==VERSION){closed=true;
+  say('Versões diferentes do jogo. Atualizem todos os aparelhos (feche e abra de novo).');
+  relays.forEach(r=>r.close());return}
+ if(m.t=='s'&&!gotOk)return; // snapshot antes do ok: meu slot ainda nao sei
+ const v=net.receive(m);if(!v)return;
+ if(v.t=='ok'){if(v.v!==VERSION){closed=true;
+   say('Versões diferentes do jogo. Atualizem todos os aparelhos (feche e abra de novo).');
+   relays.forEach(r=>r.close());return}
+  gotOk=true;me=v.me??1;if(v.names)names=v.names;names[0]=v.host??names[0];
+  Object.assign(mine,v.p);guestTp=v.p.tp;build(v.seed);start()}
+ else if(v.t=='s'){netDbg.applied++;if(v.names)names=v.names;W=v.w;paused=v.paused;
+  if(!on&&W.p[me]){const q0=W.p[me];Object.assign(mine,q0);guestTp=q0.tp;build(W.seed);start()}
+  const q=W.p[me];if(q){if(q.tp!==guestTp){guestTp=q.tp;Object.assign(mine,q)}mine.tp=q.tp;mine.g=q.g}}}
+// fila de entrada: snapshot velho na fila e descartado (so o mais novo
+// importa); mensagem de controle (pequena) nunca e descartada
+const inbox=[];let inboxBusy=false;
+async function drainInbox(){if(inboxBusy)return;inboxBusy=true;
+ while(inbox.length){const payload=inbox.shift();
+  try{const env=await unpackMessage(payload.payload);if(env&&!closed)onEnvelope(env,payload.relay)}catch(e){netDbg.err=String(e&&e.message||e)}}
+ inboxBusy=false}
+function makeRelay(url){
+ const r=new Relay(url,{clientId:'ib-'+Math.random().toString(36).slice(2,12),
+  onMessage:(topic,payload)=>{
+   if(payload.length>600)for(let i=inbox.length-1;i>=0;i--)if(inbox[i].payload.length>600)inbox.splice(i,1);
+   if(inbox.length<50){const item={payload,relay:r};
+   if(payload.length<=600){const i=inbox.findIndex(x=>x.payload.length>600);
+    if(i>=0)inbox.splice(i,0,item);else inbox.push(item)}else inbox.push(item)}
+  drainInbox()},
+  onOpen:()=>{if(closed)return;
+   if(host){broadcast()}
+   else{say(on?'Reconectado ao servidor.':'Servidor conectado — procurando a sala '+code+'…');sendOi()}},
+  onClose:()=>{if(closed)return;
+   if(!host&&!on)say('Conexão instável — tentando de novo sozinho…')}});
+ r.subscribe(topicBase+(host?'/up':'/down'));if(!host)r.subscribe(addrTopic(token));r.connect();return r}
+function rotateBroker(){ // convidado nao entrou: troca de servidor
+ relays.forEach(r=>r.close());relayIdx=(relayIdx+1)%BROKERS.length;
+ joinAt=Date.now();say('Tentando pelo servidor de reserva…');
+ relays=[makeRelay(BROKERS[relayIdx])]}
 let mine=P(0);
-function scheduleJoin(delay){if(closed||host)return;clearTimeout(retry);retry=setTimeout(join,delay??backoff())}
-// 2.6.2: falhou/timeout alterna rota (direta <-> so retransmissao TURN);
-// trocar de rota exige Peer novo (config ICE e fixa por Peer)
-function retryJoin(){if(closed||host)return;joinTries++;
-relayMode=!relayMode;
-say(relayMode?'Tentando pela rota de reserva (retransmissão)…':'Tentando de novo…');
-if(peerRelay!==relayMode)return reopenPeer();
-scheduleJoin(500)}
-function join(){if(closed||host)return;joinAt=Date.now();
-if(!peer||peer.destroyed||peerRelay!==relayMode)return reopenPeer();
-if(peer.disconnected){peer.reconnect();scheduleJoin(1500);return}
-if(!on)say(joinTries?'Conectando com o anfitrião… (tentativa '+(joinTries+1)+')':'Conectando com o anfitrião… em outra rede pode levar até 30 s');
-try{conn?.close()}catch{}
-hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
-function reopenPeer(){if(closed)return;const h=host,old=on?{code,W,names}:null;clearTimeout(retry);
-retry=setTimeout(()=>open(h,old,true),backoff())}
 function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('nome').value||old?.names?.[0]||'Jogador','Companheiro (bot)',''];if(!old)store_.eraseSolo(localStorage);net=Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones});say('Gerando a ilha…');
 setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';document.querySelector('[data-a=trocar]').style.display='none';start();save()},30)}
-async function open(h,old,keep){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
-if(keep&&on&&h&&W)mine=W.p[0];code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
-if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();
-if(!keep){relayMode=false;joinTries=0;tries=0}
-peerRelay=relayMode;peerCfg=await iceConfig(relayMode);if(closed&&!keep)return;peer=new Peer(h?'ilhabruma-'+code:undefined,{config:peerCfg,pingInterval:3000});
-net=(keep&&net)?net:h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
+async function open(h,old){solo=false;host=h;closed=false;gotOk=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
+code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
+if(code.length!=6)return say('O código tem 6 caracteres.');
+say(h?'Criando a sala…':'Conectando ao servidor…');joinAt=Date.now();
+relays.forEach(r=>r.close());slotByToken.clear();
+net=h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
 if(h0&&!(SP[m.k].swim&&world.depth(h0.x,h0.z)<.4)){p.x=h0.x+(slot==2?-7:7);p.z=h0.z+3;p.r=h0.r;ensureMotion(p,world,modeOf(m.k))}return p},action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones}):Guest();
-peer.on('open',()=>{tries=0;if(!h)return join();if(on)return broadcast();say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old){names=old.names;while(names.length<3)names.push('')}while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)});
-peer.on('connection',c=>{const slot=net.accept?.(c.metadata);if(!slot)return c.on('open',()=>{c.send({t:'cheio'});setTimeout(()=>c.close(),500)});conns.get(slot)?.close();hook(c,slot)});
-peer.on('disconnected',()=>{if(closed)return;try{peer.reconnect()}catch{}if(!h)scheduleJoin(2000)});
-peer.on('error',e=>{if(closed)return;
-if(e.type=='unavailable-id'){if(on){say('Reabrindo a sala…');return reopenPeer()}
-say(old?'Reabrindo a sala…':'Gerando outro código…');retry=setTimeout(()=>open(h,old),old?3000:0);return}
-if(e.type=='peer-unavailable'){say('Procurando a sala '+code+'… (confira o código e se o anfitrião está no jogo)');return scheduleJoin()}
-if(['network','server-error','socket-error','socket-closed'].includes(e.type)){say('Conexão instável — tentando de novo sozinho…');return reopenPeer()}
-say('Falha de conexão: '+e.type+' — tentando de novo…');if(!h)scheduleJoin()})}
+topicBase=await roomTopic(code);if(closed)return;
+if(h){ // anfitriao nos 2 servidores; mundo nasce ja, sem esperar rede
+ relays=BROKERS.map(makeRelay);
+ say('Gerando a ilha…');
+ setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);
+  if(old){names=old.names;while(names.length<3)names.push('')}
+  while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)}
+else relays=[makeRelay(BROKERS[relayIdx])]}
 const full=()=>{const d=document.documentElement;if(!document.fullscreenElement)d.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})};
 $('solo').onclick=()=>{if(savedSolo()&&!confirm('Começar um jogo novo apaga o progresso solo salvo. Continuar?'))return;full();playSolo()};
 if(savedSolo()){$('continuar').hidden=false;$('menu').classList.add('has-solo');$('continuar').onclick=()=>{const v=savedSolo();if(v){full();playSolo(v)}else say('Não foi possível ler o progresso salvo.')}}$('criar').onclick=()=>{full();open(true)};$('entrar').onclick=()=>{full();open(false)};
@@ -169,7 +190,7 @@ if(!document.documentElement.requestFullscreen)$('tela').hidden=true;$('tela').o
 if(saved()){$('retomar').hidden=false;$('retomar').onclick=()=>{const v=saved();v?open(true,v):say('A sala salva expirou (6 h).')}}
 function leave(){if(!confirm(solo?'Voltar ao menu? Seu progresso solo fica salvo.':host?'Encerrar a sala para todos?':'Sair da sala?'))return;
 if(solo){save();if(saveFailed&&!confirm('Não consegui salvar neste aparelho. Sair mesmo assim?'))return}
-closed=true;if(host&&!solo)for(const c of conns.values())if(c.open)c.send({t:'fim'});else send({t:'tchau'});if(host&&!solo)localStorage.removeItem(store_.ROOM);setTimeout(()=>location.reload(),solo?0:400)}
+closed=true;if(host&&!solo)publish('down',topicBase+'/down',{t:'fim'},1);else if(!solo)send({t:'tchau'},1);if(host&&!solo)localStorage.removeItem(store_.ROOM);setTimeout(()=>location.reload(),solo?0:600)}
 document.addEventListener('visibilitychange',()=>{if(!on)return;t0=performance.now();if(host){net.resume();broadcast();save()}else if(!document.hidden)got=0});
 addEventListener('pagehide',save);
 $('cod').value=new URLSearchParams(location.search).get('sala')||'';
@@ -350,15 +371,13 @@ else if(SP[p.k].swim){const ev=stepSwim(p,world,dt,{vert});
 if(ev.submerged&&!hintSwim){hintSwim=1;found='Mergulhando! Subir volta à superfície p/ respirar.';foundT=4}
 if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.';foundT=2.5}}
 else p.y=H(p.x,p.z);
-if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo?true:[true,net.online(1),net.online(2)]);if((acc+=dt)>.08){acc=0;if(host)broadcast();else{send(net.move(p));send(net.pending())}}}
+if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo?true:[true,net.online(1),net.online(2)]);if((acc+=dt)>(host&&snapSlow?.25:.125)){acc=0;if(host)broadcast();else{send(net.move(p));const pd=net.pending();if(pd)send(pd,1)}}}
 setInterval(()=>{if(closed||solo)return;
-if(!host&&peer&&!document.hidden){if(conn?.open){send({t:'ping'});
- // ja dentro: silencio de 12 s = queda, retoma o slot
- if(got&&Date.now()-got>12000){got=Date.now();join()}}
- // 2.6.2: ainda conectando, NAO mata a negociacao ICE (em outra rede/4G
- // ela passa de 12 s; o vigia antigo reiniciava em loop e nunca entrava).
- // So desiste apos 45 s sem abrir, alternando a rota.
- else if(joinAt&&Date.now()-joinAt>45000){joinAt=Date.now();retryJoin()}}
+if(!host&&!document.hidden){
+ if(on){send({t:'ping',ts:Date.now()});
+  if(got&&Date.now()-got>12000){got=Date.now();sendOi()}} // silencio: ressincroniza o slot
+ else if(joinAt&&Date.now()-joinAt>20000)rotateBroker(); // nao entrou: outro servidor
+  else if(Date.now()-lastOi>5000)sendOi()}
 if(!on)return;map.save();if(host){broadcast();save()}},1000);
 let lastCall=0,focus=null,fishSeen={},abSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
@@ -516,7 +535,7 @@ const comp=others.length?others.map(({p:o,name})=>esc(name||'Jogador')+' '+n(Mat
 const status=solo?'':host?(()=>{const onl=[1,2].filter(i=>net.online(i)).length,
  fora=others.filter(({p:o})=>o.off).map(({name})=>name||'Jogador');
  return 'Conectado · '+(1+onl)+'/3 jogadores'+(onl<2?' (cabe mais '+(2-onl)+')':'')+(fora.length?' · '+fora.join(', ')+' desconectado':'')})()
- :(!conn?.open?'Reconectando…':net.seen&&Date.now()-net.seen>60000?'Conexão perdida':paused?'Anfitrião fora do jogo: mundo pausado':Date.now()-got>3000?'Reconectando…':'Conectado · '+(W.p.filter(Boolean).length)+'/3 jogadores');
+ :(!relays.some(r=>r.open)?'Reconectando…':net.seen&&Date.now()-net.seen>60000?'Conexão perdida':paused?'Anfitrião fora do jogo: mundo pausado':Date.now()-got>3000?'Reconectando…':'Conectado · '+(W.p.filter(Boolean).length)+'/3 jogadores');
 const alertas=[modelProblems(),saveFailed?'Não foi possível salvar o progresso neste aparelho.':'',!host&&net.q.length>=MAXQ?'Fila de ações cheia: aguarde a conexão.':'',
  water&&!fishHintState?.catchable?'Água ao alcance: Comer/Beber.':'',q.h<=0?'Você morreu. Toque em Comer/Beber para renascer.':''].filter(Boolean);
 // tarefa 5: painel compacto — vida/fome/sede sempre; o resto (progresso,
@@ -567,17 +586,14 @@ if(html!==lastQuest){lastQuest=html;const el=$('quest');el.innerHTML=html;
  el.title=full;el.setAttribute('aria-label',full?full+'. Toque para expandir ou recolher.':'Objetivo');
  el.classList.toggle('trunc',[...el.querySelectorAll('.q-main,small')].some(x=>x.scrollHeight>x.clientHeight+1))}}
 // etapa3: diagnostico opcional + automatico em jogo
-let diagT=0,fpsEma=60,fpsSum=0,fpsN=0,pingMs=null,pingT=0,autoT=0,autoCool=0,autoSum=0,autoN=0;
-async function readPing(){try{const pc=conn?.peerConnection;if(!pc?.getStats){pingMs=null;return}
- const st=await pc.getStats();pingMs=null;
- st.forEach(r=>{if(r.type=='candidate-pair'&&(r.nominated||r.state=='succeeded')&&Number.isFinite(r.currentRoundTripTime))pingMs=Math.round(r.currentRoundTripTime*1000)})}catch{pingMs=null}}
+let diagT=0,fpsEma=60,fpsSum=0,fpsN=0,pingT=0,autoT=0,autoCool=0,autoSum=0,autoN=0;
 function diagFrame(real){if(real>0&&real<1){fpsEma+=(1/real-fpsEma)*.05;fpsSum+=1/real;fpsN++;autoSum+=1/real;autoN++}
  if(quality=='auto'&&on){autoT+=real;autoCool-=real;
   if(autoT>4){const avg=autoN?autoSum/autoN:60;autoT=0;autoSum=0;autoN=0;
    const next=autoCool<=0?autoStep(autoLevel,avg):null;
    if(next){autoLevel=next;autoCool=10;setQuality('auto')}}}
  const el=$('diag');if(!el)return;el.hidden=!cfg.diag;if(!cfg.diag)return;
- diagT-=real;pingT-=real;if(pingT<=0){pingT=2;readPing()}
+ diagT-=real
  if(diagT>0)return;diagT=.5;
  const info=R.info.render,active=ai.filter(d=>d&&d.o.visible).length,ms=modelStats();
  el.textContent=`FPS ${Math.round(fpsEma)} (média ${fpsN?Math.round(fpsSum/fpsN):'—'}) · ping ${pingMs===null?(solo?'solo':host?'anfitrião':'—'):pingMs+' ms'}\n`+
@@ -671,7 +687,7 @@ fr++;ft+=Math.min(1,real);if(ft>3){const f=fr/ft;pr=Math.max(Math.min(.6,maxPr),
 $('bt-legacy').onclick=openLegacy;
 $('bt-tut').onclick=()=>{if(on)startTutorial()};
 $('bt-perf').onclick=startPerf;$('bt-report').onclick=()=>{$('cfg').style.display='none';showReport()};
-if(location.search.includes('debug'))window.bruma=()=>({solo,host,me,names,code,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),dropConn:()=>{try{conn?.close()}catch{}},netInfo:()=>({tries,joinAt,got,peerId:peer?.id,disconnected:peer?.disconnected,connOpen:!!conn?.open,ice:conn?.peerConnection?.iceConnectionState,conns:[...conns.keys()]}),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,gfx:()=>gfx,pool:()=>dinoPool.size(),models:modelStats,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host)for(const q of W.p.slice(1))if(q)q.tp=(q.tp||0)+1}});requestAnimationFrame(loop);
+if(location.search.includes('debug'))window.bruma=()=>({solo,host,me,names,code,tut,save,W,meshes,ai,world,scenery,atmo,map,R,renderer:R,mine,particles,preview,fish:()=>fishRender?.stats(),fishField:()=>fishRender?.field,fishHint:()=>fishHintState,mysteries:()=>mysteryRender?.stats(),dropConn:()=>{relays.forEach(r=>{try{r.ws?.close()}catch{}})},netInfo:()=>({joinAt,got,gotOk,pingMs,topicBase,dbg:{...netDbg,inbox:inbox.length},relays:relays.map(r=>({url:r.url,open:r.open}))}),get motion(){return motionF},get yaw(){return yaw},get under(){return under},look(y,p){rig.targetYaw=y;if(p!=null)rig.targetPitch=p},rig,camera:C,quality:()=>quality,gfx:()=>gfx,pool:()=>dinoPool.size(),models:modelStats,act,vert:v=>vertHold=v,fp:v=>{cfg.fp=v?1:0;rig.fp=!!v},teleport:(x,z,y)=>{const p=host?W.p[0]:mine;p.x=x;p.z=z;if(y!==undefined)p.y=y;if(host)for(const q of W.p.slice(1))if(q)q.tp=(q.tp||0)+1}});requestAnimationFrame(loop);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});$('inst').onclick=()=>ip.prompt();
 addEventListener('offline',()=>say('Sem internet: a partida precisa de conexão.'));

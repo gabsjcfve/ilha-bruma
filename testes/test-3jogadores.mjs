@@ -7,7 +7,7 @@ import {newW,sim,env,maxSpeed,VERSION} from '../js/sim.js';
 import {P,action} from '../js/rules.js';
 import {normalize} from '../js/save.js';
 let n=0;const ok=s=>console.log('ok',++n,s),copy=x=>JSON.parse(JSON.stringify(x));
-a.equal(MAX_PLAYERS,3);a.equal(VERSION,15,'protocolo 15 (arsenal)');
+a.equal(MAX_PLAYERS,3);a.equal(VERSION,16,'protocolo 16 (arsenal)');
 
 const world=createWorld(20261),W=newW(world,0);
 a.equal(W.p.length,3,'mundo nasce com 3 slots');
@@ -23,7 +23,7 @@ ok('lotacao de 3 e slot reservado por aparelho');
 let ok1,ok2;
 host.receive({t:'oi',k:1,name:'Bia'},m=>ok1=g1.receive(copy(m)),1);
 host.receive({t:'oi',k:3,name:'Caio'},m=>ok2=g2.receive(copy(m)),2);
-a.equal(ok1.me,1);a.equal(ok2.me,2);a.equal(ok1.v,15);a.equal(g1.me,1);a.equal(g2.me,2);
+a.equal(ok1.me,1);a.equal(ok2.me,2);a.equal(ok1.v,16);a.equal(g1.me,1);a.equal(g2.me,2);
 a.equal(W.p[1].k,1);a.equal(W.p[2].k,3);
 ok('dois convidados entram, cada um no seu slot/especie');
 
@@ -40,13 +40,13 @@ ok('movimento dos dois sincroniza sem se misturar');
 W.p[1].g=60;W.p[2].g=60;W.p[1].e=100;W.p[2].e=100;
 g1.act('abil');host.receive(copy(g1.pending()),null,1);
 a.equal(W.p[1].abSeq,1,'habilidade do convidado 1 executou');
-const snap1=copy(host.snapshot(1)),snap2=copy(host.snapshot(2));
+const snap1=copy(host.snapshot()),snap2=snap1; // 2.7.0 snapshot unico, ack por slot
 a.equal(snap1.w.p.length,3);a(snap1.w.p[1]&&snap1.w.p[2],'snapshot leva os 3 jogadores');
-a.equal(snap1.ack>0,true);a.equal(snap2.ack,0,'ack do convidado 2 nao confirma acao do 1');
+a.equal(snap1.ack[1]>0,true);a.equal(snap1.ack[2],0,'ack do convidado 2 nao confirma acao do 1');
 g1.receive(snap1);a.equal(g1.q.length,0,'fila do 1 limpa com o ack dele');
 g2.act('call');const pend2=copy(g2.pending());
-g2.receive(copy(host.snapshot(2)));a.equal(g2.q.length,1,'fila do 2 nao limpa com ack alheio');
-host.receive(pend2,null,2);g2.receive(copy(host.snapshot(2)));
+g2.receive(copy(host.snapshot()));a.equal(g2.q.length,1,'fila do 2 nao limpa com ack alheio');
+host.receive(pend2,null,2);g2.receive(copy(host.snapshot()));
 a.equal(g2.q.length,0);
 a.equal(snap1.w.time,snap2.w.time,'mesmo horario p/ os dois');
 ok('acoes/habilidade dos dois + ack por convidado');
@@ -73,6 +73,6 @@ const host2=Host({getW:()=>antigo.W,join:m=>P(m.k),action:()=>{},maxSpeed,
  tokens:antigo.tokens,dones:antigo.dones,now});
 a.equal(host2.accept('aparelho-a'),1,'save antigo: Sarah volta ao slot dela');
 a.equal(host2.accept('aparelho-novo'),2,'terceira pessoa entra na sala antiga');
-a.equal(host2.snapshot(1).ack,7,'ack salvo preservado');
+a.equal(host2.snapshot().ack[1],7,'ack salvo preservado');
 ok('save antigo de 2 jogadores abre p/ 3');
 console.log('3JOGADORES OK',n,'verificacoes');

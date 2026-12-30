@@ -17,7 +17,8 @@ import {stage,STAGES} from './survival.js';
 // etapa6: habilidade/estatisticas viajam no estado (acao 'abil' nova)
 // 2.5.1: sala p/ 3 pessoas (anfitriao + 2 convidados, W.p[2] novo)
 // 2.6.0: arsenal de dinossauros na sala (acao swap0..8, p.ars viaja)
-export const VERSION=15,LIMIT=920;
+// 2.7.0: transporte novo (relay WSS/MQTT, sem P2P) — todos atualizam juntos
+export const VERSION=16,LIMIT=920;
 // 2.0: ciclo completo de 90 min reais — dia (nascer .25 → pôr .75) dura
 // 60 min e a noite 30 min. W.time continua sendo a fase visual 0..1
 // (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol) p/ céu/IA/save não
