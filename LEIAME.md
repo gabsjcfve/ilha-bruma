@@ -1,3 +1,6 @@
+## 2.5.4 — Mesma cor em toda qualidade
+Auditoria completa anfitrião × convidado (boot, luz, atmosfera, hora/clima, qualidade, spawn, câmera, HUD/mapa): a única divergência de cor restante era o Alto com saturação/contraste maiores que Baixo/Médio — agora a cor é idêntica nas três qualidades, p/ todos verem a mesma tela. Protocolo continua 14, save/mapa intactos. Sem borboletas.
+
 ## 2.5.3 — Convidado não vê mais preto
 Correção do relato do Gabriel na 2.5.2 (convidados, não o anfitrião, viam terreno/floresta pretos sem cor, com dinossauro e água claros): os três materiais pretos eram exatamente os MeshLambertMaterial do cenário (terreno, vegetação, pedra) com normalMap tangente-less + envMap equirretangular — caminho frágil em GPU móvel de Médio/Alto (normal inválida = preto), enquanto o anfitrião no Baixo nem amostravam normalMap. NormalMap/envMap saíram dos materiais do cenário e do dinossauro em toda qualidade (relevo continua no shader de detalhe e nas cores por vértice; reflexo do céu continua no shader da água), entrou piso de luz ambiente e a atmosfera/luz agora roda todo quadro p/ anfitrião e convidado, fora de qualquer condição de malha. Todos veem o mesmo jogo bonito em qualquer aparelho/qualidade. Protocolo continua 14, save/mapa intactos. Sem borboletas.
 
