@@ -14,7 +14,8 @@ import {stage,STAGES} from './survival.js';
 // protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
 // etapa2: solidos/colisao mudaram, os dois aparelhos na mesma versao
 // etapa6: habilidade/estatisticas viajam no estado (acao 'abil' nova)
-export const VERSION=13,LIMIT=920;
+// 2.5.1: sala p/ 3 pessoas (anfitriao + 2 convidados, W.p[2] novo)
+export const VERSION=14,LIMIT=920;
 // 2.0: ciclo completo de 90 min reais — dia (nascer .25 → pôr .75) dura
 // 60 min e a noite 30 min. W.time continua sendo a fase visual 0..1
 // (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol) p/ céu/IA/save não
@@ -38,7 +39,7 @@ export const FAUNA=[[3,['jungle','forest'],220],[4,['plain','clearing','forest']
 // fauna dos lugares novos (1.10.0)
 [0,['fernwood'],560],[1,['fernwood','plain'],560],[2,['canyon','rocky'],560],
 [7,['canyon','beach'],520],[7,['fernwood','river'],600],[8,['river'],520]];
-export const newW=(world,k,rnd=Math.random)=>{const p0=ensureMotion(P(k),world,modeOf(k));return{v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},fish:{ft:0,eaten:{}},p:[p0,null],
+export const newW=(world,k,rnd=Math.random)=>{const p0=ensureMotion(P(k),world,modeOf(k));return{v:VERSION,seed:world.seed,time:.3,...newWeather(),ev:{k:'',t:0,next:150,id:0,x:0,z:0},fish:{ft:0,eaten:{}},p:[p0,null,null],
 a:FAUNA.map(([k,b,away],i)=>{const[x,z]=k==8?waterSpot(world,rnd,away):spot(world,rnd,b,away);
 // etapa5: filhote selvagem nas manadas/bando (escala derivada do indice)
 const sc=youngScale(i,k),e={k,b,away,x,z,r:rnd()*6.28,sc,h:SP[k].hp*sc,m:meatOf(SP[k].hp)*sc,age:0,act:0,rest:0,run:0,kind:'',ac:0,hurt:0,jump:0,jc:0,vy:0,air:0,br:100};ensureMotion(e,world,modeOf(k));if(k==7){e.air=1;e.y=world.H(x,z)+26}return e}),
@@ -49,18 +50,21 @@ nest:p=>nestsOf(world).some(n=>Math.hypot(n.x-p.x,n.z-p.z)<NEST_RANGE),ok:(x,z)=
 swimOk:(x,z)=>world.depth(x,z)>=SWIM_MIN&&world.inSwimNet(x,z)});
 export const nestsOf=world=>(world.props||[]).filter(o=>o.kind=='nest'&&!o.hidden);
 export function sim(W,world,dt,online,rnd=Math.random){W.time=advanceTime(W.time,dt);stepWeather(W,dt,rnd);W.v=VERSION;
+while(W.p.length<3)W.p.push(null); // save antigo (2 jogadores) ganha o 3o slot
+const isOn=i=>typeof online=='function'?online(i):Array.isArray(online)?!!online[i]:!!online;
 // arbustos se recuperam devagar
 while(W.b.length<world.bushes.length)W.b.push(100); // save antigo, mapa novo
 for(let i=0;i<W.b.length;i++)if(W.b[i]<100)W.b[i]=Math.min(100,Math.round((Math.max(0,W.b[i])+dt*.12)*1000)/1000);
-for(const p of W.p)if(p){fillGrowth(p);p.act-=dt;p.cd-=dt;p.hurt-=dt;
+for(const[i,p]of W.p.entries())if(p){fillGrowth(p);p.act-=dt;p.cd-=dt;p.hurt-=dt;
 p.abCd=Math.max(0,(p.abCd||0)-dt);p.boostT=Math.max(0,(p.boostT||0)-dt);
 p.shieldT=Math.max(0,(p.shieldT||0)-dt);p.revealT=Math.max(0,(p.revealT||0)-dt);
 p.huntT=Math.max(0,(p.huntT||0)-dt);
-{const o=W.p.find(q=>q&&q!==p&&q.h>0&&!q.off);
-p.buddy=o&&Math.hypot(o.x-p.x,o.z-p.z)<34?1:0;
+{const o=W.p.filter(q=>q&&q!==p&&q.h>0&&!q.off)
+ .sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+p.buddy=o&&Math.hypot(o.x-p.x,o.z-p.z)<34?1:0; // etapa6: qualquer companheiro humano perto
 if(p.h>0&&!p.off){p.stats.time+=dt;
  if(Number.isFinite(p.px))p.stats.dist+=Math.min(3,Math.hypot(p.x-p.px,p.z-p.pz));
- p.px=p.x;p.pz=p.z}}p.jump=Math.max(0,(p.jump||0)-dt);p.off=p!==W.p[0]&&!online;
+ p.px=p.x;p.pz=p.z}}p.jump=Math.max(0,(p.jump||0)-dt);p.off=i!==0&&!isOn(i);
 ensureMotion(p,world,modeOf(p.k));
 // folego de voo e respiracao de mergulho (autoritativo no anfitriao)
 if(SP[p.k].fly&&p.h>0)p.e=Math.max(0,Math.min(100,p.e+flyStamina(p.vert||0,p.air)*dt));

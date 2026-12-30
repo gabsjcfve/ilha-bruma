@@ -3,7 +3,7 @@ import a from 'node:assert/strict';import {readFileSync as rd,existsSync} from '
 let t=1000,paused=false,acts=0,n=0;const now=()=>t,W={p:[{},null]},copy=x=>JSON.parse(JSON.stringify(x)),ok=s=>console.log('ok',++n,s);
 const cfg={getW:()=>W,now,join:()=>({x:0,z:0,r:0,h:100,e:100,tp:0}),action:()=>acts++,maxSpeed:()=>10,paused:()=>paused};
 let h=Host(cfg);const g=Guest({now}),hello=()=>h.receive({t:'oi'},m=>g.receive(copy(m))),P=()=>W.p[1];
-a(h.accept('ela'));a(!h.accept('outro'));hello();ok('entrada e limite de dois');
+a.equal(h.accept('ela'),1);a.equal(h.accept('outro'),2);a(!h.accept('quarto'));a.equal(h.accept('ela'),1);hello();ok('entrada e limite de tres (2.5.1)');
 const mv=o=>({...g.move(P()),...o});t+=100;const m=mv({x:1});h.receive(m);h.receive({...m,x:2});a.equal(P().x,1);ok('duplicada ignorada');
 for(const bad of[{x:NaN},{z:Infinity},{r:'1'},{x:200}]){t+=100;h.receive(mv(bad));a.equal(P().x,1);a(Number.isFinite(P().r))}ok('entradas inválidas e teletransporte');
 for(let i=0;i<50;i++){t+=10;h.receive(mv({x:P().x+2}))}a(P().x<20);ok('saltos seguidos limitados');

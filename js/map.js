@@ -25,11 +25,14 @@ for(let i=ci-2;i<=ci+2;i++)for(let j=cj-2;j<=cj+2;j++)if(i>=0&&j>=0&&i<G&&j<G&&(
 for(const l of LANDMARKS)if(!found.has(l.n)&&Math.hypot(l.x-x,l.z-z)<55){found.add(l.n);dirty=true;return l.n}return null}
 // janela do mapa (centro em metros do mundo + lado em metros), suavizada
 let view=null;
-function targetView(me,other){let x0=me.x,x1=me.x,z0=me.z,z1=me.z;
+// 2.5.1: companheiros = lista [{p,name,slot}] (aceita o objeto unico antigo)
+const asList=(other,otherName)=>Array.isArray(other)?other:other?[{p:other,name:otherName,slot:1}]:[];
+const PCOL={0:'#ffd23a',1:'#6fd0ff',2:'#ff9de2'};
+function targetView(me,others){let x0=me.x,x1=me.x,z0=me.z,z1=me.z;
 for(let j=0;j<G;j++)for(let i=0;i<G;i++)if(seen[j*G+i]){
   x0=Math.min(x0,i*CELLM-HALF);x1=Math.max(x1,(i+1)*CELLM-HALF);
   z0=Math.min(z0,j*CELLM-HALF);z1=Math.max(z1,(j+1)*CELLM-HALF)}
-if(other){x0=Math.min(x0,other.x);x1=Math.max(x1,other.x);z0=Math.min(z0,other.z);z1=Math.max(z1,other.z)}
+for(const o of others){x0=Math.min(x0,o.p.x);x1=Math.max(x1,o.p.x);z0=Math.min(z0,o.p.z);z1=Math.max(z1,o.p.z)}
 const span=clamp(Math.max(x1-x0,z1-z0)*1.35,420,HALF*2);
 const cx=clamp((x0+x1)/2,-HALF+span/2,HALF-span/2),cz=clamp((z0+z1)/2,-HALF+span/2,HALF-span/2);
 return{cx,cz,span}}
@@ -37,7 +40,7 @@ function arrow(g,x,y,dir,color,r){g.save();g.translate(x,y);g.rotate(dir);g.fill
 // r = ângulo do personagem (0 = +z = sul); no mapa o norte fica em cima
 function draw(me,other,otherName,mysFound=[]){const s=Math.floor(Math.min(innerWidth,innerHeight)*.9),d=Math.min(2,devicePixelRatio);if(canvas.width!==s*d){canvas.width=canvas.height=s*d;canvas.style.width=canvas.style.height=s+'px'}
 const g=canvas.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#10201d';g.fillRect(0,0,s,s);
-const tv=targetView(me,other);
+const others=asList(other,otherName),tv=targetView(me,others);
 if(!view||Math.abs(view.span-tv.span)>HALF)view=tv;
 else{const k=.18;view={cx:view.cx+(tv.cx-view.cx)*k,cz:view.cz+(tv.cz-view.cz)*k,span:view.span+(tv.span-view.span)*k}}
 const{span}=view,ppm=s/span; // pixels por metro
@@ -86,7 +89,8 @@ const marker=(p,dir,color,r,name)=>{let[x,y]=toMap(p.x,p.z);
   if(name){g.fillStyle='#bfeaff';g.lineWidth=3;g.strokeStyle='#000b';
     const ty=clamp(y+18,12,s-20);g.strokeText(name,x,ty);g.fillText(name,x,ty)}
   return fora};
-if(other)marker(other,Math.PI-other.r,'#6fd0ff',8,otherName);
+for(const o of others)marker(o.p,Math.PI-o.p.r,o.p.off?'#9aa39a':PCOL[o.slot]||'#6fd0ff',8,
+ (o.name||'Jogador')+(o.p.off?' (fora)':''));
 marker(me,Math.PI-me.r,'#ffd23a',9,null);
 // norte, escala e rodapé
 g.fillStyle='#fff';g.font='bold 15px system-ui,sans-serif';g.textAlign='center';g.fillText('N',s/2,16);
@@ -97,9 +101,9 @@ g.font='11px system-ui,sans-serif';g.textAlign='left';g.fillText(esc+' m',8,s-30
 g.font='12px system-ui,sans-serif';g.fillText(`X ${Math.round(me.x)}  Z ${Math.round(me.z)} · explorado ${Math.round(seen.reduce((a,b)=>a+b,0)/(G*G)*100)}%`,8,s-8);
 g.textAlign='right';g.fillText(`✦ mistérios ${mysFound.length}/${MYS_TOTAL} · toque p/ fechar`,s-8,s-8)}
 // bússola: azimute da câmera (0 = norte = -z)
-function drawCompass(yaw,me,other){const w=Math.max(120,Math.round(compass.clientWidth||260)),h=28;if(compass.width!==w*2){compass.width=w*2;compass.height=h*2}const g=compass.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);g.fillStyle='rgba(11,26,23,.72)';g.beginPath();g.roundRect?.(0,0,w,h,14);g.fill();
+function drawCompass(yaw,me,other){const others=asList(other);const w=Math.max(120,Math.round(compass.clientWidth||260)),h=28;if(compass.width!==w*2){compass.width=w*2;compass.height=h*2}const g=compass.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h);g.fillStyle='rgba(11,26,23,.72)';g.beginPath();g.roundRect?.(0,0,w,h,14);g.fill();
 const head=((Math.atan2(Math.sin(yaw),-Math.cos(yaw))*180/Math.PI)+360)%360,px=a=>w/2+((a-head+540)%360-180)*1.6;
 g.textAlign='center';g.font='bold 13px system-ui,sans-serif';for(let a=0;a<360;a+=15){const x=px(a);if(x<8||x>w-8)continue;g.fillStyle='#e8e2cf';const n={0:'N',45:'NE',90:'L',135:'SE',180:'S',225:'SO',270:'O',315:'NO'}[a];if(n)g.fillText(n,x,19);else g.fillRect(x,12,1,6)}
-if(other){const a=(Math.atan2(other.x-me.x,-(other.z-me.z))*180/Math.PI+360)%360,x=clamp(px(a),6,w-6);g.fillStyle='#6fd0ff';g.beginPath();g.moveTo(x,20);g.lineTo(x-5,29);g.lineTo(x+5,29);g.fill()}
+for(const o of others){if(o.p.off)continue;const a=(Math.atan2(o.p.x-me.x,-(o.p.z-me.z))*180/Math.PI+360)%360,x=clamp(px(a),6,w-6);g.fillStyle=PCOL[o.slot]||'#6fd0ff';g.beginPath();g.moveTo(x,20);g.lineTo(x-5,29);g.lineTo(x+5,29);g.fill()}
 g.fillStyle='#ffd23a';g.fillRect(w/2-1,0,2,7)}
 return{explore,draw,drawCompass,save,found,seen,name:b=>BIOMES[b]}}
