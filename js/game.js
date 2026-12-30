@@ -42,7 +42,7 @@ const uni={time:{value:0},wind:{value:.25},wet:{value:0},rain:{value:0},flash:{v
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);
 // qualidade gráfica: só muda o desenho, nunca o estado nem as colisões
 const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch{}};
-let quality=GFX_MODES.includes(store('bruma-q'))?store('bruma-q'):(navigator.deviceMemory&&navigator.deviceMemory<=3?'low':'med'),maxPr=1,pr=1;
+let quality=GFX_MODES.includes(store('bruma-q'))?store('bruma-q'):'med',maxPr=1,pr=1; // 2.5.2: todo aparelho novo ve o mesmo jogo bonito
 // etapa3: modo (preset/personalizado/automatico) resolve num pacote so;
 // subsistemas recebem o degrau base + o pacote. Qualidade so muda desenho.
 let autoLevel=detectAuto({deviceMemory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,dpr:devicePixelRatio,mobile:matchMedia('(pointer:coarse)').matches});
@@ -85,7 +85,7 @@ const broadcast=()=>{for(const[slot,c]of conns)sendSnap(c,slot)};
 function hook(c,slot){if(host)conns.set(slot,c);else conn=c;got=Date.now();c.on('data',m=>{got=Date.now();
 if(host){if(c!==conns.get(slot))return;if(m.t=='tchau')return net.bye(slot);
 if(m.t=='oi')names[slot]=String(m.name||'Jogador').slice(0,12);
-net.receive(m,x=>c.send({...x,host:names[0],names}),slot)}
+net.receive(m,x=>c.send({...x,host:names[0],names}),slot);if(m.t=='oi')sendSnap(c,slot)} // 2.5.2 estado completo na hora p/ quem entra (mesma tela)
 else{if(c!==conn)return;
 if(m.t=='cheio'||m.t=='fim'){closed=true;say(m.t=='cheio'?'Sala cheia (3 pessoas).':'O anfitrião encerrou a sala.');$('menu').style.display='block';$('hud').style.display='none';on=false;return peer.destroy()}
 const v=net.receive(m);if(!v)return;
@@ -105,7 +105,8 @@ setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+
 function open(h,old){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
 code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
 if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peer=new Peer(h?'ilhabruma-'+code:undefined);
-net=h?Host({getW:()=>W,join:m=>P(m.k),action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones}):Guest();
+net=h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
+if(h0&&!(SP[m.k].swim&&world.depth(h0.x,h0.z)<.4)){p.x=h0.x+(slot==2?-7:7);p.z=h0.z+3;p.r=h0.r;ensureMotion(p,world,modeOf(m.k))}return p},action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones}):Guest();
 peer.on('open',()=>{if(!h)return join();if(on)return;say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old){names=old.names;while(names.length<3)names.push('')}while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)});
 peer.on('connection',c=>{const slot=net.accept?.(c.metadata);if(!slot)return c.on('open',()=>{c.send({t:'cheio'});setTimeout(()=>c.close(),500)});conns.get(slot)?.close();hook(c,slot)});
 peer.on('disconnected',()=>!closed&&peer.reconnect());
@@ -124,7 +125,12 @@ $('cod').value=new URLSearchParams(location.search).get('sala')||'';
 // controles
 let ax=0,ay=0,rawX=0,rawY=0,run=0,jid,au;const keys={};
 const rig=createRig({zoom:clampZoom(parseFloat(store('bruma-zoom'))||1,5),pitch:Math.max(-.55,Math.min(1.25,parseFloat(store('bruma-pitch'))||.42)),fp:!!cfg.fp});let yaw=0,pitch=.35,vertHold=0,under=0,hintFly=0,hintSwim=0;
-function start(){if(on)return;on=true;combat.reset();preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake();
+function showRoomCode(){if(solo||!host)return;$('rc-code').textContent=code;$('roomcode').hidden=false;
+const sh=document.querySelector('[data-a=share] .lbl');if(sh)sh.textContent='Convidar · '+code}
+$('rc-close').onclick=()=>$('roomcode').hidden=true;
+$('rc-copy').onclick=()=>navigator.clipboard?.writeText(code).then(()=>$('rc-copy').textContent='Copiado!').catch(()=>{});
+$('rc-share').onclick=()=>act('share');
+function start(){if(on)return;on=true;showRoomCode();combat.reset();preview?.stop();say('');$('menu').style.display='none';$('hud').style.display='block';if(!au){au=new AudioContext();initAudio(au)}awake();
 // tutorial só na primeira vez e em quem ainda não jogou
 if(!store('bruma-tut')){const p=meState()||mine;if((p.g||0)<3&&!p.qc)startTutorial();else store('bruma-tut','1')}}
 const awake=()=>on&&!document.hidden&&navigator.wakeLock?.request('screen').catch(()=>{});document.addEventListener('visibilitychange',awake);
@@ -572,7 +578,7 @@ $('fx').classList.toggle('uw',under>.4)}
 const atmoOut=atmo.update(W,p,biome,dt,under);atmoDay=atmoOut.day;
 {const gr=atmoOut.grade,key=gfx.base+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
 if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
-R.domElement.style.filter=gfx.base=='low'?'':`saturate(${gr.saturation}) contrast(${gr.contrast})`;
+R.domElement.style.filter=`saturate(${gr.saturation}) contrast(${gr.contrast})`; // 2.5.2: cor igual p/ todos, qualquer qualidade
 $('fx').style.setProperty('--vig',gr.vignette)}}
 foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}for(const{p:o}of others)if(!o.off)map.explore(o.x,o.z); // descoberta não atropela banner fresco
 if((hudT+=dt)>.2){hudT=0;hud(q,others);map.drawCompass(yaw,p,others);if(mapOn)map.draw(p,others,null,W.p[me]?.mys?.found||[])}}}

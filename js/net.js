@@ -27,7 +27,7 @@ bye(slot=1){if(sess[slot])sess[slot].seen=0},
 resume(){for(const s of sess.slice(1))s.last=now()},
 receive(m,reply,slot=1){const W=getW(),s=sess[slot];if(!m||!W||!s)return;s.seen=now();h.seen=now();
 if(m.t=='oi'){while(W.p.length<MAX_PLAYERS)W.p.push(null);
-W.p[slot]??=join(m);const p=W.p[slot];if(!p)return;p.tp=(p.tp||0)+1;s.last=now();s.credit=full(p);
+W.p[slot]??=join(m,slot);const p=W.p[slot];if(!p)return;p.tp=(p.tp||0)+1;s.last=now();s.credit=full(p);
 return reply({t:'ok',me:slot,p,ep:h.ep,seed:W.seed,v:W.v})}
 const p=W.p[slot];if(!p||paused())return;
 if(m.t=='i'){if(!(m.n>s.lastI))return;s.lastI=m.n;if(p.h<=0||m.tp!==p.tp)return;

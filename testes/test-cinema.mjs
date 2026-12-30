@@ -219,8 +219,8 @@ assert.ok(gGold.saturation>gNoon.saturation&&gNoon.saturation>1,'dourado satura 
 assert.ok(gRain.saturation<gNoon.saturation,'chuva dessatura um pouco');
 assert.ok(gNight.vignette<gNoon.vignette&&gGold.vignette>gNoon.vignette,
  'vinheta abre a noite e fecha no dourado');
-assert.equal(gradeAt({time:.715,quality:'low'}).saturation,1,'Baixo sem filtro CSS');
-assert.ok(GRADE.med.sat<GRADE.high.sat&&GRADE.low.sat===1,'saturacao escala por qualidade');
+assert.equal(gradeAt({time:.715,quality:'low'}).saturation,gradeAt({time:.715,quality:'med'}).saturation,'2.5.2 cor igual p/ todos, qualquer qualidade');
+assert.ok(GRADE.med.sat<GRADE.high.sat&&GRADE.low.sat===GRADE.med.sat,'2.5.2 saturacao igual Baixo/Medio');
 assert.ok(gGold.warm>.8&&gNoon.warm===0&&gNight.warm===0,'calor so na hora de ouro');
 for(const g of[gNoon,gGold,gNight,gRain])
  assert.ok(g.exposure>.9&&g.exposure<1.45&&g.vignette>=0&&g.vignette<.5,'grade em faixa segura');
