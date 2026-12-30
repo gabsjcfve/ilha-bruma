@@ -5,6 +5,7 @@ const P={
 // sair: porta com seta
 sair:'<path d="M14 4h5v16h-5"/><path d="M3 12h11M10 7l5 5-5 5"/>',
 // convidar: envelope
+trocar:'<path d="M4 7h13M13 3l4 4-4 4"/><path d="M20 17H7M11 13l-4 4 4 4"/>',
 share:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 // chamar: megafone com ondas
 call:'<path d="M4 10v4h3l7 5V5l-7 5H4z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/>',

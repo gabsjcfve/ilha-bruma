@@ -48,7 +48,7 @@ ok('voo e nado atravessam água funda; terrestre continua barrado');
 assert.equal(SPECIES_COUNT,9);
 assert.ok(isLegend({...P(6),g:80,anc:[0,1,2,3,4,5,7,8]}));
 for(const k of[6,7,8])assert.ok(ACTIONS.includes('egg'+k));
-assert.equal(VERSION,14);
+assert.equal(VERSION,15);
 ok('legado de 9 espécies, ovos novos no protocolo v10');
 // ataque das espécies novas causa dano
 for(const k of[6,7,8]){

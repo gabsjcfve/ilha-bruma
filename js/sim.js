@@ -10,12 +10,14 @@ import {stepFish,wildFishing} from './fish.js';
 import {stepMysteries} from './mysteries.js';
 import {ensureMotion,flyStamina,SWIM} from './motion.js';
 import {fillGrowth,recordHist} from './growth.js';
+import {fillArsenal} from './arsenal.js';
 import {stage,STAGES} from './survival.js';
 // protocolo 11 (1.10.0): altitude y/vy/air/br e entrada vertical viajam na rede
 // etapa2: solidos/colisao mudaram, os dois aparelhos na mesma versao
 // etapa6: habilidade/estatisticas viajam no estado (acao 'abil' nova)
 // 2.5.1: sala p/ 3 pessoas (anfitriao + 2 convidados, W.p[2] novo)
-export const VERSION=14,LIMIT=920;
+// 2.6.0: arsenal de dinossauros na sala (acao swap0..8, p.ars viaja)
+export const VERSION=15,LIMIT=920;
 // 2.0: ciclo completo de 90 min reais — dia (nascer .25 → pôr .75) dura
 // 60 min e a noite 30 min. W.time continua sendo a fase visual 0..1
 // (0.25 amanhecer, 0.5 meio-dia, 0.75 pôr do sol) p/ céu/IA/save não
@@ -55,7 +57,8 @@ const isOn=i=>typeof online=='function'?online(i):Array.isArray(online)?!!online
 // arbustos se recuperam devagar
 while(W.b.length<world.bushes.length)W.b.push(100); // save antigo, mapa novo
 for(let i=0;i<W.b.length;i++)if(W.b[i]<100)W.b[i]=Math.min(100,Math.round((Math.max(0,W.b[i])+dt*.12)*1000)/1000);
-for(const[i,p]of W.p.entries())if(p){fillGrowth(p);p.act-=dt;p.cd-=dt;p.hurt-=dt;
+for(const[i,p]of W.p.entries())if(p){fillGrowth(p);fillArsenal(p);p.act-=dt;p.cd-=dt;p.hurt-=dt;
+p.swapCd=Math.max(0,(p.swapCd||0)-dt);p.combatT=Math.max(0,(p.combatT||0)-dt);
 p.abCd=Math.max(0,(p.abCd||0)-dt);p.boostT=Math.max(0,(p.boostT||0)-dt);
 p.shieldT=Math.max(0,(p.shieldT||0)-dt);p.revealT=Math.max(0,(p.revealT||0)-dt);
 p.huntT=Math.max(0,(p.huntT||0)-dt);

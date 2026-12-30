@@ -88,7 +88,7 @@ ok('plesio e espino pescam no ataque, fome sobe, cardume repõe');
 {const W=newW(world,8);delete W.fish;
  sim(W,world,.1,false,()=>.5);
  a(W.fish&&Number.isFinite(W.fish.ft),'fillFish completou o save antigo');
- a.equal(W.v,VERSION);a.equal(VERSION,14);
+ a.equal(W.v,VERSION);a.equal(VERSION,15);
  const salvo=JSON.parse(JSON.stringify(W));
  a(salvo.fish&&salvo.fish.eaten!==undefined,'W.fish sobrevive ao save JSON');
  ok('save antigo abre, protocolo 14')}

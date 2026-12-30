@@ -7,7 +7,7 @@ import {newW,sim,env,maxSpeed,VERSION} from '../js/sim.js';
 import {P,action} from '../js/rules.js';
 import {normalize} from '../js/save.js';
 let n=0;const ok=s=>console.log('ok',++n,s),copy=x=>JSON.parse(JSON.stringify(x));
-a.equal(MAX_PLAYERS,3);a.equal(VERSION,14,'protocolo 14 (3 jogadores)');
+a.equal(MAX_PLAYERS,3);a.equal(VERSION,15,'protocolo 15 (arsenal)');
 
 const world=createWorld(20261),W=newW(world,0);
 a.equal(W.p.length,3,'mundo nasce com 3 slots');
@@ -23,7 +23,7 @@ ok('lotacao de 3 e slot reservado por aparelho');
 let ok1,ok2;
 host.receive({t:'oi',k:1,name:'Bia'},m=>ok1=g1.receive(copy(m)),1);
 host.receive({t:'oi',k:3,name:'Caio'},m=>ok2=g2.receive(copy(m)),2);
-a.equal(ok1.me,1);a.equal(ok2.me,2);a.equal(ok1.v,14);a.equal(g1.me,1);a.equal(g2.me,2);
+a.equal(ok1.me,1);a.equal(ok2.me,2);a.equal(ok1.v,15);a.equal(g1.me,1);a.equal(g2.me,2);
 a.equal(W.p[1].k,1);a.equal(W.p[2].k,3);
 ok('dois convidados entram, cada um no seu slot/especie');
 

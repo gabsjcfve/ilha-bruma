@@ -57,7 +57,7 @@ export function hit(a,t,rnd){let dmg=TRAITS[a.k].power*(a.alfa?1.5:1)*Math.max(.
 // etapa6: resistencia do estagio, escudo do apato e filhote protegido
 // junto do companheiro (multiplayer jogavel p/ quem acabou de nascer)
 if(t.g!==undefined)dmg*=stageResist(t.g)*((t.shieldT||0)>0?.5:1)*(t.buddy&&stage(t.g)==0?.6:1);
-a.act=1.2;a.kind='atk';a.ac++;t.h=Math.max(0,t.h-dmg);t.hurt=.4;
+a.act=1.2;a.kind='atk';a.ac++;t.h=Math.max(0,t.h-dmg);t.hurt=.4;if(t.g!==undefined)t.combatT=8;
 if(t.g===undefined){t.bl=Math.min(60,(t.bl||0)+dmg*.4);if(!t.h)t.age=0}else wound(t,dmg,rnd)}
 // pontos de água doce do mundo, calculados uma vez
 const shores=new WeakMap();

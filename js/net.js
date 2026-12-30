@@ -5,7 +5,7 @@
 // O slot é reservado pelo token do aparelho: quem cai volta p/ o próprio
 // dinossauro; um 4º aparelho recebe "cheio". Chamadas sem slot = slot 1
 // (compatível com os testes e o fluxo antigo de um convidado).
-export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,MAX_PLAYERS=3,ACTIONS=['atk','use','rest','call','jump','tut','abil','egg0','egg1','egg2','egg3','egg4','egg5','egg6','egg7','egg8'];
+export const TIMEOUT=6000,MAXQ=20,SAVE_TTL=216e5,MAX_PLAYERS=3,ACTIONS=['atk','use','rest','call','jump','tut','abil','swap0','swap1','swap2','swap3','swap4','swap5','swap6','swap7','swap8','egg0','egg1','egg2','egg3','egg4','egg5','egg6','egg7','egg8'];
 export const fresh=(v,now=Date.now())=>!!v&&Number.isFinite(v.at)&&now-v.at>=0&&now-v.at<SAVE_TTL;
 export function Host({getW,join,action,maxSpeed,valid=()=>true,validY=()=>true,limit=920,paused=()=>false,token=null,tokens=null,done=0,dones=null,now=Date.now}){
 const full=p=>maxSpeed(p)*.6+2;

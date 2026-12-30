@@ -135,7 +135,7 @@ ok('9 habilidades: desbloqueio, custo, recarga, níveis');
  ok('estatísticas/histórico + save antigo intacto')}
 
 // protocolo 14: convidado usa habilidade pelo host; snapshot leva o estado
-a.equal(VERSION,14);a(ACTIONS.includes('abil'),'ação abil no protocolo');
+a.equal(VERSION,15);a(ACTIONS.includes('abil'),'ação abil no protocolo');
 {const W=newW(world,3);W.p[1]=P(3);const q=W.p[1];
  q.g=60;q.e=100;q.x=W.p[0].x+20;q.z=W.p[0].z;
  const host=Host({getW:()=>W,join:m=>P(m.k),action:(p,a)=>action(W,p,a,env(world)),maxSpeed:()=>20});
@@ -143,7 +143,7 @@ a.equal(VERSION,14);a(ACTIONS.includes('abil'),'ação abil no protocolo');
  host.receive(guest.pending(),()=>{});
  a.equal(q.abSeq,1,'habilidade do convidado executou no host');
  const snap=JSON.parse(JSON.stringify(host.snapshot()));
- a.equal(snap.w.v,14);a.equal(snap.w.p[1].abSeq,1,'snapshot leva habilidade');
+ a.equal(snap.w.v,15);a.equal(snap.w.p[1].abSeq,1,'snapshot leva habilidade');
  a(snap.w.a[0].sc!==undefined,'snapshot leva escala do filhote selvagem');
  ok('protocolo 14 dos dois lados')}
 console.log('ETAPA6 OK',n,'verificações');

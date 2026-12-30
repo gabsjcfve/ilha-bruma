@@ -28,7 +28,7 @@ export const carcass=(W,p)=>W.a.find(t=>t.h<=0&&t.m>0&&Math.hypot(t.x-p.x,t.z-p.
 // navegavel): nunca em terra, onde nao anda mais
 export const P=k=>fillGrowth({k,x:SP[k]?.swim?78:k*4,z:SP[k]?.swim?68:-20,r:0,h:100,f:80,w:80,e:100,g:0,act:0,rest:0,call:0,tp:0,cd:0,off:false,en:100,tc:37,inj:{leg:0,body:0,head:0},bl:0,ec:0,dc:0,kind:'',ac:0,hurt:0,jump:0,jc:0,q:null,qn:0,qc:0,vy:0,air:0,br:100,vert:0});
 // põe o ovo: recomeça como filhote da espécie escolhida, levando a linhagem
-function layEgg(p,k){const keep={gen:(p.gen||0)+1,anc:raised(p),rec:p.rec,ach:p.ach||[],mys:p.mys,qc:(p.qc||0)+1,evo:p.evo||0,qn:p.qn||0,call:p.call,tp:p.tp+1,x:p.x,z:p.z,r:p.r,off:p.off,hn:p.hn||0,ac:p.ac||0,jc:p.jc||0,stats:p.stats,hist:p.hist,tint:((p.tint||0)+1)%3};
+function layEgg(p,k){if(Array.isArray(p.ars)){p.ars[p.k]=null;p.ars[k]=null}const keep={gen:(p.gen||0)+1,anc:raised(p),rec:p.rec,ach:p.ach||[],mys:p.mys,qc:(p.qc||0)+1,evo:p.evo||0,qn:p.qn||0,call:p.call,tp:p.tp+1,x:p.x,z:p.z,r:p.r,off:p.off,hn:p.hn||0,ac:p.ac||0,jc:p.jc||0,stats:p.stats,hist:p.hist,tint:((p.tint||0)+1)%3};
 Object.assign(p,P(k),keep,{qs:0,qch:0,visited:[],qseen:0,layTold:0,q:null,nsaw:0,mk:0,ht:[],
 qmsg:'Geração '+keep.gen+': um novo filhote nasceu. A linhagem continua!',qm:8})}
 // carcaça do tutorial: traz um bicho distante (sem evento) para perto, uma vez
@@ -50,7 +50,7 @@ else if(a=='jump'&&!(p.jump>0)&&p.e>=jp.jumpCost){p.jump=jumpDuration(s.len);p.j
 
 // etapa6: habilidade da especie (desbloqueia no Jovem, recarga+custo,
 // mais forte no Adulto, recarga menor no Anciao). So o anfitriao executa.
-if(a=='abil'){fillGrowth(p);const st=abilityState(p);
+if(a=='abil'){fillGrowth(p);const st=abilityState(p);p.combatT=8;
  if(!st.unlocked||st.cdLeft>0||p.e<st.ab.cost)return;
  p.e=Math.max(0,p.e-st.ab.cost);p.abCd=st.cdMax;p.stats.abil++;
  p.abSeq=(p.abSeq||0)+1;p.abFx=st.ab.id;p.rest=0;
@@ -86,7 +86,7 @@ if(a=='abil'){fillGrowth(p);const st=abilityState(p);
  }
  return}
 const atkCost=(p.run?1.8:1)*(7+massOf(p.k,p.g)*6);
-if(a=='atk'&&p.e>=atkCost&&p.cd<=0){p.cd=ATK_CD;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;
+if(a=='atk'&&p.e>=atkCost&&p.cd<=0){p.combatT=8;p.cd=ATK_CD;p.act=.8;p.kind='atk';p.ac++;const rush=p.run?1.6:1;
 // etapa2: mira assistida so ate ~104 graus e girando no limite do corpo;
 // tolerancia vertical curta; dano cheio no alvo principal, metade nos demais
 const vTol=Math.min(3.5,reach(p)*.5),vOk=t=>!Number.isFinite(t.y)||!Number.isFinite(p.y)||Math.abs(t.y-p.y)<vTol;
