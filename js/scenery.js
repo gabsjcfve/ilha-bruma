@@ -1,8 +1,8 @@
 // Terreno em blocos com LOD, água, vegetação instanciada e cavernas.
 import * as T from 'three';
 import {waterY,waterQuads,groundY,HALF,CELL,N,SOLID_KINDS,PLANT_KINDS,PROP_KINDS,hash,smooth,clamp} from './world.js';
-import {atlas,atlasNormal,heightNormal,solidGeometry,plantGeometry} from './flora.js';
-import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,NORMAL_SCALE,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,ENV_INTENSITY,REFLECT,streakFor,SSS,VOLCANO,volcanoK} from './palette.js';
+import {atlas,solidGeometry,plantGeometry} from './flora.js';
+import {TERRAIN,WATER,SOLID_VARIANTS,variantOf,solidTint,solidShape,GROUND,groundMix,PRINT,printStrength,aoFor,AO_QUALITY,terrainAO,REFLECT,streakFor,SSS,VOLCANO,volcanoK} from './palette.js';
 
 export {QUALITY} from './graphics.js';
 import {QUALITY} from './graphics.js';
@@ -91,9 +91,13 @@ float thinM=vMapUv.y<.49?1.:.78; // fronde/capim mais finos que a copa
 float back=pow(max(dot(normalize(vViewPosition),normalize(-vSunV)),0.),3.);
 float sss=back*leafM*thinM*uSss*uLight;
 totalEmissiveRadiance+=uSunCol*(diffuseColor.rgb*2.6+vec3(.16,.10,.03))*sss;}`)};return m};
-const vegNormal=atlasNormal();
-const vegMat=wind(new T.MeshLambertMaterial({map:tex,normalMap:vegNormal,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
-vegMat.normalScale.setScalar(.8);
+// 2.5.3: SEM normalMap/envMap nos Lambert do cenario. No aparelho real dos
+// convidados (Médio/Alto) terreno/vegetacao/pedra saiam PRETOS e o resto
+// (dino Phong, agua/ceu custom) claro: os tres materiais pretos eram
+// exatamente os com normalMap tangente-less + envMap equirretangular em
+// MeshLambertMaterial, caminho fragil em GPU movel (normal NaN = preto).
+// O relevo continua no shader de detalhe/vertexColors; cor igual p/ todos.
+const vegMat=wind(new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.45,side:T.DoubleSide}));
 // sombra recortada pelas folhas: luz atravessa a copa
 const depthMat=wind(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.45,side:T.DoubleSide}));
 
@@ -125,13 +129,7 @@ const vnoise=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,
 sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz,31),b=hash(ix+1,iz,31),
 c=hash(ix,iz+1,31),d=hash(ix+1,iz+1,31);
 return a+(b-a)*sx+(c-a)*sz+(a-b-c+d)*sx*sz};
-const groundNormal=heightNormal(256,256,g=>{for(let i=0;i<900;i++){
-const v=90+hash(i,3,41)*110|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();
-g.ellipse(hash(i,1,41)*256,hash(i,2,41)*256,3+hash(i,4,41)*13,2+hash(i,5,41)*8,hash(i,6,41)*3,0,7);g.fill()}
-for(let i=0;i<2400;i++){const v=70+hash(i,7,41)*130|0;g.fillStyle=`rgb(${v},${v},${v})`;
-g.fillRect(hash(i,8,41)*256,hash(i,9,41)*256,2,2)}},1.7);
-const ground=new T.MeshLambertMaterial({map:groundTex,normalMap:groundNormal,vertexColors:true});
-ground.normalScale.setScalar(.5);
+const ground=new T.MeshLambertMaterial({map:groundTex,vertexColors:true}); // 2.5.3 sem normalMap (ver vegMat)
 ground.onBeforeCompile=s=>{Object.assign(s.uniforms,{uWet:uni.wet,uSky:uni.sky,uTime:uni.time,uSun:uni.sunDir,uSunCol:uni.sunCol,uLight:uni.light,uDetail:detailU,
 uMud:{value:new T.Color(GROUND.mud)},uMudDark:{value:new T.Color(GROUND.mudDark)},
 uMoss:{value:new T.Color(GROUND.moss)},uStone:{value:new T.Color(GROUND.stone)}});
@@ -442,8 +440,7 @@ const patches=new Map();
 function patch(i,j,step){const k=i+','+j;let p=patches.get(k);if(!p||p.step!==step){p={step,list:world.plants(i,j,PATCH,step),x:(i+.5)*PATCH,z:(j+.5)*PATCH};patches.set(k,p)}return p}
 
 // ---------- cavernas ----------
-const rockMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail,normalMap:groundNormal});
-rockMat.normalScale.setScalar(.85);
+const rockMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail}); // 2.5.3 sem normalMap
 // etapa4 caverna/penhasco: estratos por altura, umidade escura perto do
 // piso e brilho mineral esparso — so fragmento, mesma malha de sempre
 rockMat.onBeforeCompile=s=>{s.uniforms.uDetail=detailU;s.uniforms.uTime=uni.time;
@@ -461,10 +458,8 @@ diffuseColor.rgb*=1.-damp*.12*uDetail;}`)
 float glint=step(.985,fract(sin(dot(cell,vec3(12.9,78.2,37.7)))*43758.5));
 totalEmissiveRadiance+=vec3(.75,.85,.9)*glint*uDetail*.35
 *(.6+.4*sin(uTime*2.2+cell.x+cell.z));}`)};
-// envMap procedural do ceu (cinema item 5): ambiente de luz barato no
-// chao/vegetacao/pedra; intensidade por qualidade em setQuality
-const envMats=[[vegMat,.8],[ground,1],[rockMat,.9]];
-if(uni.env?.value)for(const[m,k]of envMats){m.envMap=uni.env.value;m.envMapIntensity=ENV_INTENSITY.med*k}
+// 2.5.3: envMap procedural continua so no shader da agua (reflexo do ceu);
+// nos Lambert do cenario ele saia preto em GPU movel de convidado.
 for(const c of world.caves){const P=[],C=[],U=[],I=[],A=14,S=Math.ceil(c.len/3),base=new T.Color(0x6a6257),lx=-c.dz,lz=c.dx;
 const ring=(s,scale,lift)=>{const start=P.length/3;for(let a=0;a<=A;a++){const t=a/A*Math.PI,bump=1+(hash(Math.round(s*3),a,17)-.5)*.34,side=Math.cos(t)*(c.w+2.6)*bump*scale,up=Math.sin(t)*9.5*bump*scale-.6+lift;
 P.push(c.x+c.dx*s+lx*side,c.floor+up,c.z+c.dz*s+lz*side);col.copy(base).offsetHSL(0,0,(hash(a,Math.round(s),3)-.5)*.1);
@@ -891,10 +886,6 @@ else if(wakeSpeed<=.7&&wakeIdle>1.5){wakeIdle=0;
 wake(px,pz,size*.55,.3)}}
 
 let last={x:1e9,z:1e9,yaw:9},q=QUALITY.med,pending=[];
-// normais escalam por qualidade: Baixo nem amostra (normalMap sai)
-const setNormal=(mat,tex,base,k)=>{const want=k>0?tex:null;
-if(mat.normalMap!==want){mat.normalMap=want;mat.needsUpdate=true}
-mat.normalScale.setScalar(base*k)};
 function setQuality(name,gfx){q=gfx?.q||QUALITY[name];patches.clear();last.x=1e9;
 windAmpU.value=name=='low'?.55:name=='med'?.85:1; // balanço reduz, não some
 // etapa4: detalhe/amassado/esteira por perfil — Baixo contido de verdade
@@ -906,14 +897,11 @@ wakeFade.needsUpdate=true;
 const vq=VOLCANO_Q[name]||VOLCANO_Q.med,partK=gfx?.particles??1;
 smokePts.geometry.setDrawRange(0,Math.round(vq.smoke*partK));
 emberPts.geometry.setDrawRange(0,Math.round(vq.embers*partK));
-const k=NORMAL_SCALE[name]??1;
-setNormal(ground,groundNormal,.5,k);setNormal(vegMat,vegNormal,.8,k);
-setNormal(rockMat,groundNormal,.85,k);
+// 2.5.3: normalMap fora em toda qualidade (cor igual p/ todos)
 printCap=PRINT.cap[name]||PRINT.cap.med;printLife=PRINT.life[name]||PRINT.life.med;
 aoQ=AO_QUALITY[name]||AO_QUALITY.med;aoMat.uniforms.uStrength.value=aoQ.strength;
 reflQ=gfx?REFLECT[['low','med','high'][gfx.water]]||REFLECT.med:REFLECT[name]||REFLECT.med;reflU.value=reflQ.env;
 streakMat.uniforms.uStrength.value=reflQ.strength;sssU.value=(SSS[name]||SSS.med).leaf;
-for(const[m,k]of envMats)m.envMapIntensity=(ENV_INTENSITY[name]??ENV_INTENSITY.med)*k;
 printHead%=printCap;
 for(let i=printCap;i<PRINT.cap.high;i++)printFade.setX(i,0);
 printFade.needsUpdate=true}
