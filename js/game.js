@@ -83,15 +83,20 @@ let net,retry,closed=false,paused=false,guestTp=-1,ownName='Jogador';
 // (UDP/TCP 80 e 443 + TURNS 443, credencial derivada do segredo publico
 // documentado do projeto). TURN proprio opcional: localStorage bruma-turn
 // = JSON [{urls,username,credential}]. Sem custo/chave paga.
-async function iceConfig(){const exp=Math.floor(Date.now()/1000)+86400,user=exp+':ilhabruma';let cred='';
+async function iceConfig(relayOnly){const exp=Math.floor(Date.now()/1000)+86400,user=exp+':ilhabruma';let cred='';
 try{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
 cred=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(user)))))}catch{}
-const ice=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+// 2.6.2: lista enxuta (coleta ICE mais rapida em rede lenta) e sem
+// iceCandidatePoolSize (pool pre-coletado atrasava a 1a tentativa no celular)
+const ice=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
 {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
 if(cred)ice.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:cred});
 try{const extra=JSON.parse(localStorage['bruma-turn']||'[]');if(Array.isArray(extra))ice.push(...extra)}catch{}
-return{iceServers:ice,iceCandidatePoolSize:10,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'}}
-let tries=0,joinAt=0,peerCfg=null;
+const cfg={iceServers:ice,bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'};
+// rota de reserva: so retransmissao (TURN), p/ NAT que nao aceita direto
+if(relayOnly)cfg.iceTransportPolicy='relay';
+return cfg}
+let tries=0,joinAt=0,peerCfg=null,relayMode=false,peerRelay=false,joinTries=0;
 const backoff=()=>Math.min(15000,1000*2**Math.min(tries++,4));
 const saved=()=>store_.loadRoom(localStorage),savedSolo=()=>store_.loadSolo(localStorage);
 let saveFailed=false;
@@ -118,14 +123,23 @@ c.on('close',()=>{if(host){if(conns.get(slot)===c)conns.delete(slot);net.bye(slo
 else if(c===conn&&!closed)scheduleJoin(300)});
 c.on('error',()=>{if(!host&&c===conn&&!closed)scheduleJoin(500)});
 const pc=c.peerConnection;if(pc)pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;
-if(st=='connected'||st=='completed')tries=0;
-else if(st=='failed'){if(host){try{c.close()}catch{}}else if(c===conn)scheduleJoin(300)}
-else if(st=='disconnected'&&!host&&c===conn)setTimeout(()=>{if(c===conn&&pc.iceConnectionState=='disconnected')scheduleJoin(0)},4000)}}
+if(st=='checking'||st=='connected'||st=='completed')got=Date.now(); // progresso: vigia nao mata
+if(st=='connected'||st=='completed'){tries=0;joinTries=0}
+else if(st=='failed'){if(host){try{c.close()}catch{}}else if(c===conn)retryJoin()}
+else if(st=='disconnected'&&!host&&c===conn)setTimeout(()=>{if(c===conn&&pc.iceConnectionState=='disconnected')retryJoin()},6000)}}
 let mine=P(0);
 function scheduleJoin(delay){if(closed||host)return;clearTimeout(retry);retry=setTimeout(join,delay??backoff())}
+// 2.6.2: falhou/timeout alterna rota (direta <-> so retransmissao TURN);
+// trocar de rota exige Peer novo (config ICE e fixa por Peer)
+function retryJoin(){if(closed||host)return;joinTries++;
+relayMode=!relayMode;
+say(relayMode?'Tentando pela rota de reserva (retransmissão)…':'Tentando de novo…');
+if(peerRelay!==relayMode)return reopenPeer();
+scheduleJoin(500)}
 function join(){if(closed||host)return;joinAt=Date.now();
-if(!peer||peer.destroyed)return reopenPeer();
+if(!peer||peer.destroyed||peerRelay!==relayMode)return reopenPeer();
 if(peer.disconnected){peer.reconnect();scheduleJoin(1500);return}
+if(!on)say(joinTries?'Conectando com o anfitrião… (tentativa '+(joinTries+1)+')':'Conectando com o anfitrião… em outra rede pode levar até 30 s');
 try{conn?.close()}catch{}
 hook(peer.connect('ilhabruma-'+code,{reliable:true,metadata:token}))}
 function reopenPeer(){if(closed)return;const h=host,old=on?{code,W,names}:null;clearTimeout(retry);
@@ -134,7 +148,9 @@ function playSolo(old){solo=host=true;closed=false;me=0;code='SOLO';names=[$('no
 setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,+$('sp').value);if(!old&&$('fauna').value=='1')W.a.push(...newW(world,0).a.slice(8));mine=W.p[0];document.querySelector('[data-a=share]').style.display='none';document.querySelector('[data-a=trocar]').style.display='none';start();save()},30)}
 async function open(h,old,keep){solo=false;host=h;closed=false;me=h?0:1;mine=P(+$('sp').value);ownName=names[me]=$('nome').value||'Jogador';
 if(keep&&on&&h&&W)mine=W.p[0];code=old?.code||(h?Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join(''):$('cod').value.trim().toUpperCase());
-if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();peerCfg=peerCfg||await iceConfig();if(closed&&!keep)return;peer=new Peer(h?'ilhabruma-'+code:undefined,{config:peerCfg,pingInterval:3000});
+if(code.length!=6)return say('O código tem 6 caracteres.');say('Conectando…');clearTimeout(retry);peer?.destroy();
+if(!keep){relayMode=false;joinTries=0;tries=0}
+peerRelay=relayMode;peerCfg=await iceConfig(relayMode);if(closed&&!keep)return;peer=new Peer(h?'ilhabruma-'+code:undefined,{config:peerCfg,pingInterval:3000});
 net=(keep&&net)?net:h?Host({getW:()=>W,join:(m,slot)=>{const p=ensureMotion(P(m.k),world,modeOf(m.k)),h0=W?.p[0];
 if(h0&&!(SP[m.k].swim&&world.depth(h0.x,h0.z)<.4)){p.x=h0.x+(slot==2?-7:7);p.z=h0.z+3;p.r=h0.r;ensureMotion(p,world,modeOf(m.k))}return p},action,maxSpeed,limit:LIMIT,valid:(x,z,p)=>world.passable(x,z,Math.min(9,SP[p.k].len),SP[p.k].fly&&!p.air&&world.depth(x,z)<=.25?undefined:modeOf(p.k)),validY:(y,p)=>SP[p.k].fly?y>=surfaceAt(world,p.x,p.z)-6&&y<=240:SP[p.k].swim?y>=world.H(p.x,p.z)-1&&y<=world.level(p.x,p.z)+6:Math.abs(y-world.H(p.x,p.z))<3,paused:()=>document.hidden,token:old?.token,tokens:old?.tokens,done:old?.done,dones:old?.dones}):Guest();
 peer.on('open',()=>{tries=0;if(!h)return join();if(on)return broadcast();say('Gerando a ilha…');setTimeout(()=>{if(on)return;build(old?old.W.seed:SEED);W=old?old.W:newW(world,mine.k);if(old){names=old.names;while(names.length<3)names.push('')}while(W.p.length<3)W.p.push(null);mine=W.p[0];start();broadcast()},30)});
@@ -336,8 +352,13 @@ if(ev.breathUp&&foundT<.5){found='Sem fôlego de mergulho: subindo p/ respirar.'
 else p.y=H(p.x,p.z);
 if(solo)bot(W,world,dt,env_);if(host)sim(W,world,dt,solo?true:[true,net.online(1),net.online(2)]);if((acc+=dt)>.08){acc=0;if(host)broadcast();else{send(net.move(p));send(net.pending())}}}
 setInterval(()=>{if(closed||solo)return;
-if(!host&&peer&&!document.hidden){if(conn?.open)send({t:'ping'});
-const ref=Math.max(got,joinAt);if(ref&&Date.now()-ref>12000){got=Date.now();join()}}
+if(!host&&peer&&!document.hidden){if(conn?.open){send({t:'ping'});
+ // ja dentro: silencio de 12 s = queda, retoma o slot
+ if(got&&Date.now()-got>12000){got=Date.now();join()}}
+ // 2.6.2: ainda conectando, NAO mata a negociacao ICE (em outra rede/4G
+ // ela passa de 12 s; o vigia antigo reiniciava em loop e nunca entrava).
+ // So desiste apos 45 s sem abrir, alternando a rota.
+ else if(joinAt&&Date.now()-joinAt>45000){joinAt=Date.now();retryJoin()}}
 if(!on)return;map.save();if(host){broadcast();save()}},1000);
 let lastCall=0,focus=null,fishSeen={},abSeen={},fishHintState=null,fishSplashT=0,prevPos=null,atmoDay=.8,lastQc=null,lastEv=null,lastEvo=null,ambT=0,ambTree=null,motionF=0,motionShown=-1,motionT=0;
 function camera(m,q,dt){const len=SP[q.k].len,g=scale(q),cave=world.caveAt(m.position.x,m.position.z),eye=eyeHeight(len,g);
