@@ -568,9 +568,9 @@ else if(ev.k=='ninho'){found='Ninho em perigo! Predadores rondam os ovos — def
 uiSound('ok');navigator.vibrate?.([50,50,50])}
 else{found='Evento na ilha: '+ev.n+' — '+ev.txt;foundT=6;uiSound('ok')}}}if(q){if(q.h<hp-2){$('fx').classList.add('hit');setTimeout(()=>$('fx').classList.remove('hit'),250);navigator.vibrate?.(60)}hp=q.h}
 sfx(dt,[...W.p.flatMap((c,i)=>c?[['p'+i,i==me&&!host?{...c,x:mine.x,z:mine.z}:c,SP[c.k].len*scale(c)]]:[]),...W.a.map((a,i)=>['a'+i,a,SP[a.k].len])],p,yaw,world,q?.e,{biome,time:W.time,day:atmoDay,rain:W.rain,wind:W.wind,fog:W.fog,bolt:W.bolt,volcano:volcanoK(p.x,p.z),meId:'p'+me});
-if(m&&q){camera(m,q,dt);biome=world.biome(p.x,p.z);
-scenery.update(p.x,p.z,yaw,W.b,dt,{size:SP[q.k].len*scale(q),swimming:world.depth(p.x,p.z)>.35&&!p.air,y:p.y}); // etapa4: esteira exata por porte
-// camera submersa? nivel da agua no ponto da camera x altura dela
+// 2.5.3: atmosfera/luz roda TODO quadro p/ anfitriao e convidado, fora do
+// if(m&&q) — convidado nunca fica com luz/ceu do estado inicial (preto)
+biome=world.biome(p.x,p.z);
 {const lvl=world.level(C.position.x,C.position.z);
 const target=lvl>-50&&C.position.y<lvl-.15?1:0;
 under+=(target-under)*Math.min(1,dt*5);if(Math.abs(under-target)<.02)under=target;
@@ -578,8 +578,10 @@ $('fx').classList.toggle('uw',under>.4)}
 const atmoOut=atmo.update(W,p,biome,dt,under);atmoDay=atmoOut.day;
 {const gr=atmoOut.grade,key=gfx.base+gr.exposure+'/'+gr.saturation+'/'+gr.vignette;
 if(key!==gradeKey){gradeKey=key;R.toneMappingExposure=gr.exposure;
-R.domElement.style.filter=`saturate(${gr.saturation}) contrast(${gr.contrast})`; // 2.5.2: cor igual p/ todos, qualquer qualidade
+R.domElement.style.filter=`saturate(${gr.saturation}) contrast(${gr.contrast})`; // cor igual p/ todos
 $('fx').style.setProperty('--vig',gr.vignette)}}
+if(m&&q){camera(m,q,dt);
+scenery.update(p.x,p.z,yaw,W.b,dt,{size:SP[q.k].len*scale(q),swimming:world.depth(p.x,p.z)>.35&&!p.air,y:p.y}); // etapa4: esteira exata por porte
 foundT-=dt;const f=map.explore(p.x,p.z);if(f&&foundT<1){found='Descoberto: '+f;foundT=4}for(const{p:o}of others)if(!o.off)map.explore(o.x,o.z); // descoberta não atropela banner fresco
 if((hudT+=dt)>.2){hudT=0;hud(q,others);map.drawCompass(yaw,p,others);if(mapOn)map.draw(p,others,null,W.p[me]?.mys?.found||[])}}}
 R.render(S,C);if(!(on&&W&&world))diagFrame(real);

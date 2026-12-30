@@ -55,7 +55,7 @@ const dinoSun={sunDir:{value:new T.Vector3(.5,.8,.3).normalize()},
 sunCol:{value:new T.Color(.55,.48,.38)},sss:{value:SSS.med.dino}};
 export function setDinoSun(uni){if(uni?.sunDir)dinoSun.sunDir=uni.sunDir;
 if(uni?.sunCol)dinoSun.sunCol=uni.sunCol}
-export function setDinoQuality(name){dinoNormalK=NORMAL_SCALE[name]??1;
+export function setDinoQuality(name){dinoNormalK=0; // 2.5.3 sem normalMap em nenhum aparelho (preto em GPU movel)
 for(const e of dressedMats){const want=dinoNormalK>0?skinNormal():null;
 if(e.m.normalMap!==want){e.m.normalMap=want;e.m.needsUpdate=true}
 e.m.normalScale?.setScalar(e.base*dinoNormalK)}dinoSun.sss.value=(SSS[name]||SSS.med).dino}

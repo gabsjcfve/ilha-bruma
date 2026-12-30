@@ -26,7 +26,7 @@ async function page(tk,nome,sp,q){const g=await cx.newPage();g.on('pageerror',e=
  await g.evaluate(([n,s])=>{document.getElementById('nome').value=n;document.getElementById('sp').value=s},[nome,sp]);
  return g}
 // qualidades diferentes de proposito (3o sem ajuste salvo, como aparelho novo)
-const host=await page('tk-h','Gabriel','0','low');
+const host=await page('tk-h','Gabriel','0','low'); // anfitriao Baixo (como aparelho do Gabriel)
 await host.click('#criar');
 try{await host.waitForFunction('window.bruma&&bruma().W',null,{timeout:60000})}
 catch(e){console.log('host falhou',JSON.stringify(errs),await host.evaluate(()=>({msg:document.getElementById('msg')?.textContent,boot:document.getElementById('boot-txt')?.textContent,bruma:typeof window.bruma})).catch(x=>String(x)));
@@ -36,27 +36,40 @@ await host.waitForFunction("!document.getElementById('roomcode').hidden&&documen
 console.log('codigo na tela:',await host.evaluate(()=>document.getElementById('rc-code').textContent),'== sala',code);
 await host.screenshot({path:path.join(OUT,'codigo-sala.png')});
 await host.click('#rc-close');
-const g1=await page('tk-1','Bia','1','low');
+const g1=await page('tk-1','Bia','1','med'); // convidado Medio (foto do preto)
 await g1.evaluate(c=>document.getElementById('cod').value=c,code);await g1.click('#entrar');
 await g1.waitForFunction('window.bruma&&bruma().W&&bruma().W.p[1]',null,{timeout:120000});
-const g2=await page('tk-2','Caio','7','low'); // pterodactilo, igual a foto
+const g2=await page('tk-2','Caio','6','high'); // convidado Alto, espinossauro igual a foto 2.5.2
 await g2.evaluate(c=>document.getElementById('cod').value=c,code);await g2.click('#entrar');
-await g2.waitForFunction('window.bruma&&bruma().W&&bruma().W.p[2]',null,{timeout:120000});
+try{await g2.waitForFunction('window.bruma&&bruma().W&&bruma().W.p[2]',null,{timeout:240000})}
+catch(e){console.log('g2 falhou',JSON.stringify(errs),await g2.evaluate(()=>({msg:document.getElementById('msg')?.textContent,boot:document.getElementById('boot-txt')?.textContent,bruma:typeof window.bruma,W:!!(window.bruma&&bruma().W)})).catch(x=>String(x)));
+await g2.screenshot({path:path.join(OUT,'g2-falha.png')});throw e}
 await host.waitForFunction('bruma().W.p.filter(Boolean).length==3',null,{timeout:60000});
 console.log('nascem juntos:',JSON.stringify(await host.evaluate(()=>bruma().W.p.map(p=>p&&[Math.round(p.x),Math.round(p.z)]))));
 // mesmo lugar, mesmo horario/clima p/ os tres (anfitriao manda)
-await host.evaluate(()=>{const W=bruma().W;W.time=.45;W.wx='limpo';W.next=9999;W.cloud=.15;W.rain=0;W.fog=0;
- W.p.forEach((p,i)=>{if(p){p.x=24+i*7;p.z=-20;p.r=0;p.tp=(p.tp||0)+1}})});
+await host.evaluate(()=>{const B=bruma(),W=B.W;W.time=.45;W.wx='limpo';W.next=9999;W.cloud=.15;W.rain=0;W.fog=0;
+ // terra firme com mata (nao lago): procura ponto seco perto da clareira
+ let bx=0,bz=180;outer:for(let r=0;r<220;r+=8)for(let a=0;a<6.28;a+=.4){const x=Math.round(Math.sin(a)*r),z=180+Math.round(Math.cos(a)*r);
+  if(B.world.depth(x,z)<=0&&B.world.H(x,z)>2.5){bx=x;bz=z;break outer}}
+ W.p.forEach((p,i)=>{if(p){p.x=bx+i*7;p.z=bz;p.r=3.14;p.tp=(p.tp||0)+1}})});
 await host.waitForTimeout(2500);
 for(const[g,nome]of[[host,'anfitriao'],[g1,'convidado1'],[g2,'convidado2-ptero']]){
- await g.evaluate(()=>bruma().look(0,.42));
+ await g.evaluate(()=>bruma().look(3.14,.42));
  await g.waitForTimeout(1200);
  const v=await g.evaluate(()=>{const B=bruma();return{me:B.me,time:B.W.time,wx:B.W.wx,cloud:B.W.cloud,
   quality:B.quality(),gfx:B.gfx().label,exposure:B.R.toneMappingExposure,
   filter:B.R.domElement.style.filter,cam:B.camera.position.toArray().map(x=>Math.round(x)),
   pos:B.W.p.map(p=>p&&[Math.round(p.x),Math.round(p.z),p.k])}});
  console.log(nome,JSON.stringify(v));
- await g.screenshot({path:path.join(OUT,nome+'.png')});
+ const shot=await g.screenshot({path:path.join(OUT,nome+'.png')});
+ // pixel a pixel: media de cor do miolo da tela (terreno/mata, sem HUD)
+ const px=await g.evaluate(async b64=>{const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/png;base64,'+b64});
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
+  const d=x.getImageData(img.width*.3,img.height*.3,img.width*.4,img.height*.4).data;let r=0,gg=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2];n++}
+  return{r:Math.round(r/n),g:Math.round(gg/n),b:Math.round(b/n)}},shot.toString('base64'));
+ console.log(nome,'pixels miolo',JSON.stringify(px));
+ if(px.g<35||px.r+px.g+px.b<110)throw new Error(nome+' PRETO no miolo da tela: '+JSON.stringify(px));
  if(Math.abs(v.time-.45)>.02)throw new Error(nome+' horario diferente: '+v.time);
 }
 // noite tambem: ninguem pode ficar preto sem cor

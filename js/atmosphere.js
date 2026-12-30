@@ -7,8 +7,11 @@ import {WEATHER} from './weather.js';
 const C=h=>new T.Color(h);
 
 export function createAtmosphere(scene,camera,world,uni){
-const hemi=new T.HemisphereLight(0xd8ecff,0x4a6a34,1),sun=new T.DirectionalLight(0xffe2b0,2),lamp=new T.PointLight(0xffc890,0,26,1.4);
-scene.add(hemi,sun,sun.target,lamp);scene.fog=new T.Fog(0x99aaa0,30,200);
+const hemi=new T.HemisphereLight(0xd8ecff,0x4a6a34,1.4),sun=new T.DirectionalLight(0xffe2b0,2),lamp=new T.PointLight(0xffc890,0,26,1.4);
+// 2.5.3 piso de luz ambiente: mesmo se sombra/sol falharem num aparelho,
+// terreno/vegetacao nunca viram preto (convidado via tudo preto na 2.5.2)
+const amb=new T.AmbientLight(0xcfe4d8,.55);
+scene.add(hemi,sun,sun.target,lamp,amb);scene.fog=new T.Fog(0x99aaa0,30,200);
 const zenith={value:C(0)},mid={value:C(0)},horizon={value:C(0)},groundC={value:C(0)},cloud={value:0},sunv=uni.sunDir;
 uni.gust??={value:.25};
 const sky=new T.Mesh(new T.SphereGeometry(900,24,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{zen:zenith,mid,hor:horizon,gnd:groundC,cloud,uTime:uni.time,uSun:sunv,uSunCol:uni.sunCol,flash:uni.flash,fogCol:uni.fogColor,haze:uni.haze,uRainS:uni.rain,uWindS:uni.wind},
@@ -230,7 +233,8 @@ const twi=twilightAt(W.time);
 sun.intensity=(moon?.7*smooth(-elev*3):2.9*day+twi*1.2)*(1-cl*.55)*open*canopy*(1+grade.warm*.14)*(1-under*.45);
 // hemisferio = ceu/chao do gradiente (rebote quente no fim de tarde);
 // piso alto no crepusculo/noite (tarefa 1: chao nao pode virar preto)
-hemi.intensity=((.95+.38*day+twi*1.05+dawn*.35+(moon?.4:0))*(1-rn*.12)*(1-cave*.82)+flash*4)*(1-under*.25)+under*.35;
+hemi.intensity=((1.25+.45*day+twi*1.05+dawn*.35+(moon?.45:0))*(1-rn*.12)*(1-cave*.7)+flash*4)*(1-under*.25)+under*.35;
+amb.intensity=(.42+.38*day+twi*.25+(moon?.18:0))*(1-cave*.55)*(1-under*.3)+under*.15;amb.color.set(env.hemiSky)
 hemi.color.set(env.hemiSky).lerp(mood.tint,mood.tintK*.55*day*(1-cave));
 hemi.groundColor.set(env.ground).lerp(mood.ground,.45*day);
 uni.light.value=(.26+.68*day*(1-cl*.4))*open;
