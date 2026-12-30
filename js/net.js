@@ -1,4 +1,6 @@
-// Protocolo anfitrião/convidados, sem DOM nem PeerJS (testável no Node)
+// Protocolo anfitrião/convidados, sem DOM nem transporte (testável no Node)
+// 2.7.0: transporte = relay WSS/MQTT (js/relay.js); snapshot unico p/ os
+// dois convidados (ack por slot em ack[1]/ack[2]), sem P2P.
 // 2.5.1: sala p/ 3 pessoas — anfitrião (slot 0) + 2 convidados (slots 1 e 2),
 // em estrela: cada convidado fala só com o anfitrião, que simula o mundo e
 // manda o mesmo snapshot p/ os dois (ack/crédito/seen são por convidado).
@@ -40,14 +42,14 @@ if(m.y!==undefined){p.y=m.y;p.vy=Number.isFinite(m.vy)?Math.max(-12,Math.min(12,
 if(Number.isFinite(m.br))p.br=Math.max(0,Math.min(100,m.br))}
 p.vert=Number.isFinite(m.vert)?Math.max(-1,Math.min(1,m.vert)):0}else p.tp++}
 if(m.t=='a'&&Array.isArray(m.q))for(const[id,a]of m.q.slice(0,MAXQ))if(Number.isFinite(id)&&id>s.done){s.done=id;if(ACTIONS.includes(a))action(p,a)}},
-snapshot(slot=1){const W=getW();
+snapshot(){const W=getW();
 // snapshot enxuto: o convidado só desenha/ouve — a IA interna do anfitrião
 // (fome, rota, alvo, biomas de origem…) não viaja; o save local guarda tudo
 const slim=a=>{const o={k:a.k,x:a.x,z:a.z,r:a.r,h:a.h,m:a.m,act:a.act,rest:a.rest,run:a.run,
 kind:a.kind,ac:a.ac,hurt:a.hurt,jump:a.jump,jc:a.jc,s:a.s,y:a.y,vy:a.vy,air:a.air,br:a.br,sc:a.sc};
 if(a.alfa)o.alfa=1;if(a.call)o.call=a.call;
 if(a.to)o.to={x:Math.round(a.to.x*10)/10,z:Math.round(a.to.z*10)/10};return o};
-return{t:'s',me:slot,ep:h.ep,n:++h.n,ack:sess[slot]?.done??0,paused:paused(),w:W?.a?{...W,a:W.a.map(slim)}:W}}};return h}
+return{t:'s',ep:h.ep,n:++h.n,ack:[0,sess[1].done,sess[2].done],paused:paused(),w:W?.a?{...W,a:W.a.map(slim)}:W}}};return h}
 export function Guest({now=Date.now}={}){
 let id=0;const next=()=>id=Math.max(now(),id+1);const g={ep:0,n:0,q:[],seen:0,me:0,
 act(a){if(g.q.length>=MAXQ)return false;g.q.push([next(),a]);return true},
@@ -55,4 +57,4 @@ move:p=>({t:'i',n:next(),tp:p.tp,x:p.x,z:p.z,r:p.r,run:!!p.run,y:p.y,vy:p.vy,air
 pending:()=>g.q.length?{t:'a',q:g.q.slice()}:null,
 receive(m){if(m.ep<g.ep)return null;if(m.ep>g.ep){g.ep=m.ep;g.n=0}
 if(m.me)g.me=m.me;
-if(m.t=='s'){if(m.n<=g.n)return null;g.n=m.n;g.q=g.q.filter(x=>x[0]>m.ack)}g.seen=now();return m}};return g}
+if(m.t=='s'){if(m.n<=g.n)return null;g.n=m.n;const ack=Array.isArray(m.ack)?(m.ack[g.me]??0):m.ack;g.q=g.q.filter(x=>x[0]>ack)}g.seen=now();return m}};return g}

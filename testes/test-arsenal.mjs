@@ -1,4 +1,4 @@
-// 2.6.0: arsenal de dinossauros na sala multiplayer (protocolo 15).
+// 2.6.0: arsenal de dinossauros na sala multiplayer (protocolo 16).
 // Da raiz: node testes/test-arsenal.mjs
 import a from 'node:assert/strict';
 import {createWorld,SWIM_MIN} from '../js/world.js';
@@ -8,7 +8,7 @@ import {arsenalList,swapBlock,swapDino,SWAP_CD} from '../js/arsenal.js';
 import {Host,Guest} from '../js/net.js';
 import {normalize} from '../js/save.js';
 let n=0;const ok=s=>console.log('ok',++n,s),copy=x=>JSON.parse(JSON.stringify(x));
-a.equal(VERSION,15,'protocolo 15 (arsenal)');
+a.equal(VERSION,16,'protocolo 16 (arsenal)');
 const world=createWorld(20261),W=newW(world,6); // espinossauro
 const p=W.p[0];p.x=0;p.z=-20;p.g=62;p.h=88;p.f=70;p.w=66;p.e=55;p.tint=2;p.abCd=9;
 p.mys={found:['ruinas']};p.visited=['lago'];p.ach=['primeiro'];
@@ -64,7 +64,7 @@ W2.p[1].g=55;g1.act('swap8');host.receive(copy(g1.pending()),null,1);
 a.equal(W2.p[1].k,8,'convidado trocou pelo anfitriao');
 a.equal(W2.p[1].ars[6].g,55);a.equal(W2.p[1].swapSeq,1);a.equal(W2.p[1].swapTo,8);
 a.equal(W2.p[2].k,1,'arsenal do outro jogador independente');
-const snap=copy(host.snapshot(2));
+const snap=copy(host.snapshot());
 a.equal(snap.w.p[1].k,8,'companheiro ve a troca no snapshot');
 a.equal(snap.w.p[1].swapTo,8,'aviso X trocou para Y viaja');
 ok('3 jogadores: arsenais independentes, troca sincroniza');

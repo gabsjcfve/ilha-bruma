@@ -146,7 +146,7 @@ a.equal(livre,12,'camera alta nao colide com copa baixa');
 ok('camera 360, zoom, recentralizar e 1a pessoa')}
 
 // ---- protocolo 14 ----
-a.equal(VERSION,15,'protocolo 15 declarado');
+a.equal(VERSION,16,'protocolo 16 declarado');
 {let now=1000;const W=newW(w,0,rng(2));
 const h=Host({getW:()=>W,now:()=>now,join:m=>P(m.k),
  action:(p,x)=>action(W,p,x,env(w)),maxSpeed:()=>30,limit:920,
